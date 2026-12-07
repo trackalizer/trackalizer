@@ -29,3 +29,5 @@ jobs:
           RENOVATE_REQUIRE_CONFIG: required
           RENOVATE_GIT_AUTHOR: "Renovate Bot <bot@renovateapp.com>"
           LOG_LEVEL: info
+          # A manual run ignores the Monday-morning schedule from renovate.json.
+          RENOVATE_FORCE: ${{ github.event_name == 'workflow_dispatch' && '{"schedule":[]}' || '{}' }}
