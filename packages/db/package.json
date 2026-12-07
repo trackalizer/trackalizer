@@ -11,12 +11,12 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "better-sqlite3": "13.0.3",
+    "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "drizzle-kit": "0.31.11"
   }
 }
