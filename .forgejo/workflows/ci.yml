@@ -1,0 +1,40 @@
+# CI on the self-hosted Forgejo runner, so a GitHub Actions outage does not block releases.
+# Same checks as .github/workflows/ci.yml: keep both in step. Once .forgejo/workflows/ exists,
+# Forgejo ignores .github/workflows/ (and GitHub ignores this folder).
+# Actions resolve from data.forgejo.org; the job image ships Node 24 (matches .nvmrc), and
+# corepack takes the pnpm version from packageManager in package.json.
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (typecheck, test, build)
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v5
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  docs:
+    name: User guide (VitePress)
+    runs-on: docker
+    defaults:
+      run:
+        working-directory: docs/user
+    steps:
+      - uses: actions/checkout@v5
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Fails on dead links.
+      - run: pnpm build
