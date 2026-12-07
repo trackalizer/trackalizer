@@ -1,0 +1,1 @@
+ALTER TABLE `budget_split` ADD `transfer` integer DEFAULT false NOT NULL;

@@ -1,0 +1,42 @@
+/* Trackalizer colours (teal like the app and trackalizer.de, stone greys) and the system font,
+   so nothing is loaded from other servers and the docs look like the rest of the project. */
+:root {
+  --vp-font-family-base: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif;
+  --vp-c-brand-1: #0f766e;
+  --vp-c-brand-2: #115e59;
+  --vp-c-brand-3: #0f766e;
+  --vp-c-brand-soft: rgb(15 118 110 / 0.14);
+  --vp-c-bg-alt: #f5f5f4;
+  --vp-c-text-1: #1c1917;
+  --vp-c-text-2: #57534e;
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #5eead4;
+  --vp-c-brand-2: #2dd4bf;
+  --vp-c-brand-3: #0f766e;
+  --vp-c-brand-soft: rgb(45 212 191 / 0.16);
+  --vp-c-bg: #0c0a09;
+  --vp-c-bg-alt: #1c1917;
+  --vp-c-bg-soft: #1c1917;
+  --vp-c-text-1: #f5f5f4;
+  --vp-c-text-2: #a8a29e;
+}
+
+/* Screenshots (<Shot>): shown at their natural size, never wider than the text. */
+.vp-doc .shot {
+  margin: 20px 0;
+}
+.vp-doc .shot img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.06);
+}
+.vp-doc .shot figcaption {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}

@@ -1,0 +1,47 @@
+# Trackalizer
+
+**Track** everything that matters – and **analyze** it in one place.
+
+Self-hosted personal tracker: nutrition, body metrics and activity, contacts and calendar, open
+items, shopping and supplies, vehicles, household budget, net worth and depots – on the web and
+in an Android app. One container, one SQLite file, your data stays on your server.
+
+> **Status:** in daily use by its author; no releases yet. User guide (in progress):
+> [docs/user](docs/user). Status and plan: [PLAN.md](PLAN.md), design notes per area:
+> [docs/design](docs/design).
+
+## Running with Docker
+
+```bash
+cd deploy
+echo 'PUBLIC_URL=https://track.example.com' > .env
+docker compose up -d --build
+```
+
+Open `PUBLIC_URL` and create your account. Portainer, reverse proxy, data folders, backups and
+automatic deployment: [deploy/README.md](deploy/README.md).
+
+## Development
+
+Requirements: Node.js ≥ 22.18 (24 recommended), pnpm 10.
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev               # API on :3000, web on http://localhost:5173
+```
+
+| Command | Purpose |
+|---|---|
+| `pnpm typecheck` | Type-check all packages |
+| `pnpm test` | Run tests |
+| `pnpm build` | Build the web app |
+| `pnpm db:generate --name <name>` | Create a migration after changing `packages/db/src/schema` |
+
+## License
+
+[MIT](LICENSE)
+
+The waste collection platforms and the list of districts follow the Home Assistant integration
+[Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule)
+(MIT, © Steffen Zimmermann and contributors).

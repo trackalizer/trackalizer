@@ -1,0 +1,7 @@
+# Own workspace root: the docs tool stays out of the app's workspace and lockfile
+# (otherwise VitePress' vue would be picked up as an optional peer by server packages).
+packages:
+  - .
+
+onlyBuiltDependencies:
+  - esbuild

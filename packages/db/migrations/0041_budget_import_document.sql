@@ -1,0 +1,1 @@
+ALTER TABLE `budget_import` ADD `document_id` integer;

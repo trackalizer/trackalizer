@@ -1,0 +1,1 @@
+ALTER TABLE `contact` ADD `groups` text DEFAULT '[]' NOT NULL;

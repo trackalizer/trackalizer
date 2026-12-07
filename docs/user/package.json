@@ -1,0 +1,15 @@
+{
+  "name": "@trackalizer/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "publish": "node scripts/publish.mjs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4",
+    "vitepress-plugin-llms": "1.15.0"
+  }
+}

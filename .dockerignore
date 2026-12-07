@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.turbo
+data
+.env
+.git
+apps/mobile/android
+apps/mobile/.expo
+apps/mobile/dist-update

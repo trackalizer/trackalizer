@@ -1,0 +1,2 @@
+# Apache (Plesk): VitePress' own page for missing addresses.
+ErrorDocument 404 /404.html

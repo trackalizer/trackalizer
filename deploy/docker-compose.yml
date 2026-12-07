@@ -1,0 +1,33 @@
+# Trackalizer as a Docker Compose / Portainer stack (Repository → deploy/docker-compose.yml).
+# No files on the host needed: settings come from environment variables (a .env file next to
+# this file, or the stack's variables in Portainer). See deploy/README.md.
+services:
+  trackalizer:
+    build: ..
+    image: trackalizer:local
+    # Built on the host from this repository; never pulled from a registry (also not when
+    # Portainer redeploys with "Re-pull image"), rebuilt on every deploy.
+    pull_policy: build
+    restart: unless-stopped
+    labels:
+      # Exists in no registry: managers that check registries for image updates (e.g. Dockhand)
+      # skip it instead of reporting an error.
+      dockhand.update: "false"
+    ports:
+      - "${TRACKALIZER_PORT:-3010}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      USER_UID: ${USER_UID:-}
+      USER_GID: ${USER_GID:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+    volumes:
+      # Named volume by default; TRACKALIZER_DATA_PATH=/opt/trackalizer puts the data on the host.
+      - ${TRACKALIZER_DATA_PATH:-trackalizer-data}:/data
+      # Backups (System settings → Backup); e.g. TRACKALIZER_BACKUP_PATH=/nfs/backups/trackalizer
+      - ${TRACKALIZER_BACKUP_PATH:-trackalizer-backups}:/backups
+
+volumes:
+  trackalizer-data:
+  trackalizer-backups:

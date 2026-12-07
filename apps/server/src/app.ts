@@ -1,0 +1,195 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
+import type { Db } from "@trackalizer/db";
+import { Hono } from "hono";
+import { logger } from "hono/logger";
+import { secureHeaders } from "hono/secure-headers";
+import { AiService, type AnthropicFactory } from "./ai.ts";
+import { createAuth, isSignupOpen, withAppOrigin } from "./auth.ts";
+import { BackupService } from "./backup.ts";
+import type { Env } from "./env.ts";
+import { OpenFoodFacts } from "./openfoodfacts.ts";
+import { OffReportService } from "./offReports.ts";
+import { OffWriter } from "./offWriter.ts";
+import { offRoutes } from "./routes/off.ts";
+import { PaperlessService } from "./paperless.ts";
+import { PolarService } from "./polar.ts";
+import { exerciseRoutes, polarRoutes } from "./routes/polar.ts";
+import { aiRoutes } from "./routes/ai.ts";
+import { paperlessRoutes } from "./routes/paperless.ts";
+import { backupRoutes } from "./routes/backups.ts";
+import { jobRoutes } from "./routes/jobs.ts";
+import { androidRoutes } from "./routes/android.ts";
+import { AndroidAppService, androidPasskeyOrigin } from "./android.ts";
+import { updateRoutes } from "./routes/updates.ts";
+import { AppUpdateService } from "./updates.ts";
+import { diaryRoutes } from "./routes/diary.ts";
+import { foodRoutes } from "./routes/foods.ts";
+import { goalRoutes } from "./routes/goals.ts";
+import { insightRoutes } from "./routes/insights.ts";
+import { profileRoutes } from "./routes/profile.ts";
+import { recipeRoutes } from "./routes/recipes.ts";
+import { dishRoutes } from "./routes/dishes.ts";
+import { measurementRoutes } from "./routes/measurements.ts";
+import { mcpEndpoint, mcpSettingRoutes, tokenRoutes } from "./routes/mcp.ts";
+import { oauthDiscovery, oauthRoutes } from "./routes/oauth.ts";
+import { oauthUrls } from "./oauth.ts";
+import { userRoutes } from "./routes/users.ts";
+import { importRoutes } from "./routes/imports.ts";
+import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar.ts";
+import { contactRoutes } from "./routes/contacts.ts";
+import { budgetRoutes } from "./routes/budget.ts";
+import { portfolioRoutes } from "./routes/portfolios.ts";
+import { priceFetchRoutes } from "./routes/prices.ts";
+import { PriceService } from "./prices.ts";
+import { ledgerRoutes } from "./routes/ledgers.ts";
+import { shoppingRoutes } from "./routes/shopping.ts";
+import { receiptRoutes } from "./routes/receipts.ts";
+import { productRoutes } from "./routes/products.ts";
+import { stockRoutes } from "./routes/stock.ts";
+import { vehicleRoutes } from "./routes/vehicles.ts";
+import { inventoryRoutes } from "./routes/inventory.ts";
+import { CalendarService } from "./calendar.ts";
+import { SecretBox } from "./secrets.ts";
+import { resolveAuthSecret } from "./settings.ts";
+import type { AppEnv, InternalBindings } from "./types.ts";
+
+export interface AppDeps {
+  /** Replaced in tests to avoid calls to the real Open Food Facts. */
+  openFoodFacts?: OpenFoodFacts;
+  /** Replaced in tests to avoid calls to the real Anthropic API. */
+  anthropic?: AnthropicFactory;
+  /** Replaced in tests to avoid calls to the real Polar API. */
+  polarFetch?: typeof fetch;
+  /** Replaced in tests to avoid calls to a real Paperless-ngx. */
+  paperlessFetch?: typeof fetch;
+  /** Replaced in tests to avoid fetching subscribed calendars and waste dates. */
+  calendarFetch?: typeof fetch;
+  /** Replaced in tests to avoid fetching security prices from the exchanges. */
+  priceFetch?: typeof fetch;
+  /** Replaced in tests to avoid checks and writes at Open Food Facts when reporting products. */
+  offWriteFetch?: typeof fetch;
+  /** Pause between the monthly OFF lookups (0 in tests). */
+  offLookupGapMs?: number;
+}
+
+export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
+  const authSecret = resolveAuthSecret(db, env.AUTH_SECRET, env.DATABASE_PATH);
+  // Origins a passkey sign-in may come from: the web address and, once an APK is uploaded, the
+  // Android app (its signing key) – kept up to date in place, the passkey plugin reads it per request
+  const passkeyOrigins = [new URL(env.PUBLIC_URL).origin];
+  const auth = createAuth(db, env, authSecret, passkeyOrigins);
+  const secrets = new SecretBox(authSecret);
+  const ai = new AiService(db, secrets, deps.anthropic);
+  const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
+  const paperless = new PaperlessService(db, secrets, deps.paperlessFetch);
+  const backups = new BackupService(db, env.BACKUP_PATH);
+  const calendars = new CalendarService(db, deps.calendarFetch);
+  const prices = new PriceService(db, deps.priceFetch);
+  const android = new AndroidAppService(env.APP_PATH);
+  const refreshAppOrigin = async () => {
+    const appOrigin = androidPasskeyOrigin((await android.info()).certSha256 ?? null);
+    passkeyOrigins.splice(1, passkeyOrigins.length - 1, ...(appOrigin ? [appOrigin] : []));
+  };
+  void refreshAppOrigin();
+  const updates = new AppUpdateService(env.UPDATES_PATH, env.PUBLIC_URL);
+  const off = deps.openFoodFacts ?? new OpenFoodFacts();
+  const offReports = new OffReportService(db, secrets, new OffWriter(deps.offWriteFetch), deps.offLookupGapMs);
+
+  const oauth = oauthUrls(env.PUBLIC_URL);
+  const api = new Hono<AppEnv>()
+    .use(async (c, next) => {
+      c.set("db", db);
+      // Requests the MCP endpoint makes on behalf of a token's user (never set from outside)
+      const internalUser = (c.env as InternalBindings | undefined)?.internalUser;
+      if (internalUser) c.set("user", internalUser);
+      else c.set("user", (await auth.api.getSession({ headers: c.req.raw.headers }))?.user ?? null);
+      await next();
+    })
+    .get("/health", (c) => c.json({ status: "ok" }))
+    // Public: whether the login page offers "create account" (only for the first account), and
+    // the configured address – the login page warns when it is opened under another one
+    .get("/signup", (c) => c.json({ open: isSignupOpen(db), origin: new URL(env.PUBLIC_URL).origin }))
+    .on(["GET", "POST"], "/auth/*", (c) => auth.handler(withAppOrigin(c.req.raw)))
+    .route("/measurements", measurementRoutes)
+    .route("/foods", foodRoutes(off))
+    .route("/off", offRoutes(offReports))
+    .route("/diary", diaryRoutes)
+    .route("/goals", goalRoutes)
+    .route("/insights", insightRoutes)
+    .route("/recipes", recipeRoutes)
+    .route("/dishes", dishRoutes)
+    .route("/polar", polarRoutes(polar))
+    .route("/exercises", exerciseRoutes)
+    .route("/ai", aiRoutes(ai))
+    .route("/paperless", paperlessRoutes(paperless, ai))
+    .route("/profile", profileRoutes)
+    .route("/backups", backupRoutes(backups))
+    .route("/jobs", jobRoutes)
+    .route("/android", androidRoutes(android, refreshAppOrigin))
+    .route("/updates", updateRoutes(updates))
+    .route("/users", userRoutes)
+    .route("/import", importRoutes)
+    .route("/contacts", contactRoutes)
+    .route("/ledgers", ledgerRoutes)
+    .route("/shopping", shoppingRoutes)
+    .route("/receipts", receiptRoutes(ai))
+    .route("/products", productRoutes)
+    .route("/stock", stockRoutes)
+    .route("/vehicles", vehicleRoutes)
+    .route("/inventory", inventoryRoutes(paperless))
+    .route("/budget/portfolios/price-fetch", priceFetchRoutes(prices))
+    .route("/budget/portfolios", portfolioRoutes)
+    .route("/budget", budgetRoutes)
+    // The feed is public (secret token in the address); registered before the signed-in routes
+    .route("/calendar/feed", calendarFeedRoutes)
+    .route("/calendar", calendarRoutes(calendars, env.PUBLIC_URL))
+    .route("/tokens", tokenRoutes)
+    .route("/oauth", oauthRoutes(db, oauth))
+    .route("/mcp/settings", mcpSettingRoutes);
+
+  api.route(
+    "/mcp",
+    mcpEndpoint(db, oauth, async (path, token, init) => {
+      const bindings: InternalBindings = { internalUser: token.user };
+      const res = await api.request(
+        path,
+        init ? { method: init.method, headers: { "content-type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) } : undefined,
+        bindings,
+      );
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null };
+    }),
+  );
+
+  const app = new Hono().use(logger()).use(secureHeaders()).route("/api", api);
+  // OAuth discovery for MCP clients that sign in (claude.ai, ChatGPT)
+  app.route("/.well-known", oauthDiscovery(oauth));
+
+  // Digital Asset Links: lets the Android app (package and signing key of the uploaded APK) use
+  // this domain's passkeys. Android fetches it from https://<domain>/.well-known/assetlinks.json.
+  app.get("/.well-known/assetlinks.json", async (c) => {
+    const info = await android.info();
+    if (!info.packageName || !info.certSha256) return c.json([]);
+    return c.json([
+      {
+        relation: ["delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls"],
+        target: { namespace: "android_app", package_name: info.packageName, sha256_cert_fingerprints: [info.certSha256] },
+      },
+    ]);
+  });
+
+  // Serve the built web app (single page application) when available.
+  const webDist = resolve(env.WEB_DIST);
+  const indexFile = resolve(webDist, "index.html");
+  if (existsSync(indexFile)) {
+    const indexHtml = readFileSync(indexFile, "utf8");
+    app.use("/*", serveStatic({ root: webDist }));
+    app.get("*", (c) => (c.req.path.startsWith("/api/") ? c.notFound() : c.html(indexHtml)));
+  }
+
+  return { app, api, auth, backups, ai, polar, calendars, prices, offReports };
+}
+
+export type ApiType = ReturnType<typeof createApp>["api"];

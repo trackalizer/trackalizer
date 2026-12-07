@@ -1,0 +1,1 @@
+ALTER TABLE `budget_rule` DROP COLUMN `field`;

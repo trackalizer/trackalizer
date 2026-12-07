@@ -1,0 +1,186 @@
+---
+description: "Haushaltsbuch mit Konten aus dem Bank-CSV, Kategorien und Regeln, Monatsbudgets und Vermögen: der Bereich Finanzen."
+---
+
+# Finanzen
+
+Unter **Finanzen** führst du dein Haushaltsbuch: Konten mit den Buchungen aus dem CSV-Export deiner
+Bank, Kategorien und Regeln, die die Buchungen automatisch zuordnen, Monatsbudgets und dein
+Vermögen. Die Reiter heißen **Übersicht · Buchungen · Budgets · Konten · Vermögen · Depots ·
+Kategorien · Regeln**. Die Depots haben ein [eigenes Kapitel](./depots).
+
+Deine Konten und Buchungen sieht nur du. Die Kategorien teilt der ganze Haushalt, damit es auch
+gemeinsame Budgets geben kann.
+
+## Konten
+
+**Konto anlegen** mit Name, Art (Girokonto, Tagesgeld, Sparkonto, Kreditkarte, PayPal, Bargeld,
+Verrechnungskonto für ein Depot, Sonstiges), IBAN und Anfangssaldo.
+
+- Mit der **IBAN** erkennt Trackalizer Umbuchungen zwischen deinen eigenen Konten. Sie zählen
+  weder als Einnahme noch als Ausgabe.
+- Der **Anfangssaldo** ist der Kontostand vor der ersten Buchung. Der Saldo ist Anfangssaldo plus
+  alle Buchungen. Bei Volksbank, ING und DKB liest Trackalizer ihn beim ersten Import aus der
+  Datei.
+- Bargeld buchst du von Hand. Ein **Bargeldkonto** lohnt sich, damit Abhebungen am Geldautomaten
+  Umbuchungen sind und keine Ausgaben.
+
+## CSV importieren
+
+Bankdaten kommen aus dem **CSV-Export** deiner Bank, etwa einmal im Monat. Einen automatischen
+Abruf gibt es bewusst nicht: Er bräuchte deine Bank-PIN in Trackalizer oder einen Dienstleister
+dazwischen.
+
+1. Am Konto **CSV importieren** und die Datei wählen.
+2. Trackalizer erkennt das Format: Sparkasse (CSV-CAMT), Volksbank/Raiffeisenbank, DKB, ING,
+   comdirect und PayPal. Die **Vorschau** zeigt Zeitraum, neue Buchungen, schon vorhandene,
+   übersprungene (etwa vorgemerkte) und die Kategorie, die eine Regel vergeben würde.
+3. Importieren. **Ohne Kategorie ansehen** führt zu dem, was noch zuzuordnen ist.
+
+Überlappende Exporte sind kein Problem: Nur neue Buchungen kommen dazu. Ein Import lässt sich unter
+**Importe** samt seinen Buchungen wieder entfernen.
+
+**Unbekanntes Format**, etwa die Kreditkarte einer anderen Bank: Trackalizer zeigt die ersten Zeilen,
+und du ordnest die Spalten einmal zu (Datum und Format, ein Betrag oder Ausgang und Eingang
+getrennt, Dezimaltrennzeichen, Gegenpartei, Verwendungszweck, optional Saldo, Vorzeichen umkehren).
+**Prüfen** zeigt das Ergebnis. Die Zuordnung wird für das Konto gespeichert.
+
+Importierte Buchungen behalten Datum, Betrag und Texte der Bank. Du änderst nur Kategorie,
+Aufteilung und Notiz.
+
+### Ältere Auszüge aus Paperless
+
+Fehlen Monate vor dem ältesten Export und liegen die Kontoauszüge als PDF in
+[Paperless-ngx](https://docs.paperless-ngx.com/), holt **Ältere Auszüge** am Konto sie nach. Das
+braucht Paperless (unter **Profil → Anbindungen → Paperless**), eine deutsche IBAN am Konto und
+[eingerichtete KI](../start/first-steps#ki-einrichten-optional).
+
+Trackalizer findet die Auszüge über die Kontonummer. **Lesen** lässt die KI einen Auszug auslesen
+und zeigt die Prüfung „alter Stand + Buchungen = neuer Stand“ mit den neuen Buchungen. Übernommen
+wird nur, was aufgeht, und nur, was vor der ersten importierten Buchung liegt. Der Anfangssaldo
+wandert entsprechend zurück. **Alle lesen und übernehmen** geht die Auszüge der Reihe nach durch.
+Doppelt abgelegte oder überlappende Auszüge bringen nichts doppelt.
+
+## Buchungen
+
+Der Reiter **Buchungen** zeigt einen Monat (oder **Alle Monate**), nach Tagen. Du filterst nach Konto
+und Kategorie, die Suche geht über alle Monate. Kleine Zeichen zeigen, woher eine Kategorie kommt:
+von einer Regel, von einem Kassenbon, von einem Tankvorgang. „Ohne Kategorie“ ist gelb markiert.
+
+Ein Klick öffnet die Buchung:
+
+- **Kategorie** wählen oder **Umbuchung zwischen eigenen Konten** ankreuzen.
+- **Aufteilen**: Eine Buchung in Teile mit eigener Kategorie (oder als Umbuchung), Betrag und
+  Notiz zerlegen, etwa eine Sammelabbuchung der Versicherung. Trackalizer zeigt, was noch zu
+  verteilen ist.
+- **Als Regel merken**: Aus deiner Wahl wird eine Regel für künftige Buchungen, mit einem
+  vorgeschlagenen Text aus der Gegenpartei.
+- **Notiz**.
+
+**Buchung hinzufügen** erfasst Bargeld und anderes ohne Import. Ausgaben mit Minus, etwa `-12,50`.
+
+<Shot name="finance-bookings" alt="Buchungen nach Tagen mit Kategorie und Konto" />
+
+## Kategorien
+
+Kategorien haben zwei Ebenen, etwa **Mobilität › Tanken & Laden**. Eine Auswahl ist vorgegeben
+(Wohnen, Essen, Mobilität, Gesundheit, Einkäufe, Freizeit, Versicherungen, Finanzen, Einnahmen,
+Sonstiges mit Unterkategorien). Du legst neue an, benennst um (eine vorgegebene kann zu ihrem
+ursprünglichen Namen zurück) und löschst. Beim Löschen verlieren die Buchungen aller diese Kategorie.
+
+**Aus der Auswertung nehmen** ist für Geld, das weder Einnahme noch Ausgabe ist, etwa ein Darlehen.
+Solche Kategorien und ihre Unterkategorien zählen in keiner Summe.
+
+## Regeln
+
+Regeln ordnen importierte und neue Buchungen automatisch zu. Eine Regel hat Bedingungen, die alle
+zutreffen müssen: **Gegenpartei enthält**, **Verwendungszweck enthält** oder **Gegenpartei oder
+Zweck enthält**, einen Betrag von–bis, Ausgang oder Eingang und optional ein Konto. Ziel ist eine
+Kategorie oder eine Umbuchung.
+
+- Die **erste passende Regel** gilt. Mit den Pfeilen änderst du die Reihenfolge.
+- Was du **von Hand** zugeordnet hast, ändert keine Regel.
+- Regeln laufen beim Import, bei neuen Buchungen und nach jeder Änderung an den Regeln.
+  **Regeln neu anwenden** stößt das von Hand an.
+
+**Vorschläge** oben fassen häufige Buchungen ohne Kategorie zusammen, etwa alle von derselben
+Gegenpartei, mit Anzahl und Summe. Du wählst die Kategorie, kürzt oder verlängerst bei Bedarf den
+Text und legst die Regel an. Abhebungen am Geldautomaten werden als Umbuchung aufs Bargeldkonto
+vorgeschlagen.
+
+<Shot name="finance-rules" alt="Regeln: Suchtext und die Kategorie, die er setzt" />
+
+## Übersicht
+
+Die **Übersicht** zeigt einen Monat, ein Quartal oder ein Jahr (Umschalter, die Pfeile blättern;
+ein Klick auf den Namen springt zu einem beliebigen Zeitraum):
+
+- **Kacheln:** Einnahmen, Ausgaben, Saldo, **Angelegt** (Geld, das per Umbuchung ins Depot, aufs
+  Tagesgeld oder aufs Sparkonto gegangen ist, abzüglich Entnahmen, mit Anlagequote) und die
+  **Sparquote** (Saldo ÷ Einnahmen). Dazu, wie viele Buchungen noch ohne Kategorie sind.
+- **Geldfluss:** ein Diagramm von den Einnahmen über das Budget zu den Ausgaben nach Kategorie und
+  Unterkategorie, dazu der Überschuss (angelegt und Rest) oder was aus Rücklagen kam. Zeigen hebt
+  einen Weg hervor, ein Klick öffnet die Buchungen.
+- **Kategorien:** Ausgaben oder Einnahmen, in € oder %, mit einem Ring.
+- **Konten:** nach Art gruppiert mit Salden, Summe und, wenn vorhanden, Vermögen und Nettovermögen.
+- **Monatsverlauf:** Einnahmen und Ausgaben der letzten 12 oder 24 Monate als Balken.
+
+<Shot name="finance-flow" alt="Geldfluss eines Monats vom Einkommen über das Budget in die Kategorien" />
+
+<Shot name="finance-categories" alt="Ausgaben eines Monats nach Kategorien mit Ring-Diagramm" />
+
+## Budgets
+
+Unter **Budgets** planst du einen Betrag pro Monat für eine Kategorie. Unterkategorien zählen mit.
+
+- **Für mich** zählt deine Konten. **Haushalt** zählt die Konten aller, und alle können es ändern.
+  Bei einem Haushaltsbudget siehst du auch, wie viel davon auf deine Konten geht.
+- Ein Betrag gilt ab dem gezeigten Monat. Frühere Monate behalten ihren. **Ab diesem Monat
+  beenden** oder **Ganz löschen** beendet ein Budget.
+- Jedes Budget zeigt „… von …“, „noch …“ oder „… drüber“ (gelb ab 80 %, rot darüber), einen
+  Balken mit einem Strich dafür, wie viel des Monats vorbei ist, und kleine Balken der Vormonate.
+
+Überschrittene oder fast aufgebrauchte Budgets erscheinen als Hinweis in der Übersicht und auf
+der Startseite.
+
+<Shot name="finance-budgets" alt="Budgets eines Monats: eines überschritten, eines fast ausgeschöpft" />
+
+## Kassenbons, Tanken und Inventar
+
+Die Finanzen verbinden sich mit anderen Bereichen:
+
+- **Kassenbons:** Ein erledigter [Kassenbon](./shopping#kassenbons) wird nach dem Import
+  automatisch seiner Kartenzahlung zugeordnet, wenn das eindeutig ist (Betrag, Tag, bei
+  Kartenzahlungen auch die Uhrzeit, der Laden im Text). Die Buchung wird dann nach den Positionen
+  aufgeteilt: Lebensmittel, Artikel nach ihrer Budget-Kategorie, Einkäufe für eine Person in deren
+  Kategorie. Eine Kategorie von Hand hat Vorrang; **Nach Bon aufteilen** teilt trotzdem auf.
+- **Tanken:** Kartenzahlungen an der Tankstelle werden dem [Tankvorgang](./vehicles#tanken-und-kosten)
+  zugeordnet und bekommen „Tanken & Laden“. Fehlt der Tankvorgang, legst du ihn mit
+  **Tankvorgang anlegen** direkt aus der Buchung an (Fahrzeug, km-Stand, Liter). Buchungen mit dem
+  Kennzeichen im Verwendungszweck, etwa die Kfz-Steuer, zählen als Kosten des Fahrzeugs.
+- **Inventar:** Ein [Gegenstand](./inventory#kaufbeleg) mit Budget-Kategorie gibt sie an seine
+  verknüpfte Buchung weiter.
+
+In der Buchung stehen dann **Bezahlte Bons**, **Bezahlter Tankvorgang** oder **Bezahlter
+Gegenstand (Inventar)**, sonst passende Kandidaten zum **Zuordnen**.
+
+## Vermögen
+
+Der Reiter **Vermögen** zeigt Konten, Depots, Vermögenswerte, Verbindlichkeiten und das
+**Nettovermögen**, dazu den Verlauf am Monatsende über 12 oder 24 Monate.
+
+- **Vermögenswert oder Kredit** anlegen: Fahrzeug, Immobilie, Sonstiges oder Kredit / Darlehen.
+  Ein Fahrzeug kannst du mit einem Fahrzeug aus [Fahrzeuge](./vehicles) verknüpfen, das dann seinen
+  Wert zeigt.
+- Werte trägst du von Hand ein, mit **Wert eintragen** (beim Kredit **Restschuld eintragen**), ab
+  einem Tag. Verkauft oder abbezahlt: ab dem Tag 0 eintragen. Bis dahin zählt der alte Wert im
+  Verlauf mit.
+- Gegenstände aus dem [Inventar](./inventory#vermogen) mit **Im Vermögen zählen** stehen hier als Vermögenswert.
+
+## In der App
+
+Der Reiter **Finanzen** der App zeigt die Übersicht mit Zeitraum, Kacheln, Geldfluss (seitlich
+scrollen, tippen statt zeigen), Kategorien und Konten, die Budgets des Monats (nur lesen), die
+Buchungen (zuordnen, aufteilen, als Regel merken, von Hand hinzufügen) und das Vermögen (Werte
+eintragen, anlegen, bearbeiten). Konten, CSV-Import, Budgets, Kategorien, Regeln und die Depots
+verwaltest du im Browser.

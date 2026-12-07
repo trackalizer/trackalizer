@@ -1,0 +1,1 @@
+ALTER TABLE `budget_category` ADD `neutral` integer DEFAULT false NOT NULL;

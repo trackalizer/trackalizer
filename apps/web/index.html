@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Trackalizer</title>
+    <script>
+      // Apply theme and language before the first paint to avoid flashing
+      (function () {
+        try {
+          var l = localStorage.getItem("lang");
+          document.documentElement.lang = l === "de" || l === "en" ? l : navigator.language.toLowerCase().indexOf("de") === 0 ? "de" : "en";
+        } catch (e) {}
+        var t = "system";
+        try { t = localStorage.getItem("theme") || "system"; } catch (e) {}
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

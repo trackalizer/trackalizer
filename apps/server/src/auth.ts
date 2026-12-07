@@ -1,0 +1,149 @@
+import { passkey } from "@better-auth/passkey";
+import { schema, type Db } from "@trackalizer/db";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
+import { admin, twoFactor } from "better-auth/plugins";
+import { APIError, createAuthMiddleware, getIP, isAPIError } from "better-auth/api";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { and, count, eq, lt } from "drizzle-orm";
+import type { Env } from "./env.ts";
+
+/** How long sign-in attempts are kept. */
+export const LOGIN_EVENT_DAYS = 180;
+
+/** Sign-in endpoints whose attempts are logged, with the method shown in the UI. */
+const LOGIN_PATHS: Record<string, "password" | "passkey"> = {
+  "/sign-in/email": "password",
+  "/passkey/verify-authentication": "passkey",
+  // Second step of a password sign-in with two-factor authentication
+  "/two-factor/verify-totp": "password",
+  "/two-factor/verify-backup-code": "password",
+};
+
+/** Sign-up is open only for the first account (it becomes the admin); admins create further ones. */
+export function isSignupOpen(db: Db): boolean {
+  const [row] = db.select({ n: count() }).from(schema.user).all();
+  return (row?.n ?? 0) === 0;
+}
+
+/** Admin plugin endpoints Trackalizer does not offer (signing in as another user). */
+const BLOCKED_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
+
+/**
+ * Logs sign-in attempts for existing accounts (successful and failed). A plugin, not a hook in
+ * the options, so it runs after the two-factor plugin: a password sign-in that still needs the
+ * code has turned into `twoFactorRedirect` by then and is logged only when the code is checked.
+ */
+function signInLog(db: Db) {
+  return {
+    id: "trackalizer-sign-in-log",
+    hooks: {
+      after: [
+        {
+          matcher: (ctx: { path?: string }) => !!ctx.path && ctx.path in LOGIN_PATHS,
+          handler: createAuthMiddleware(async (ctx) => {
+            const method = LOGIN_PATHS[ctx.path];
+            if (!method) return;
+            // Password correct, second factor still to come: logged once the code was checked
+            const returned = ctx.context.returned as { twoFactorRedirect?: boolean } | undefined;
+            if (returned && typeof returned === "object" && returned.twoFactorRedirect) return;
+            const headers = ctx.headers ?? ctx.request?.headers;
+            // A code checked without a pending sign-in (its "two_factor" cookie) confirms switching
+            // two-factor authentication on – no sign-in
+            if (ctx.path.startsWith("/two-factor/") && !/(^|[;\s.])two_factor=/.test(headers?.get("cookie") ?? "")) return;
+            const success = !isAPIError(ctx.context.returned) && !!ctx.context.newSession;
+            let userId = ctx.context.newSession?.user.id;
+            const email = (ctx.body as { email?: unknown } | undefined)?.email;
+            if (!userId && typeof email === "string") {
+              userId = db
+                .select({ id: schema.user.id })
+                .from(schema.user)
+                .where(eq(schema.user.email, email.trim().toLowerCase()))
+                .get()?.id;
+            }
+            if (!userId) return; // unknown account (or failed passkey/code): nothing to show to anyone
+            db.insert(schema.loginEvent)
+              .values({
+                userId,
+                method,
+                success,
+                ipAddress: headers ? getIP(headers, ctx.context.options) : null,
+                userAgent: headers?.get("user-agent")?.slice(0, 500) ?? null,
+              })
+              .run();
+            const cutoff = new Date(Date.now() - LOGIN_EVENT_DAYS * 86_400_000);
+            db.delete(schema.loginEvent)
+              .where(and(eq(schema.loginEvent.userId, userId), lt(schema.loginEvent.createdAt, cutoff)))
+              .run();
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
+}
+
+/** `passkeyOrigins`: the web origin and the Android app's (updated in place when an APK is uploaded). */
+export function createAuth(db: Db, env: Env, secret: string, passkeyOrigins: string[] = [new URL(env.PUBLIC_URL).origin]) {
+  const publicUrl = new URL(env.PUBLIC_URL);
+
+  return betterAuth({
+    appName: "Trackalizer",
+    baseURL: env.PUBLIC_URL,
+    basePath: "/api/auth",
+    secret,
+    // "trackalizer://" is the Android app (deep-link scheme in apps/mobile/app.json).
+    trustedOrigins: [publicUrl.origin, "trackalizer://", ...env.TRUSTED_ORIGINS],
+    database: drizzleAdapter(db, { provider: "sqlite", schema }),
+    // Production default, set explicitly so tests check it too (Better Auth skips it under test).
+    advanced: { disableOriginCheck: false },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 12,
+    },
+    plugins: [
+      passkey({
+        rpID: publicUrl.hostname,
+        rpName: "Trackalizer",
+        origin: passkeyOrigins,
+      }),
+      // User management under System: create, disable (ban), set password; role "admin" or "user"
+      admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      // Optional per account: a password sign-in then asks for an authenticator code (TOTP) or a
+      // backup code; passkeys need none (they are two factors already). Trusted devices: 30 days.
+      twoFactor({ issuer: "Trackalizer" }),
+      // Last: sees the final answer of the other plugins (see signInLog)
+      signInLog(db),
+    ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (BLOCKED_PATHS.has(ctx.path)) throw new APIError("NOT_FOUND");
+        // Self sign-up only for the first account; admin-created users go through /admin/create-user
+        if (ctx.path === "/sign-up/email" && !isSignupOpen(db)) {
+          throw new APIError("FORBIDDEN", { message: "Sign-up is disabled", code: "SIGNUP_DISABLED" });
+        }
+      }),
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // The first account is the instance's admin
+          before: async (user) => (isSignupOpen(db) ? { data: { ...user, role: "admin" } } : { data: user }),
+        },
+      },
+    },
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+/**
+ * The Android app cannot set an Origin header; its auth client sends the scheme as
+ * "expo-origin" instead. Use it as origin so Better Auth's origin check applies to the app as
+ * well (same as the server part of @better-auth/expo, without pulling Expo into the server).
+ */
+export function withAppOrigin(request: Request): Request {
+  const appOrigin = request.headers.get("expo-origin");
+  if (!appOrigin || request.headers.get("origin")) return request;
+  const headers = new Headers(request.headers);
+  headers.set("origin", appOrigin);
+  return new Request(request, { headers });
+}

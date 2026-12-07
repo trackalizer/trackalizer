@@ -1,0 +1,542 @@
+import { createHash, createHmac } from "node:crypto";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { deflateRawSync } from "node:zlib";
+import { createDb, runMigrations } from "@trackalizer/db";
+import { session } from "@trackalizer/db";
+import type { AndroidAppDto, LoginEventDto, SessionDto, UserAdminDto } from "@trackalizer/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { androidPasskeyOrigin } from "./android.ts";
+import { createApp } from "./app.ts";
+import { loadEnv } from "./env.ts";
+
+const env = loadEnv({
+  WEB_DIST: "/nonexistent",
+  DATABASE_PATH: ":memory:",
+  BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
+  APP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-app-")),
+});
+
+/** Length-prefixed (uint32 LE) bytes, as in an APK signature block. */
+const lp = (data: Buffer) => {
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(data.length);
+  return Buffer.concat([len, data]);
+};
+
+/** APK Signing Block with one v2 signer carrying `cert` as its certificate. */
+function signingBlock(cert: Buffer): Buffer {
+  const signedData = Buffer.concat([lp(Buffer.alloc(0)), lp(lp(cert))]);
+  const value = lp(lp(lp(signedData)));
+  const pair = Buffer.alloc(12);
+  pair.writeBigUInt64LE(BigInt(4 + value.length));
+  pair.writeUInt32LE(0x7109871a, 8);
+  const pairs = Buffer.concat([pair, value]);
+  const size = Buffer.alloc(8);
+  size.writeBigUInt64LE(BigInt(pairs.length + 8 + 16));
+  return Buffer.concat([size, pairs, size, Buffer.from("APK Sig Block 42", "latin1")]);
+}
+
+/** ZIP archive with one deflated file (enough to stand in for an APK), optionally signed. */
+function zip(name: string, content: string, cert?: Buffer): Uint8Array {
+  const data = deflateRawSync(Buffer.from(content));
+  const raw = Buffer.from(content);
+  const fileName = Buffer.from(name);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(raw.length, 22);
+  local.writeUInt16LE(fileName.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(raw.length, 24);
+  central.writeUInt16LE(fileName.length, 28);
+  central.writeUInt32LE(0, 42);
+  const block = cert ? signingBlock(cert) : Buffer.alloc(0);
+  const centralOffset = local.length + fileName.length + data.length + block.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + fileName.length, 12);
+  end.writeUInt32LE(centralOffset, 16);
+  return new Uint8Array(Buffer.concat([local, fileName, data, block, central, fileName, end]));
+}
+
+/** RFC 6238 code (SHA-1, 6 digits, 30 s) for a base32 secret – what an authenticator app shows. */
+function totp(secret: string, now = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
+  const hmac = createHmac("sha1", key).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 0xf;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+function setup() {
+  const db = createDb(":memory:");
+  runMigrations(db);
+  return createApp(db, env).app;
+}
+
+async function signUp(app: ReturnType<typeof setup>, email: string) {
+  return app.request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+    body: JSON.stringify({ email, password: "a-very-secure-password", name: "Test" }),
+  });
+}
+
+describe("api", () => {
+  let app: ReturnType<typeof setup>;
+  beforeEach(() => {
+    app = setup();
+  });
+
+  it("reports health", async () => {
+    const res = await app.request("/api/health");
+    expect(await res.json()).toEqual({ status: "ok" });
+  });
+
+  it("accepts the Android app as origin, not other schemes", async () => {
+    await signUp(app, "me@example.com");
+    const signIn = (origin: string) =>
+      app.request("/api/auth/sign-in/email", {
+        method: "POST",
+        // the Expo client sends its scheme as expo-origin; withAppOrigin turns it into the origin
+        headers: { "content-type": "application/json", "expo-origin": origin },
+        body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password" }),
+      });
+    const ok = await signIn("trackalizer://");
+    expect(ok.status).toBe(200);
+    const cookie = ok.headers.get("set-cookie")!.split(";")[0]!;
+    expect(cookie).toContain("session_token");
+
+    // requests with the session cookie are checked against the trusted origins (CSRF)
+    const signOut = (origin: string) =>
+      app.request("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "content-type": "application/json", "expo-origin": origin, cookie },
+        body: "{}",
+      });
+    expect((await signOut("evil://")).status).toBe(403);
+    expect((await signOut("trackalizer://")).status).toBe(200);
+  });
+
+  it("logs sign-in attempts of the own account", async () => {
+    await signUp(app, "me@example.com");
+    const signIn = (password: string, email = "me@example.com") =>
+      app.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "user-agent": "Trackalizer-App/0.1.0 (Android)",
+          "x-forwarded-for": "203.0.113.7, 10.0.0.1",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+    expect((await signIn("wrong-password-123")).status).toBe(401);
+    expect((await signIn("a-very-secure-password", "unknown@example.com")).status).toBe(401);
+    const ok = await signIn("a-very-secure-password");
+    const cookie = ok.headers.get("set-cookie")!.split(";")[0]!;
+
+    const logins = (await (await app.request("/api/profile/logins", { headers: { cookie } })).json()) as LoginEventDto[];
+    // newest first; the attempt for an unknown address is not logged
+    expect(logins.map((l) => [l.method, l.success, l.userAgent])).toEqual([
+      ["password", true, "Trackalizer-App/0.1.0 (Android)"],
+      ["password", false, "Trackalizer-App/0.1.0 (Android)"],
+    ]);
+    // Better Auth reports 127.0.0.1 under test; in production it reads X-Forwarded-For
+    expect(logins[0]!.ipAddress).toBeTruthy();
+    expect((await app.request("/api/profile/logins")).status).toBe(401);
+  });
+
+  it("lists signed-in devices even when the session is older than a day, and signs one out", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const app = createApp(db, env).app;
+    const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
+    const first = cookieOf(await signUp(app, "me@example.com"));
+    const second = cookieOf(
+      await app.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000", "user-agent": "Phone" },
+        body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password" }),
+      }),
+    );
+    // Both sessions two days old: Better Auth's own list would answer 403 SESSION_NOT_FRESH
+    db.update(session).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) }).run();
+    expect((await app.request("/api/auth/list-sessions", { headers: { cookie: first } })).status).toBe(403);
+
+    const list = (await (await app.request("/api/profile/sessions", { headers: { cookie: first } })).json()) as SessionDto[];
+    expect(list).toHaveLength(2);
+    expect(JSON.stringify(list)).not.toContain("token");
+    const phone = list.find((x) => x.userAgent === "Phone")!;
+
+    expect((await app.request("/api/profile/sessions/unknown", { method: "DELETE", headers: { cookie: first } })).status).toBe(404);
+    expect((await app.request(`/api/profile/sessions/${phone.id}`, { method: "DELETE", headers: { cookie: first } })).status).toBe(204);
+    expect((await app.request("/api/profile/sessions", { headers: { cookie: second } })).status).toBe(401);
+    expect(await (await app.request("/api/profile/sessions", { headers: { cookie: first } })).json()).toHaveLength(1);
+  });
+
+  it("offers the uploaded Android app to signed-in users", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const info = async () => (await (await app.request("/api/android", { headers: { cookie } })).json()) as AndroidAppDto;
+    const upload = (body: Uint8Array) =>
+      app.request("/api/android", { method: "PUT", headers: { cookie, "content-type": "application/octet-stream" }, body });
+
+    expect((await info()).available).toBe(false);
+    expect((await app.request("/api/android/download", { headers: { cookie } })).status).toBe(404);
+    expect((await upload(new TextEncoder().encode("not an apk"))).status).toBe(400);
+
+    const apk = zip("assets/app.config", JSON.stringify({ version: "0.2.0", android: { versionCode: 42 } }));
+    expect((await upload(apk)).status).toBe(200);
+    expect(await info()).toMatchObject({
+      available: true,
+      size: apk.length,
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      version: "0.2.0",
+      versionCode: 42,
+    });
+
+    const download = await app.request("/api/android/download", { headers: { cookie } });
+    expect(download.headers.get("content-type")).toBe("application/vnd.android.package-archive");
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(apk);
+    expect((await app.request("/api/android/download")).status).toBe(401);
+
+    // Unsigned: no app link for passkeys
+    expect(await (await app.request("/.well-known/assetlinks.json")).json()).toEqual([]);
+
+    // Signed: package and certificate fingerprint link the app to this domain
+    const cert = Buffer.from("a stand-in for a DER certificate");
+    const fingerprint = createHash("sha256").update(cert).digest("hex").toUpperCase().match(/../g)!.join(":");
+    const signed = zip("assets/app.config", JSON.stringify({ version: "0.4.0", android: { versionCode: 50, package: "org.example.tracker" } }), cert);
+    expect((await upload(signed)).status).toBe(200);
+    expect(await info()).toMatchObject({ packageName: "org.example.tracker", certSha256: fingerprint });
+    expect(await (await app.request("/.well-known/assetlinks.json")).json()).toEqual([
+      {
+        relation: ["delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls"],
+        target: { namespace: "android_app", package_name: "org.example.tracker", sha256_cert_fingerprints: [fingerprint] },
+      },
+    ]);
+    expect(androidPasskeyOrigin(fingerprint)).toBe(`android:apk-key-hash:${createHash("sha256").update(cert).digest("base64url")}`);
+
+    expect((await app.request("/api/android", { method: "DELETE", headers: { cookie } })).status).toBe(204);
+    expect((await info()).available).toBe(false);
+  });
+
+  it("rejects unauthenticated access to measurements", async () => {
+    const res = await app.request("/api/measurements");
+    expect(res.status).toBe(401);
+  });
+
+  it("allows only the first sign-up and reports it", async () => {
+    const open = async () => ((await (await app.request("/api/signup")).json()) as { open: boolean }).open;
+    expect(await open()).toBe(true);
+    expect((await signUp(app, "first@example.com")).status).toBe(200);
+    expect(await open()).toBe(false);
+    expect((await signUp(app, "second@example.com")).status).toBe(403);
+    expect(await (await app.request("/api/signup")).json()).toEqual({ open: false, origin: "http://localhost:3000" });
+  });
+
+  it("asks for an authenticator code after the password once two-factor authentication is on", async () => {
+    const origin = "http://localhost:3000";
+    const cookieOf = (res: Response) =>
+      res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0]!)
+        .join("; ");
+    const json = { "content-type": "application/json", origin };
+    const post = (path: string, body: unknown, cookie = "") =>
+      app.request(path, { method: "POST", headers: { ...json, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+    const password = "a-very-secure-password";
+    const session = cookieOf(await signUp(app, "me@example.com"));
+
+    // Switch on: password → TOTP URI and backup codes; on only after the first code
+    const enabled = await post("/api/auth/two-factor/enable", { password }, session);
+    expect(enabled.status).toBe(200);
+    const { totpURI, backupCodes } = (await enabled.json()) as { totpURI: string; backupCodes: string[] };
+    expect(totpURI).toMatch(/^otpauth:\/\/totp\/Trackalizer:me%40example\.com\?/);
+    expect(backupCodes.length).toBeGreaterThan(5);
+    const secret = new URL(totpURI).searchParams.get("secret")!;
+    expect((await post("/api/auth/two-factor/verify-totp", { code: totp(secret) }, session)).status).toBe(200);
+
+    // Sign-in: the password alone gives no session, the code does
+    const first = await post("/api/auth/sign-in/email", { email: "me@example.com", password });
+    expect(await first.json()).toMatchObject({ twoFactorRedirect: true });
+    const pending = cookieOf(first);
+    expect((await app.request("/api/measurements", { headers: { cookie: pending } })).status).toBe(401);
+    expect((await post("/api/auth/two-factor/verify-totp", { code: "000000" }, pending)).status).toBe(401);
+    const verified = await post("/api/auth/two-factor/verify-totp", { code: totp(secret) }, pending);
+    expect(verified.status).toBe(200);
+    expect((await app.request("/api/measurements", { headers: { cookie: cookieOf(verified) } })).status).toBe(200);
+
+    // A backup code works once
+    const again = cookieOf(await post("/api/auth/sign-in/email", { email: "me@example.com", password }));
+    expect((await post("/api/auth/two-factor/verify-backup-code", { code: backupCodes[0] }, again)).status).toBe(200);
+    const third = cookieOf(await post("/api/auth/sign-in/email", { email: "me@example.com", password }));
+    expect((await post("/api/auth/two-factor/verify-backup-code", { code: backupCodes[0] }, third)).status).toBe(401);
+
+    // The sign-in log shows the completed sign-ins, not the half-way step
+    const logins = (await (await app.request("/api/profile/logins", { headers: { cookie: cookieOf(verified) } })).json()) as LoginEventDto[];
+    expect(logins.filter((l) => l.success)).toHaveLength(2);
+
+    // The admin can switch it off for an account that lost its phone
+    const users = (await (await app.request("/api/users", { headers: { cookie: cookieOf(verified) } })).json()) as UserAdminDto[];
+    expect(users[0]!.twoFactor).toBe(true);
+    expect((await post(`/api/users/${users[0]!.id}/two-factor/reset`, {}, cookieOf(verified))).status).toBe(204);
+    expect(await (await post("/api/auth/sign-in/email", { email: "me@example.com", password })).json()).not.toHaveProperty("twoFactorRedirect");
+  });
+
+  it("makes the first account admin; admins manage further accounts and the system", async () => {
+    const origin = "http://localhost:3000";
+    const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
+    const adminHeaders = { cookie: cookieOf(await signUp(app, "admin@example.com")), "content-type": "application/json", origin };
+    const post = (path: string, body: unknown, headers: Record<string, string> = adminHeaders) =>
+      app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+    const signIn = (email: string, password: string) =>
+      post("/api/auth/sign-in/email", { email, password }, { "content-type": "application/json", origin });
+
+    // The admin creates a second account; it is a plain user
+    const created = await post("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" });
+    expect(created.status).toBe(200);
+    const userId = ((await created.json()) as { user: { id: string } }).user.id;
+    const userLogin = await signIn("user@example.com", "another-secure-password");
+    expect(userLogin.status).toBe(200);
+    const userHeaders = { cookie: cookieOf(userLogin), "content-type": "application/json", origin };
+
+    const users = (await (await app.request("/api/users", { headers: adminHeaders })).json()) as UserAdminDto[];
+    expect(users.map((u) => [u.email, u.role, u.banned])).toEqual([
+      ["admin@example.com", "admin", false],
+      ["user@example.com", "user", false],
+    ]);
+    expect(users[1]!.lastSignInAt).not.toBeNull();
+
+    // System routes are for admins only; the user's own data stays reachable
+    expect((await app.request("/api/users", { headers: userHeaders })).status).toBe(403);
+    expect((await app.request("/api/backups", { headers: userHeaders })).status).toBe(403);
+    expect((await app.request("/api/mcp/settings", { method: "PUT", headers: userHeaders, body: JSON.stringify({ access: "any" }) })).status).toBe(403);
+    expect((await app.request("/api/android", { method: "DELETE", headers: userHeaders })).status).toBe(403);
+    expect((await app.request("/api/measurements", { headers: userHeaders })).status).toBe(200);
+    expect((await post("/api/auth/admin/create-user", { email: "x@example.com", password: "another-secure-password", name: "X" }, userHeaders)).status).toBe(403);
+
+    // A new password set by the admin works, the old one no longer
+    expect((await post("/api/auth/admin/set-user-password", { userId, newPassword: "a-brand-new-password" })).status).toBe(200);
+    expect((await signIn("user@example.com", "another-secure-password")).status).toBe(401);
+    expect((await signIn("user@example.com", "a-brand-new-password")).status).toBe(200);
+
+    // A disabled account cannot sign in until enabled again
+    expect((await post("/api/auth/admin/ban-user", { userId })).status).toBe(200);
+    const banned = await signIn("user@example.com", "a-brand-new-password");
+    expect(banned.status).toBe(403);
+    expect(((await banned.json()) as { code: string }).code).toBe("BANNED_USER");
+    expect((await post("/api/auth/admin/unban-user", { userId })).status).toBe(200);
+    expect((await signIn("user@example.com", "a-brand-new-password")).status).toBe(200);
+
+    // Signing in as another user is not offered
+    expect((await post("/api/auth/admin/impersonate-user", { userId })).status).toBe(404);
+  });
+
+  it("stores the app areas per user", async () => {
+    const res = await signUp(app, "me@example.com");
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
+    const get = async () => (await (await app.request("/api/profile/areas", { headers })).json()) as unknown[];
+    expect(await get()).toEqual([
+      { area: "nutrition", enabled: true, pinned: true },
+      { area: "body", enabled: true, pinned: true },
+      { area: "activity", enabled: true, pinned: true },
+      { area: "calendar", enabled: true, pinned: false },
+      { area: "contacts", enabled: true, pinned: false },
+      { area: "ledgers", enabled: true, pinned: false },
+      { area: "shopping", enabled: true, pinned: false },
+      { area: "vehicles", enabled: true, pinned: false },
+      { area: "inventory", enabled: true, pinned: false },
+      { area: "budget", enabled: true, pinned: false },
+      { area: "insights", enabled: true, pinned: false },
+    ]);
+    const put = (body: unknown) => app.request("/api/profile/areas", { method: "PUT", headers, body: JSON.stringify(body) });
+    const saved = await put([
+      { area: "body", enabled: true, pinned: true },
+      { area: "nutrition", enabled: true, pinned: false },
+    ]);
+    expect(saved.status).toBe(200);
+    expect((await get())[0]).toEqual({ area: "body", enabled: true, pinned: true });
+    expect((await put([{ area: "body", enabled: true, pinned: true }, { area: "body", enabled: false, pinned: false }])).status).toBe(400);
+  });
+
+  it("stores and lists measurements for the signed-in user", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const headers = { cookie, "content-type": "application/json" };
+
+    const created = await app.request("/api/measurements", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ metric: "body.weight", value: 82.4 }),
+    });
+    expect(created.status).toBe(201);
+
+    const invalid = await app.request("/api/measurements", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ metric: "body.weight", value: 2 }),
+    });
+    expect(invalid.status).toBe(400);
+    const body = (await invalid.json()) as { error: string; issues: { message: string; params: unknown }[] };
+    expect(body.error).toBe("invalid_input");
+    expect(body.issues[0]).toMatchObject({ message: "out_of_range", params: { min: 20, max: 400 } });
+
+    const list = await app.request("/api/measurements?metric=body.weight", { headers });
+    const items = (await list.json()) as Array<Record<string, unknown>>;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ metric: "body.weight", value: 82.4, unit: "kg" });
+
+    const batch = (values: unknown) =>
+      app.request("/api/measurements/batch", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ measuredAt: "2026-11-08T09:57:00+01:00", values }),
+      });
+    const saved = await batch([
+      { metric: "body.weight", value: 92.3 },
+      { metric: "body.skeletal_muscle_mass", value: 35.3 },
+      { metric: "vitals.heart_rate", value: 100 },
+    ]);
+    expect(saved.status).toBe(201);
+    const rows = (await saved.json()) as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toMatchObject({ metric: "body.skeletal_muscle_mass", unit: "kg", measuredAt: "2026-11-08T08:57:00.000Z" });
+    expect((await batch([{ metric: "body.weight", value: 92 }, { metric: "body.weight", value: 93 }])).status).toBe(400);
+    const outOfRange = await batch([{ metric: "body.weight", value: 92 }, { metric: "body.fat_percentage", value: 95 }]);
+    expect(((await outOfRange.json()) as { issues: { params: unknown }[] }).issues[0]).toMatchObject({
+      params: { metric: "body.fat_percentage", min: 1, max: 80 },
+    });
+    expect(await (await app.request("/api/measurements", { headers })).json()).toHaveLength(4);
+
+    // The same weighing again is a duplicate unless it replaces the old values
+    const again = await batch([{ metric: "body.weight", value: 92.1 }]);
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "measurement_exists" });
+    const replaced = await app.request("/api/measurements/batch", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ measuredAt: "2026-11-08T08:57:00Z", replace: true, values: [{ metric: "body.weight", value: 92.1 }] }),
+    });
+    expect(replaced.status).toBe(201);
+    const all = (await (await app.request("/api/measurements", { headers })).json()) as Array<{ metric: string; value: number }>;
+    expect(all).toHaveLength(4);
+    expect(all.filter((m) => m.metric === "body.weight").map((m) => m.value)).toContain(92.1);
+    expect(all.find((m) => m.metric === "body.skeletal_muscle_mass")).toBeDefined();
+  });
+
+  it("syncs device values by external id", async () => {
+    const res = await signUp(app, "sync@example.com");
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
+    const sync = (values: unknown) =>
+      app.request("/api/measurements/sync", { method: "POST", headers, body: JSON.stringify({ connector: "health_connect", values }) });
+    const status = async () => (await (await app.request("/api/measurements/sync/health_connect", { headers })).json()) as { lastSyncAt: string | null };
+
+    expect(await status()).toEqual({ lastSyncAt: null });
+    const day = (metric: string, value: number, date: string) => ({ metric, value, measuredAt: `${date}T00:00:00+01:00`, externalId: `${metric}:${date}` });
+    const first = await sync([day("activity.steps", 4000, "2026-11-07"), day("activity.steps", 1200, "2026-11-08"), day("sleep.duration", 420, "2026-11-08")]);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ created: 3, updated: 0, unchanged: 0 });
+
+    // today's steps grew, yesterday stays
+    const second = (await (await sync([day("activity.steps", 4000, "2026-11-07"), day("activity.steps", 6500, "2026-11-08")])).json()) as {
+      created: number;
+      updated: number;
+      unchanged: number;
+    };
+    expect(second).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
+    expect((await status()).lastSyncAt).not.toBeNull();
+
+    const steps = (await (await app.request("/api/measurements?metric=activity.steps", { headers })).json()) as Array<{ value: number; source: string }>;
+    expect(steps.map((s) => [s.value, s.source])).toEqual([
+      [6500, "Health Connect"],
+      [4000, "Health Connect"],
+    ]);
+    expect((await sync([day("activity.steps", 999999, "2026-11-08")])).status).toBe(400);
+    const list = async (q: string) => (await app.request(`/api/measurements?${q}`, { headers })).json() as Promise<Array<{ metric: string }>>;
+    expect(new Set((await list("categories=activity,sleep")).map((m) => m.metric))).toEqual(new Set(["activity.steps", "sleep.duration"]));
+    expect(await list("categories=body")).toEqual([]);
+    expect((await app.request("/api/measurements?categories=money", { headers })).status).toBe(400);
+    expect((await app.request("/api/measurements/sync/polar", { headers })).status).toBe(404);
+  });
+
+  it("creates, lists and downloads backups", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+
+    const created = await app.request("/api/backups", { method: "POST", headers: { cookie } });
+    expect(created.status).toBe(201);
+    const { file } = (await created.json()) as { file: string };
+
+    const overview = (await (await app.request("/api/backups", { headers: { cookie } })).json()) as {
+      backups: { name: string }[];
+      settings: { time: string };
+    };
+    expect(overview.backups.map((b) => b.name)).toContain(file);
+    expect(overview.settings.time).toBe("02:30");
+
+    const download = await app.request(`/api/backups/${file}/download`, { headers: { cookie } });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-type")).toBe("application/gzip");
+
+    const invalid = await app.request("/api/backups/settings", {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ enabled: true, time: "25:00", keep: 14 }),
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it("stores, serves and removes the profile photo", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const photo = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
+
+    expect((await app.request("/api/profile/photo", { headers: { cookie } })).status).toBe(404);
+    const bad = await app.request("/api/profile/photo", {
+      method: "PUT",
+      headers: { cookie, "content-type": "text/plain" },
+      body: photo,
+    });
+    expect(bad.status).toBe(400);
+    const tooLarge = await app.request("/api/profile/photo", {
+      method: "PUT",
+      headers: { cookie, "content-type": "image/webp" },
+      body: new Uint8Array(400 * 1024),
+    });
+    expect(tooLarge.status).toBe(413);
+
+    const put = await app.request("/api/profile/photo", {
+      method: "PUT",
+      headers: { cookie, "content-type": "image/webp" },
+      body: photo,
+    });
+    const { image } = (await put.json()) as { image: string };
+    expect(image).toMatch(/^\/api\/profile\/photo\?v=\d+$/);
+
+    const session = (await (await app.request("/api/auth/get-session", { headers: { cookie } })).json()) as {
+      user: { image: string };
+    };
+    expect(session.user.image).toBe(image);
+
+    const served = await app.request(image, { headers: { cookie } });
+    expect(served.headers.get("content-type")).toBe("image/webp");
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(photo);
+
+    expect((await app.request("/api/profile/photo", { method: "DELETE", headers: { cookie } })).status).toBe(204);
+    expect((await app.request("/api/profile/photo", { headers: { cookie } })).status).toBe(404);
+  });
+});

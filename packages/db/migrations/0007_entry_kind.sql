@@ -1,0 +1,1 @@
+ALTER TABLE `food_entry` ADD `kind` text DEFAULT 'food' NOT NULL;

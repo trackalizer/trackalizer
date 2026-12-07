@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+/* Dark mode is controlled by the .dark class on <html> (system, light or dark – see lib/theme.ts) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #f0fdfa;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  }
+}
+
+@utility card {
+  @apply rounded-xl border border-stone-200 bg-white p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900;
+}
+
+@utility input {
+  @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 dark:border-stone-700 dark:bg-stone-950;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50;
+}
+
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white hover:bg-brand-600;
+}
+
+@utility btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-500;
+}
+
+@utility btn-secondary {
+  @apply btn border border-stone-300 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800;
+}
+
+@utility label {
+  @apply mb-1 block text-sm font-medium text-stone-600 dark:text-stone-400;
+}
+
+@utility segmented {
+  @apply flex rounded-lg border border-stone-200 p-0.5 dark:border-stone-800;
+}
+
+@utility segmented-item {
+  @apply rounded-md text-stone-500 transition hover:text-stone-900 aria-checked:bg-stone-200 aria-checked:text-stone-900 dark:hover:text-stone-100 dark:aria-checked:bg-stone-700 dark:aria-checked:text-stone-100;
+}
+
+/* Categorical chart colours (validated set, light and dark steps) for the depot charts */
+.viz {
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --s-other: #a8a29e;
+  /* Diverging (returns): gain and loss poles around a neutral gray */
+  --div-pos: #0d9488; --div-neg: #dc2626; --div-mid: #f0efec;
+}
+.dark .viz {
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
+  --s-other: #78716c;
+  --div-pos: #14b8a6; --div-neg: #ef4444; --div-mid: #383835;
+}

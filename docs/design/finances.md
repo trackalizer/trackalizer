@@ -1,0 +1,226 @@
+# Finances
+
+Accounts and bookings, CSV import, categories and rules, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, assets and net worth. Depots: `depots.md`.
+
+## Data model
+
+- **Budget** (`routes/budget.ts`, `packages/shared/src/budget.ts`): `budget_account` (per user:
+  name, kind giro/instant (Tagesgeld)/savings/credit/paypal/cash/other (also the order of the groups in account lists), own IBAN, opening balance, CSV format of the
+  last import or `custom` with the saved `csvMapping`), `budget_booking` (signed cents, date,
+  counterparty with IBAN, purpose, `categoryId`, `categorySource` rule/manual/null, `ruleId`,
+  `transfer`, note, `importId` + `importKey`), `budget_split` (parts adding up to the booking,
+  each with a category or marked `transfer`), `budget_import` (one CSV import, removable with its bookings),
+  `budget_rule` (per user: conditions that must all hold – lower-case "contains" texts for
+  counterparty, purpose and either (`text`), "" = none; amount range in cents without sign;
+  direction; optional account – at least one text or amount; category or transfer; position, new
+  rules first) and `budget_category`
+  (**shared by the household**, two levels; built-in ones are seeded by migration 0028 with ids
+  `preset-<key>` and `preset` set, `name` null until renamed – the UI translates the preset).
+  The balance is opening balance + all bookings. **CSV import** (`POST
+  /api/budget/accounts/:id/import`, base64, ≤ 5 MB, dry run first): UTF-8, else Windows-1252;
+  `parseCsv` guesses the delimiter; `CSV_PRESETS` (Sparkasse CSV-CAMT, Volksbank/Atruvia, DKB
+  new/old/Visa, ING, comdirect, PayPal) are found by their header row anywhere in the file
+  (preambles are skipped); each preset is a `CsvMapping` (date column and format, one signed
+  amount or debit/credit columns, decimal comma/dot, counterparty columns – a separate one for
+  incoming money –, purpose columns, IBAN, invert, keep/skip rows such as pending ones or other
+  currencies, transfer markers, regexes to pull counterparty and purpose out of one text). No
+  preset → the answer `unknown` with the first rows; the user maps the columns once (saved on
+  the account). The `importKey` (date, amount, normalised counterparty and purpose, plus a running
+  number for identical rows of one file) makes overlapping exports add only new bookings (unique
+  per account). A balance column (Volksbank "Saldo nach Buchung", ING "Saldo", or mapped) gives
+  the balance before the oldest booking – newest-first or oldest-first, whichever order the
+  balances follow; DKB instead gives the closing balance in its preamble ("Kontostand vom …",
+  `closingBalanceLabel`), minus all bookings – only without pending rows. The first import of an
+  account without bookings and with opening balance 0 takes it over (shown in the dry run as
+  `openingBalance`). Rows over 0,00 (DKB quarterly statements) are skipped. Bookings to another own account's IBAN and the file's transfer markers become
+  transfers; an IBAN given later (new account or edited) marks the other accounts' bookings to it
+  that were not categorised by hand. Imported bookings keep date, amount and texts (409 `booking_imported`). **Rules**
+  run on import, on new bookings and after every rule change over bookings with
+  `categorySource` null or rule: the first matching rule sets category or transfer;
+  a rule-categorised booking no rule matches any more falls back to none. A transfer rule on a
+  securities order with price and shares in the purpose (DKB savings plans: "Preis … EUR Stück …",
+  `securitiesFee`) splits the fee off into `preset-fees` and keeps the rest as a transfer part;
+  splits of non-manual bookings belong to the rules, a category or transfer for the whole booking
+  set by hand replaces them. A manual choice is never overridden. `GET /api/budget/month` sums
+  income/expenses without transfers (also transfer parts), per category (split parts in theirs), uncategorised count, the months before (`months`, default 6 in all, at most 24) and the accounts.
+  `GET /api/budget/period?month=|quarter=|year=` sums income/expenses and per category over a
+  month, quarter or calendar year, plus `invested` (transfer parts on everyday accounts – giro,
+  credit, PayPal, cash, other; not instant, savings or broker – negated: money moved into depots and savings, net; transfers between
+  two everyday accounts cancel out) (money flow; MCP `get_budget_period`). Categories marked
+  `neutral` (and their subcategories) count neither as income nor expense in all sums (e.g. loans). `GET /api/budget/bookings` filters by month, account, category (with subcategories; `none`)
+  and text. `GET /api/budget/rules/suggestions` groups the uncategorised bookings by
+  `suggestRuleText` (the first telling word of the counterparty, more words when it is generic
+  such as "Deutsche" or "Apotheke") with count, sum, direction, up to three counterparties and a
+  cash-machine flag. Open-items payments are not matched to bank bookings (they are paid in cash).
+- **Receipts and fuel stops ↔ bookings (3c)** (`apps/server/src/bookingMatch.ts`, `packages/shared/src/bookingMatch.ts`):
+  `receipt.bookingId` (set null when the booking goes; several receipts may share one). A card
+  purpose gives the payment's own day and time ("07.11.2026 um 09:05:38 Uhr", booked days later)
+  and a cash-back at the till ("Zahlung 34,03 EUR Auszahlung 60,00 EUR", `cardPayment`).
+  `receiptMatch`: the amount must be the total (with a cash-back its purchase part); with a payment
+  day it must be the receipt's – sure when the times are within 30 minutes or the shop's first
+  telling word is in counterparty/purpose (`shopNamed`), else likely; without one the booking
+  must come 0–5 days later, sure when the shop is named. `matchReceipts` links finished receipts
+  without a booking to a free booking of the user's own accounts when it is sure and the only
+  candidate both ways – after CSV and Paperless imports, new bookings and a receipt marked done
+  (`POST /api/budget/match` runs it by hand). A linked booking is split by the lines
+  (`splitByReceipts` / `receiptSplit`): food → `preset-groceries`, a product → its
+  `product.budgetCategoryId` (else `preset-other_shopping`), a line for a person → that ledger's
+  `budgetCategoryId` (else `preset-household_help`) with the ledger's name as note, ignored lines
+  and a rest up to 1 € with the largest part (more stays without a category), a cash-back as a
+  transfer part; one part only → the booking's category. `categorySource` "receipt": rules leave
+  it alone, a choice by hand replaces it and is kept – `POST /api/budget/bookings/:id/receipt-split`
+  splits anyway; clearing the category by hand, unlinking or deleting the receipt hands it back
+  to the remaining receipts or the rules. Routes: `GET /api/receipts/:id/bookings` and
+  `GET /api/budget/bookings/:id/receipts` (candidates with strength), `PUT /api/receipts/:id/booking`
+  (link or `null`; finished receipts only, 409 `receipt_not_done`); MCP `get_booking_matches`,
+  `booking` in receipts and `receipts` in bookings.
+  **Fuel stops:** `vehicle_cost.bookingId` (kinds fuel and charging). `fuelMatch`: the amount
+  exact, the card payment day the stop's or – without one – booked 0–5 days later; sure when a
+  station is named (`stationNamed`: brands such as Aral, Shell, Esso, Jet, Ionity, EnBW, or
+  "Tankstelle"). `matchFuel` links like the receipts (sure and unique both ways; a booking pays
+  either receipts or a fuel stop); `matchBookings` runs both, also after a cost is saved. A linked
+  booking gets `preset-fuel` with `categorySource` "fuel" (receipts come first;
+  `categoriseByLinks` handles both, also handing a booking back when its links are gone – a cost
+  changed to another kind loses its booking; an inventory item's budget category –
+  `categorySource` "inventory", see `household.md` – comes after receipts and before fuel). Plate bookings that pay a fuel stop are not counted
+  again as vehicle costs. Routes: `GET /api/vehicles/:id/costs/:cid/bookings`, `PUT
+  /api/vehicles/:id/costs/:cid/booking`, `GET /api/budget/bookings/:id/fuel` (candidates) and
+  `POST /api/budget/bookings/:id/fuel` (vehicle, kind, km, litres, full tank → a fuel stop with
+  the card day, else the booking's, and the amount paid, linked); `VehicleCostDto.payment`,
+  `BudgetBookingDto.fuelStops`.
+- **Monthly budgets per category** (`budget_limit`, routes `/api/budget/limits`, `budgetLimits` in
+  `routes/budget.ts`): a budget is the user's own (`userId`, over their accounts) or the
+  household's (`userId` null, over every user's accounts; anyone can change it), on a top or
+  subcategory (a top one counts its subcategories). Rows hold an amount from `fromMonth` until the
+  next row of the same budget (`limitAt`); `amount` null ends it from that month. `PUT` sets the
+  amount from a month (replacing that month's row; a row repeating what holds anyway is left out),
+  `DELETE ?categoryId&household` removes all months. `GET ?month&months` lists the budgets
+  holding in the month with spent = the negated sum of the counted parts (as in the month
+  overview: without transfers and neutral categories, refunds deducted), `mine` (own accounts'
+  part of a household budget), status `warn` from 80 % (`LIMIT_WARN_SHARE`) and `over` beyond
+  it, `elapsed` (share of the month gone by) and a history per budget (MCP `get_budget_limits`).
+- **Assets and loans** (`apps/server/src/assets.ts`, routes under `/api/budget/assets`):
+  `budget_asset` (per user: kind vehicle/property/other/loan – `loan` is the liability –, name,
+  optional `vehicleId` for kind vehicle, notes, archived) and `budget_asset_value` (date, cents ≥ 0,
+  note; one per day, the same day replaces) – valued by hand, the latest value up to a day is in
+  force (`valueAt`). `GET /api/budget/networth?month&months` gives today and each month's end:
+  balances of all accounts (opening + bookings up to then) + depot securities + assets − loans.
+  Vehicles carry the value of their linked asset. MCP `get_assets`.
+
+## Data sources
+
+- **Bank CSV exports** (phase 3, built): presets for Sparkasse (CSV-CAMT V2), Volksbank/
+  Raiffeisenbank (Atruvia), DKB (current and old format, old Visa), ING, comdirect and PayPal
+  ("Aktivitäten" export, German headers; completed EUR rows, bank funding as transfer). Built
+  from the known formats; checked with real exports of Volksbank (536 bookings) and DKB (319;
+  card payments and the depot's savings plans appear as "DKB AG" with the details in the purpose),
+  balances match; the others not yet; any other CSV
+  (credit cards such as Amex or Barclays) through a column mapping saved per account.
+
+- **Automatic retrieval: left out.** Bank bookings come from a monthly CSV export (older ones
+  from the statements in Paperless). FinTS/HBCI would need a product registration with the
+  Deutsche Kreditwirtschaft, a Python sidecar and the bank PIN stored in Trackalizer; PSD2
+  aggregators (Enable Banking – free "restricted mode" for one's own accounts, DKB and
+  Volksbanken covered, consent 180 days, about 4 background fetches a day, no depots; finAPI,
+  Tink, GoCardless) put a third party in between. Up-to-date bookings within the month are not
+  worth either.
+- **Older bank statements from Paperless** (`apps/server/src/bankStatements.ts`, Finances → Accounts → "Older
+  statements"): fill in an account's time before its first booking not read from a statement.
+  Found by the account number of its German IBAN in the released documents' text ("Kontoauszug",
+  created up to 45 days after that day); the archived PDF goes to the AI (feature "statement",
+  default Sonnet, medium) – the OCR text only when there is no PDF, because older statements
+  (e.g. DKB until 2023) have their columns torn apart. Taken over only when old balance + bookings
+  = new balance (checked again on import) and the statement's head (the first 600 characters of
+  Paperless' text, before the bookings – another account's statement names this one further
+  down in a transfer; not what the AI read) names the account's number or IBAN, for the list too; only bookings before that day, and a booking the
+  account already has (same amount on the same day; for a copy of a statement taken over – at
+  least half of its bookings there already – also up to three days off, as a copy may be read with
+  the value day or the day in the purpose; each existing booking matched once) not again –
+  statements filed twice or overlapping (DKB's change of format in Dec 2023) add nothing twice;
+  key `paperless:<document>:<day>:<amount>:<n>`. Every import keeps its document id, also one
+  that added nothing, so the statement counts as taken over and is not read again. The AI keeps a booking's text across page breaks,
+  separates words the PDF runs together and reads the counterparty's IBAN when printed. Money
+  between own accounts becomes a transfer: by that IBAN, or – old statements print none – by a
+  counterparty name that bookings to or from the user's own IBANs carry (the account holder). The opening balance
+  moves back by them (and forward again when the import is removed). Rules apply; DKB depot
+  bookings among them extend the depot's history.
+
+## UI (web `/finance`, `/finance/bookings`, `/finance/accounts`, `/finance/assets`, `/finance/categories`, `/finance/rules`; old `/budget…` links redirect; API and area key stay `budget`)
+
+- **Net worth** (`/finance/assets`): tiles accounts · assets · liabilities · net worth, the net
+  worth at each month's end as bars (12/24 months), then cards for assets (vehicle, property,
+  other) and liabilities (loans): current value with its date, "enter value" (from a day; 0 = sold
+  or paid off), value history, edit (kind, name, linked vehicle, notes, archived), delete. The
+  overview's accounts card adds assets, liabilities and net worth when there are any; a linked
+  vehicle shows its value on its page. App: a card "Vermögen" in the finance tab opens the same list
+  (tiles, assets and loans; tap one to enter a value, pencil to edit, add new); deleting stays web-only.
+- Tabs Overview · Bookings · Budgets · Accounts · Net worth · Depots · Categories · Rules; the tabs keep where the user was while
+  the app runs (the month shared by overview, bookings and budgets, the span, the bookings' filters).
+  Overview and bookings: the period's name between the arrows opens a picker to jump to any month
+  (year arrows or list + 12 months), quarter or year.
+  Overview (`?month=&span=quarter|year`): arrows and a Month/Quarter/Year switch (the arrows step
+  by it; tiles, money flow and categories follow it), tiles income/expenses/balance/invested (with
+  investment rate = invested ÷ income)/savings rate (balance ÷ income), stacked on the phone;
+  "n without a category" (always the month; opens those). **Money flow** (Sankey, own SVG from
+  `budgetFlow` + `sankeyLayout` in shared): income by subcategory → budget → expenses by top
+  category → their subcategories (a top split only when all parts go its way; the part booked on
+  the top itself is "(general)"), plus the surplus split into invested and the rest, or "from
+  savings"; each top category its own colour (`flowColors`, shared with the app) down to its
+  subcategories; ~46 px per row of the fullest column, columns with room spread their nodes (gap
+  8–30 px); labels with amount and share of the budget, first column left of its nodes, the others
+  right, moved apart (`spreadLabels`) with a leader line; 820–1000 px wide and centred, at least 42 % of its width high – the app's proportions, wide
+  screens no longer flatten the bands (narrower: scrolls sideways);
+  hovering a node or band lights up its path (`pathLinks`, not on through the budget node) and
+  fades the rest; click opens the category's bookings. **Categories**: expenses or income, € or %,
+  top categories with colour dot, count and sum (click: subcategories with links), ring chart in
+  the flow's colours; hovering a category (list or ring) shows it in the ring's centre. From lg the
+  categories sit beside the accounts (70/30; accounts grouped by kind with subtotals and a total);
+  below them, full width, the monthly history as bars – 12 or 24 months (switch), the year at the
+  first bar and each January, transfers noted. The app's budget tab shows the
+  same (span switch, tiles, money flow scrolling sideways with tap instead of hover, categories
+  with ring).
+- Budgets (`/finance/limits?month=`): month arrows, "Budget" (category, for me or the household,
+  amount per month – applies from the shown month, earlier months keep theirs); cards Household and
+  My budgets, each budget with spent of planned and percent, "… left" or "… over" (amber from 80 %,
+  red over), a bar with a line for how much of the month has gone by, the own accounts' part of a
+  household budget, "since …" and small bars of the months before (coloured by their budget);
+  the name opens its bookings, the pencil changes the amount, ends it from this month or deletes
+  it with all months. The overview (span month) shows a warning card with the budgets over or
+  nearly used up, the dashboard tile one line; the app's budget tab lists the month's budgets
+  with bars (read only).
+- Categories tab: per category a "not evaluated" switch (block icon, e.g. loans; inherited by
+  subcategories, marked in the list).
+- Bookings (`?month=&account=&category=&q=`, text search over all months): filters, list by day
+  with category chip (rule icon when set by a rule, receipt icon when it paid scanned receipts,
+  fuel pump when it paid a fuel stop, amber "No category", transfer, split), click
+  opens the dialog: imported bookings read-only with the bank's data, own ones editable; transfer,
+  category select (top categories as groups), split button → parts with category or transfer, amount and note
+  and the rest still to assign; "Remember as a rule" with a suggested text (counterparty without
+  legal forms) for bookings that had no manual category; "Receipts paid" (links to them, the split
+  explained, or "Split by receipt" after a category by hand) or "Matching receipts" with "Link";
+  likewise "Fuel stop paid" (vehicle, day, litres; opens its costs) or "Matching fuel stops", and
+  for a payment at a station (fuel category or a station named) "Enter fuel stop": vehicle, km,
+  litres, full tank – day and amount from the booking;
+  note; delete (imported ones warn that a
+  new import brings them back). "Add booking" for cash and other manual bookings.
+- Accounts: cards with kind, IBAN, balance, count and last date; import CSV (not for cash),
+  bookings, edit (name, kind, IBAN, opening balance, archived), delete; "Imports" lists the
+  imports, each removable. Import dialog: file → dry run (format, period, new/duplicates/skipped/
+  unreadable, a preview with the rule's category) → import → link to the uncategorised ones. An
+  unknown format shows its first rows and a column mapping (date and format, one amount or
+  debit/credit, decimal, counterparty, purpose, invert), checked by another dry run.
+- Categories: one card per top category with its subcategories; add, rename (presets can go back
+  to their translated name), delete (confirm: everyone's bookings lose it). Hint that they are
+  shared by the household.
+- Rules: suggestions on top (frequent uncategorised bookings: counterparties, count and sum
+  linking to them, an editable rule text, category or transfer – cash machines preselected as
+  transfer when there is a cash account – and "create rule"); then the rules as "Counterparty
+  „paypal“ and purpose „steam“ and up to 60,00 € → Leisure › Hobbies" with direction, account and
+  number of bookings; up/down (first match wins), edit (counterparty, purpose, either, amount
+  from/to, direction, account, target), delete; "apply rules again". The uncategorised bookings
+  link to the suggestions.
+- **Older statements** (Finances → Accounts, button on an account with a German IBAN while
+  Paperless is set up): the account's statements in Paperless before its first imported booking,
+  newest first; per statement "Read" (AI) shows the balance check and the bookings (new ones
+  highlighted) and "Take over n"; "Read and take over all" goes through them in a row, taking
+  over those that add up.

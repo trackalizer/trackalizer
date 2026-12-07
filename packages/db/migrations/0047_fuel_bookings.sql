@@ -1,0 +1,2 @@
+ALTER TABLE `vehicle_cost` ADD `booking_id` text REFERENCES budget_booking(id) ON UPDATE no action ON DELETE set null;--> statement-breakpoint
+CREATE INDEX `vehicle_cost_booking_idx` ON `vehicle_cost` (`booking_id`);

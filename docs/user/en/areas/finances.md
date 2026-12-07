@@ -1,0 +1,179 @@
+---
+description: "Household accounts from your bank's CSV, categories and rules, monthly budgets and net worth: the finances area."
+---
+
+# Finances
+
+Under **Finances** you keep your household accounts: accounts with the bookings from your bank's
+CSV export, categories and rules that assign the bookings automatically, monthly budgets and your
+net worth. The tabs are **Overview · Bookings · Budgets · Accounts · Net worth · Portfolios ·
+Categories · Rules**. The portfolios have [a chapter of their own](./depots).
+
+Only you see your accounts and bookings. The categories are shared by the whole household, so
+there can be common budgets too.
+
+## Accounts
+
+**Add account** with name, kind (current account, instant access savings, savings account, credit
+card, PayPal, cash, settlement account for a portfolio, other), IBAN and opening balance.
+
+- With the **IBAN** Trackalizer recognises transfers between your own accounts. They count neither
+  as income nor as expense.
+- The **opening balance** is the balance before the first booking. The balance is the opening
+  balance plus all bookings. For Volksbank, ING and DKB Trackalizer reads it from the file on the
+  first import.
+- Cash is booked by hand. A **cash account** is worth having, so that cash machine withdrawals are
+  transfers, not expenses.
+
+## Importing CSV
+
+Bank data comes from your bank's **CSV export**, about once a month. There is deliberately no
+automatic retrieval: it would need your bank PIN in Trackalizer or a service provider in between.
+
+1. On the account, **Import CSV** and choose the file.
+2. Trackalizer recognises the format: Sparkasse (CSV-CAMT), Volksbank/Raiffeisenbank, DKB, ING,
+   comdirect and PayPal. The **preview** shows the period, new bookings, those already there,
+   skipped ones (such as pending) and the category a rule would give.
+3. Import. **Show those without a category** leads to what is still to be assigned.
+
+Overlapping exports are no problem: only new bookings are added. An import can be removed again
+with its bookings under **Imports**.
+
+**Unknown format**, say another bank's credit card: Trackalizer shows the first rows, and you map
+the columns once (date and format, one amount or debit and credit apart, decimal separator,
+counterparty, purpose, optionally balance, invert the sign). **Check** shows the result. The mapping
+is saved for the account.
+
+Imported bookings keep the bank's date, amount and texts. You only change category, split and note.
+
+### Older statements from Paperless
+
+If months before your oldest export are missing and the statements are in
+[Paperless-ngx](https://docs.paperless-ngx.com/) as PDF, **Older statements** on the account fills
+them in. It needs Paperless (under **Profile → Connections → Paperless**), a German IBAN on the
+account and [AI set up](../start/first-steps#setting-up-ai-optional).
+
+Trackalizer finds the statements by the account number. **Read** has the AI read a statement and
+shows the check "old balance + bookings = new balance" with the new bookings. Only what adds up is
+taken over, and only what lies before the first imported booking. The opening balance moves back
+accordingly. **Read and take over all** goes through the statements in a row. Statements filed
+twice or overlapping add nothing twice.
+
+## Bookings
+
+The **Bookings** tab shows a month (or **All months**), by day. You filter by account and category;
+the search covers all months. Small icons show where a category comes from: a rule, a receipt, a
+fuel stop. "No category" is marked amber.
+
+A click opens the booking:
+
+- Choose a **category** or tick **Transfer between own accounts**.
+- **Split**: break a booking into parts with their own category (or as a transfer), amount and
+  note, such as a collective insurance debit. Trackalizer shows what is still to be assigned.
+- **Remember as a rule**: your choice becomes a rule for future bookings, with a text suggested from
+  the counterparty.
+- **Note**.
+
+**Add booking** records cash and anything else without an import. Expenses with a minus, such as
+`-12.50`.
+
+<Shot name="finance-bookings" alt="Bookings by day with category and account" />
+
+## Categories
+
+Categories have two levels, such as **Mobility › Fuel & charging**. A set is built in (housing,
+food, mobility, health, shopping, leisure, insurance, finance, income, other, with subcategories).
+You add new ones, rename (a built-in one can go back to its original name) and delete. Deleting
+removes the category from everyone's bookings.
+
+**Leave out of the evaluation** is for money that is neither income nor expense, such as a loan.
+Such categories and their subcategories count in no sum.
+
+## Rules
+
+Rules assign imported and new bookings automatically. A rule has conditions that must all hold:
+**Counterparty contains**, **Purpose contains** or **Counterparty or purpose contains**, an amount
+from–to, outgoing or incoming and optionally an account. The target is a category or a transfer.
+
+- The **first matching rule** wins. The arrows change the order.
+- What you assigned **by hand** no rule changes.
+- Rules run on import, on new bookings and after every change to the rules. **Apply rules again**
+  runs them by hand.
+
+**Suggestions** at the top group frequent bookings without a category, such as all from the same
+counterparty, with count and sum. You choose the category, shorten or lengthen the text if needed
+and create the rule. Cash machine withdrawals are suggested as a transfer to the cash account.
+
+<Shot name="finance-rules" alt="Rules: search text and the category it sets" />
+
+## Overview
+
+The **Overview** shows a month, a quarter or a year (switch, the arrows step; a click on the name
+jumps to any period):
+
+- **Tiles:** income, expenses, balance, **Invested** (money moved by transfer into portfolios,
+  instant access or savings accounts, less withdrawals, with the investment rate) and the
+  **savings rate** (balance ÷ income). Plus how many bookings are still without a category.
+- **Money flow:** a diagram from income through the budget to expenses by category and
+  subcategory, plus the surplus (invested and the rest) or what came from savings. Hovering lights
+  up a path, a click opens the bookings.
+- **Categories:** expenses or income, in € or %, with a ring.
+- **Accounts:** grouped by kind with balances, total and, where there are any, assets and net worth.
+- **Monthly history:** income and expenses of the last 12 or 24 months as bars.
+
+<Shot name="finance-flow" alt="A month's money flow from income through the budget into the categories" />
+
+<Shot name="finance-categories" alt="A month's spending by category with a ring chart" />
+
+## Budgets
+
+Under **Budgets** you plan an amount per month for a category. Subcategories count too.
+
+- **Me** counts your accounts. **Household** counts everyone's accounts, and everyone can change
+  it. For a household budget you also see how much of it is on your accounts.
+- An amount applies from the month shown. Earlier months keep theirs. **End from this month** or
+  **Delete entirely** ends a budget.
+- Each budget shows "… of …", "… left" or "… over" (amber from 80 %, red beyond), a bar with a line
+  for how much of the month has gone by, and small bars of the months before.
+
+Budgets over or nearly used up appear as a note in the overview and on the home page.
+
+<Shot name="finance-budgets" alt="A month's budgets: one exceeded, one almost used up" />
+
+## Receipts, fuel and inventory
+
+Finances connect with other areas:
+
+- **Receipts:** a finished [receipt](./shopping#receipts) is linked to its card payment
+  automatically after the import when that is unambiguous (amount, day, for card payments also the
+  time, the shop in the text). The booking is then split by the lines: food, products by their
+  budget category, purchases for a person in theirs. A category by hand comes first; **Split by
+  receipt** splits anyway.
+- **Fuel:** card payments at the station are linked to the [fuel stop](./vehicles#fuel-and-costs)
+  and get "Fuel & charging". If the fuel stop is missing, **Enter fuel stop** creates it right from
+  the booking (vehicle, odometer, litres). Bookings with the number plate in their purpose, such as
+  vehicle tax, count as the vehicle's costs.
+- **Inventory:** an [item](./inventory#proof-of-purchase) with a budget category passes it to its
+  linked booking.
+
+The booking then shows **Receipts paid**, **Fuel stop paid** or **Paid item (inventory)**, or else matching
+candidates to **Link**.
+
+## Net worth
+
+The **Net worth** tab shows accounts, portfolios, assets, liabilities and the **net worth**, plus its
+history at each month's end over 12 or 24 months.
+
+- Add an **asset or loan**: vehicle, property, other or loan. A vehicle can be linked to one in
+  [Vehicles](./vehicles), which then shows its value.
+- Values are entered by hand with **Enter value** (for a loan **Enter open debt**), from a day. Sold
+  or paid off: enter 0 from that day. Until then the old value counts in the history.
+- Items from the [inventory](./inventory#net-worth) with **Count in net worth** appear here as
+  assets.
+
+## In the app
+
+The app's **Finances** tab shows the overview with period, tiles, money flow (scroll sideways, tap
+instead of hover), categories and accounts, the month's budgets (read only), the bookings (assign,
+split, remember as a rule, add by hand) and the net worth (enter values, add, edit). Accounts, CSV
+import, budgets, categories, rules and the portfolios are managed in the browser.

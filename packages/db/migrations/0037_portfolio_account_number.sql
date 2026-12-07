@@ -1,0 +1,1 @@
+ALTER TABLE `portfolio` ADD `account_number` text;

@@ -1,0 +1,298 @@
+{
+  "nutrition-day-de": {
+    "width": 760,
+    "height": 387
+  },
+  "nutrition-meal-de": {
+    "width": 728,
+    "height": 386
+  },
+  "nutrition-add-de": {
+    "width": 512,
+    "height": 765
+  },
+  "nutrition-goals-de": {
+    "width": 672,
+    "height": 321
+  },
+  "nutrition-week-de": {
+    "width": 760,
+    "height": 787
+  },
+  "nutrition-day-en": {
+    "width": 760,
+    "height": 387
+  },
+  "nutrition-meal-en": {
+    "width": 728,
+    "height": 386
+  },
+  "nutrition-add-en": {
+    "width": 512,
+    "height": 765
+  },
+  "nutrition-goals-en": {
+    "width": 672,
+    "height": 321
+  },
+  "nutrition-week-en": {
+    "width": 760,
+    "height": 787
+  },
+  "body-chart-de": {
+    "width": 728,
+    "height": 519
+  },
+  "body-measurements-de": {
+    "width": 728,
+    "height": 568
+  },
+  "activity-de": {
+    "width": 760,
+    "height": 693
+  },
+  "contacts-de": {
+    "width": 760,
+    "height": 500
+  },
+  "calendar-month-de": {
+    "width": 760,
+    "height": 748
+  },
+  "calendar-settings-de": {
+    "width": 728,
+    "height": 616
+  },
+  "ledgers-list-de": {
+    "width": 760,
+    "height": 272
+  },
+  "ledger-account-de": {
+    "width": 760,
+    "height": 480
+  },
+  "ledger-entries-de": {
+    "width": 728,
+    "height": 578
+  },
+  "shopping-list-de": {
+    "width": 760,
+    "height": 654
+  },
+  "shopping-stock-de": {
+    "width": 760,
+    "height": 766
+  },
+  "shopping-prices-de": {
+    "width": 760,
+    "height": 538
+  },
+  "inventory-list-de": {
+    "width": 760,
+    "height": 428
+  },
+  "inventory-item-de": {
+    "width": 760,
+    "height": 541
+  },
+  "vehicle-overview-de": {
+    "width": 760,
+    "height": 494
+  },
+  "vehicle-costs-de": {
+    "width": 760,
+    "height": 620
+  },
+  "finance-flow-de": {
+    "width": 968,
+    "height": 676
+  },
+  "finance-categories-de": {
+    "width": 728,
+    "height": 337
+  },
+  "finance-bookings-de": {
+    "width": 728,
+    "height": 598
+  },
+  "finance-budgets-de": {
+    "width": 728,
+    "height": 635
+  },
+  "finance-rules-de": {
+    "width": 760,
+    "height": 442
+  },
+  "depot-overview-de": {
+    "width": 760,
+    "height": 553
+  },
+  "depot-chart-de": {
+    "width": 728,
+    "height": 348
+  },
+  "depot-dividends-de": {
+    "width": 728,
+    "height": 476
+  },
+  "depot-taxes-de": {
+    "width": 968,
+    "height": 197
+  },
+  "insights-tiles-de": {
+    "width": 760,
+    "height": 292
+  },
+  "insights-calories-de": {
+    "width": 728,
+    "height": 691
+  },
+  "insights-weekday-de": {
+    "width": 728,
+    "height": 290
+  },
+  "profile-areas-de": {
+    "width": 760,
+    "height": 500
+  },
+  "admin-backup-de": {
+    "width": 728,
+    "height": 287
+  },
+  "mcp-settings-de": {
+    "width": 728,
+    "height": 648
+  },
+  "mcp-tokens-de": {
+    "width": 728,
+    "height": 411
+  },
+  "body-chart-en": {
+    "width": 728,
+    "height": 499
+  },
+  "body-measurements-en": {
+    "width": 728,
+    "height": 568
+  },
+  "activity-en": {
+    "width": 760,
+    "height": 693
+  },
+  "contacts-en": {
+    "width": 760,
+    "height": 500
+  },
+  "calendar-month-en": {
+    "width": 760,
+    "height": 748
+  },
+  "calendar-settings-en": {
+    "width": 728,
+    "height": 596
+  },
+  "ledgers-list-en": {
+    "width": 760,
+    "height": 256
+  },
+  "ledger-account-en": {
+    "width": 760,
+    "height": 480
+  },
+  "ledger-entries-en": {
+    "width": 728,
+    "height": 578
+  },
+  "shopping-list-en": {
+    "width": 760,
+    "height": 654
+  },
+  "shopping-stock-en": {
+    "width": 760,
+    "height": 746
+  },
+  "shopping-prices-en": {
+    "width": 760,
+    "height": 518
+  },
+  "inventory-list-en": {
+    "width": 760,
+    "height": 428
+  },
+  "inventory-item-en": {
+    "width": 760,
+    "height": 541
+  },
+  "vehicle-overview-en": {
+    "width": 760,
+    "height": 494
+  },
+  "vehicle-costs-en": {
+    "width": 760,
+    "height": 620
+  },
+  "finance-flow-en": {
+    "width": 968,
+    "height": 676
+  },
+  "finance-categories-en": {
+    "width": 728,
+    "height": 337
+  },
+  "finance-bookings-en": {
+    "width": 728,
+    "height": 598
+  },
+  "finance-budgets-en": {
+    "width": 728,
+    "height": 635
+  },
+  "finance-rules-en": {
+    "width": 760,
+    "height": 442
+  },
+  "depot-overview-en": {
+    "width": 760,
+    "height": 553
+  },
+  "depot-chart-en": {
+    "width": 728,
+    "height": 348
+  },
+  "depot-dividends-en": {
+    "width": 728,
+    "height": 476
+  },
+  "depot-taxes-en": {
+    "width": 968,
+    "height": 197
+  },
+  "insights-tiles-en": {
+    "width": 760,
+    "height": 292
+  },
+  "insights-calories-en": {
+    "width": 728,
+    "height": 691
+  },
+  "insights-weekday-en": {
+    "width": 728,
+    "height": 290
+  },
+  "profile-areas-en": {
+    "width": 760,
+    "height": 500
+  },
+  "admin-backup-en": {
+    "width": 728,
+    "height": 287
+  },
+  "mcp-settings-en": {
+    "width": 728,
+    "height": 648
+  },
+  "mcp-tokens-en": {
+    "width": 728,
+    "height": 411
+  }
+}
