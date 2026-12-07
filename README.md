@@ -38,6 +38,12 @@ pnpm dev               # API on :3000, web on http://localhost:5173
 | `pnpm build` | Build the web app |
 | `pnpm db:generate --name <name>` | Create a migration after changing `packages/db/src/schema` |
 
+## How it is built
+
+Trackalizer is developed with the help of AI coding assistants (mainly Claude Code). The maintainer
+decides on every change and is responsible for it; the full test suite runs in CI on every commit.
+Commits written with substantial AI help carry a `Co-Authored-By` trailer that names the model.
+
 ## Contributing
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

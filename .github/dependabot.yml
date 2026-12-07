@@ -1,0 +1,46 @@
+# Weekly dependency updates as pull requests against dev. GitHub is a mirror: pull requests are
+# fetched and merged locally, then pushed to Forgejo (see CONTRIBUTING.md).
+# Minor and patch updates come grouped, majors one by one. The cooldown skips releases younger
+# than a week (a compromised release is usually pulled within days).
+# Not covered: the Docker base images (floating tags such as node:24-alpine pick up patches on
+# rebuild) and the actions in .forgejo/workflows/ (update those by hand).
+version: 2
+
+updates:
+  # The pnpm workspace (apps/*, packages/*).
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    # Expo SDK versions move together: upgrade them with `npx expo install --fix` in apps/mobile
+    # when moving to a new SDK, not one by one.
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+    groups:
+      app:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /docs/user
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    groups:
+      user-docs:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]

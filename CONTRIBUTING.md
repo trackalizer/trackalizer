@@ -36,6 +36,27 @@ Conventions:
   `version` in `apps/mobile/app.json`.
 - Keep pull requests focused: one topic per pull request, with tests for new behaviour.
 
+## Using AI tools
+
+AI coding assistants are welcome here; this project is built with them too. The rules are the
+same as for code you type yourself:
+
+- **You are the author.** Understand every line you submit, be able to explain it in review, and
+  run the checks above before you open the pull request. Your `git commit -s` sign-off covers AI
+  generated parts as well.
+- **Say so in the pull request** when a substantial part was generated (which tool, roughly
+  which part). Autocomplete-sized help needs no mention. It helps the review, it is not held
+  against you.
+- **No private data in prompts:** do not paste real personal data (health, finance or vehicle
+  records, exports, receipts, access tokens) into an AI tool.
+- **No copied code:** if your tool reports that a suggestion matches public code under another
+  license, do not submit it.
+- **No unreviewed AI output** as issues, pull requests or security reports. Reports that were
+  clearly generated without being checked are closed without discussion.
+
+Tip: [CLAUDE.md](CLAUDE.md) holds the project conventions in a form that coding assistants read
+well. Claude Code picks it up by itself; point other tools at it.
+
 ## Pull requests
 
 - Base your branch on `dev` and open the pull request against `dev`.
