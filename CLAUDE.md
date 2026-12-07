@@ -39,6 +39,10 @@ Read only what the task needs:
   fast-forwarded from `dev` once the CI for that commit is green: the Forgejo CI
   (`.forgejo/workflows/ci.yml`, self-hosted runner) or the GitHub CI, either one is enough. Keep
   both workflow files in step.
+- Dependency updates come as Renovate pull requests in Forgejo against `dev` (`renovate.json`,
+  `.forgejo/workflows/renovate.yml`; security fixes daily, the rest on Monday mornings). Renovate
+  reads its config and the workflow from `main`, so config changes take effect after `main` is
+  fast-forwarded. GitHub only keeps Dependabot alerts.
 - MCP server (`apps/server/src/mcp.ts`): every feature gets read tools right away (so its data
   can be checked on the live system); write tools only when a use case needs them.
 - Android app: every native change (new Expo/native module, permission, config plugin, native
