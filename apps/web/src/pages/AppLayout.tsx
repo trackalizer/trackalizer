@@ -8,6 +8,7 @@ import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { AREA_LINKS, areaOfPath } from "../lib/areas.ts";
 import { authClient } from "../lib/auth.ts";
+import { SOURCE_URL } from "../lib/source.ts";
 
 const navLink = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-sm hover:bg-stone-100 dark:hover:bg-stone-800";
 const activeLink = `${navLink} font-semibold text-brand-700 dark:text-brand-500`;
@@ -43,6 +44,11 @@ export function AppLayout() {
       <main className="mx-auto max-w-[100rem] px-4 py-6">
         <Outlet />
       </main>
+      <footer className="px-4 pb-6 text-center text-xs text-stone-500">
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-stone-900 dark:hover:text-stone-100">
+          {t.common.sourceCode}
+        </a>
+      </footer>
     </div>
   );
 }

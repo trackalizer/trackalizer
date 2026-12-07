@@ -7,6 +7,7 @@ import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
+import { SOURCE_URL } from "../lib/source.ts";
 
 export function LoginPage() {
   const { data: session } = authClient.useSession();
@@ -216,6 +217,11 @@ export function LoginPage() {
           </button>
         )}
       </div>
+      <footer className="absolute bottom-4 left-0 right-0 text-center text-xs text-stone-500">
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-stone-900 dark:hover:text-stone-100">
+          {t.common.sourceCode}
+        </a>
+      </footer>
     </div>
   );
 }

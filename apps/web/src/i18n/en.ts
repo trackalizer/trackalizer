@@ -4,6 +4,7 @@ import type { Messages } from "./de.ts";
 export const en: Messages = {
   common: {
     help: "Explanation",
+    sourceCode: "Source code",
     loading: "Loading …",
     save: "Save",
     saved: "Saved",

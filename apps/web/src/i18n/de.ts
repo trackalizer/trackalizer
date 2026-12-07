@@ -6,6 +6,7 @@ import type { Area, InventoryDocumentRole, InventoryStatus, BudgetAccountKind, B
 export const de = {
   common: {
     help: "Erklärung",
+    sourceCode: "Quellcode",
     loading: "Lädt …",
     save: "Speichern",
     saved: "Gespeichert",
