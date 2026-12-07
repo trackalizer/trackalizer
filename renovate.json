@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Runs on the Forgejo runner (.forgejo/workflows/renovate.yml). Weekly, against dev; minor and patch updates grouped, majors one by one; releases younger than a week are skipped. Security fixes (OSV) come on any day.",
+  "description": "Runs on the Forgejo runner (.forgejo/workflows/renovate.yml). Weekly, against dev; minor and patch updates grouped, majors only after approval in the Dependency Dashboard; releases younger than a week are skipped. Security fixes (OSV) come on any day.",
   "extends": [
     "config:recommended",
     ":dependencyDashboard"
@@ -19,7 +19,7 @@
   ],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "description": "Security fixes (from the OSV database) come at once: no schedule, no release age.",
+    "description": "Security fixes (from the OSV database) come at once: no schedule, no release age, no dashboard approval.",
     "labels": [
       "dependencies",
       "security"
@@ -27,7 +27,8 @@
     "schedule": [
       "at any time"
     ],
-    "minimumReleaseAge": null
+    "minimumReleaseAge": null,
+    "dependencyDashboardApproval": false
   },
   "packageRules": [
     {
@@ -38,6 +39,13 @@
         "nvm"
       ],
       "enabled": false
+    },
+    {
+      "description": "Majors are migrations: Renovate lists them in the Dependency Dashboard and opens a PR only once it is ticked there.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "vitepress 1.6 only works with vite up to 6 (the security override in docs/user/pnpm-workspace.yaml).",
