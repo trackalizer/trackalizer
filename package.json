@@ -1,5 +1,6 @@
 {
   "name": "trackalizer",
+  "version": "0.0.1",
   "private": true,
   "description": "Self-hosted personal tracker for nutrition, body metrics, activity and finances.",
   "license": "AGPL-3.0-only",

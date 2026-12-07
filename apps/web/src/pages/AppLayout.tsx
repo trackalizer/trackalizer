@@ -45,6 +45,7 @@ export function AppLayout() {
         <Outlet />
       </main>
       <footer className="px-4 pb-6 text-center text-xs text-stone-500">
+        Trackalizer {__APP_VERSION__} ·{" "}
         <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-stone-900 dark:hover:text-stone-100">
           {t.common.sourceCode}
         </a>
