@@ -1,0 +1,31 @@
+# Dependency updates with Renovate on the self-hosted Forgejo runner: pull requests against dev
+# in Forgejo, where the CI runs and the merge happens. (Dependabot cannot do this: the push mirror
+# deletes its branches on GitHub.) Settings are in renovate.json.
+# Needs the user-level Actions secret RENOVATE_TOKEN (Forgejo bot account "renovate-bot", scopes
+# write:repository, read:user, write:issue, read:organization) and optionally
+# RENOVATE_GITHUB_COM_TOKEN (read-only GitHub token for release notes and API rate limits).
+name: Renovate
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"  # Mondays 04:00 UTC; renovate.json limits the work to Monday mornings
+  workflow_dispatch:
+
+jobs:
+  renovate:
+    runs-on: docker
+    container:
+      image: renovate/renovate:45.20.1
+    timeout-minutes: 45
+    steps:
+      - run: renovate
+        env:
+          RENOVATE_PLATFORM: forgejo
+          RENOVATE_ENDPOINT: ${{ github.server_url }}/api/v1
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.RENOVATE_GITHUB_COM_TOKEN }}
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: required
+          RENOVATE_GIT_AUTHOR: "Renovate Bot <bot@renovateapp.com>"
+          LOG_LEVEL: info

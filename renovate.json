@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Runs on the Forgejo runner (.forgejo/workflows/renovate.yml). Weekly, against dev; minor and patch updates grouped, majors one by one; releases younger than a week are skipped.",
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "baseBranchPatterns": ["dev"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["* 0-9 * * 1"],
+  "minimumReleaseAge": "7 days",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Docker base images use floating tags that pick up patches on rebuild; the Node major (.nvmrc) is chosen by hand.",
+      "matchManagers": ["dockerfile", "docker-compose", "nvm"],
+      "enabled": false
+    },
+    {
+      "description": "Expo SDK versions move together: upgrade them with `npx expo install --fix` in apps/mobile when moving to a new SDK, not one by one.",
+      "matchPackageNames": ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "@react-native/*", "react", "react-dom"],
+      "enabled": false
+    },
+    {
+      "matchFileNames": ["docs/user/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "user-docs"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["!docs/user/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "app"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "actions",
+      "schedule": ["* 0-9 1-7 * 1"]
+    }
+  ]
+}
