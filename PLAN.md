@@ -57,6 +57,6 @@ None fixed. The meal-prep assistant (below) has lower priority.
   `trackalizer/.github`. Never merge on GitHub (the mirror overwrites it on every push): fetch
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
-  git config; `security@trackalizer.de` for a `SECURITY.md` (still to write).
+  git config; `security@trackalizer.de` in `SECURITY.md`; at the public start enable GitHub private vulnerability reporting.
 - Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
   PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.

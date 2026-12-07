@@ -38,6 +38,10 @@ pnpm dev               # API on :3000, web on http://localhost:5173
 | `pnpm build` | Build the web app |
 | `pnpm db:generate --name <name>` | Create a migration after changing `packages/db/src/schema` |
 
+## Security
+
+Please report vulnerabilities privately, not in a public issue: see [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE)
