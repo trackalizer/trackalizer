@@ -38,13 +38,21 @@ pnpm dev               # API on :3000, web on http://localhost:5173
 | `pnpm build` | Build the web app |
 | `pnpm db:generate --name <name>` | Create a migration after changing `packages/db/src/schema` |
 
+## Contributing
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Security
 
 Please report vulnerabilities privately, not in a public issue: see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE)
+Copyright (C) 2026 Michael Harder and contributors.
+
+Trackalizer is free software under the GNU Affero General Public License, version 3 only
+(AGPL-3.0-only) – see [LICENSE](LICENSE). If you run a modified version as a network service, you
+must offer its source code to the users of that service.
 
 The waste collection platforms and the list of districts follow the Home Assistant integration
 [Waste Collection Schedule](https://github.com/mampfes/hacs_waste_collection_schedule)

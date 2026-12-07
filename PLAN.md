@@ -1,7 +1,7 @@
 # Plan
 
 Self-hosted personal tracker: nutrition, body and activity, contacts and calendar, household,
-vehicles, finances and depots – web and Android app. Open source (MIT); each instance belongs to
+vehicles, finances and depots – web and Android app. Open source (AGPL-3.0-only); each instance belongs to
 one person. What each area does: the files in `docs/design`; history: git.
 
 ## Phases
@@ -58,5 +58,8 @@ None fixed. The meal-prep assistant (below) has lower priority.
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
   git config; `security@trackalizer.de` in `SECURITY.md`; at the public start enable GitHub private vulnerability reporting.
+- License (decided 2026-12-07): AGPL-3.0-only instead of MIT. `CONTRIBUTING.md` asks for a DCO
+  sign-off plus a license grant to the maintainer that allows relicensing (have it checked before
+  the public start). Open (AGPL section 13): a link to the source code in the web UI.
 - Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
   PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.

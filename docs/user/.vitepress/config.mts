@@ -145,7 +145,7 @@ function structuredData(
     url: "https://trackalizer.de/",
     applicationCategory: "LifestyleApplication",
     operatingSystem: "Docker, Android",
-    license: "https://opensource.org/licenses/MIT",
+    license: "https://www.gnu.org/licenses/agpl-3.0.html",
     isAccessibleForFree: true,
   };
   const website = {
@@ -332,7 +332,7 @@ export default defineConfig({
           linkText: "Zur Startseite",
           linkLabel: "Zur Startseite",
         },
-        footer: { message: "Trackalizer wird Open Source unter der MIT-Lizenz." },
+        footer: { message: "Trackalizer wird Open Source unter der AGPL-3.0." },
       },
     },
     en: {
@@ -344,7 +344,7 @@ export default defineConfig({
         nav: [{ text: "trackalizer.de", link: "https://trackalizer.de/en/" }],
         sidebar: sidebarEn(),
         outline: { level: [2, 3], label: "On this page" },
-        footer: { message: "Trackalizer will be open source under the MIT license." },
+        footer: { message: "Trackalizer will be open source under the AGPL-3.0." },
       },
     },
   },
