@@ -8,6 +8,8 @@ name: CI
 on:
   push:
     branches: [main, dev]
+  # Renovate pull requests (same-repository branches) get the checks before they are merged.
+  pull_request:
   workflow_dispatch:
 
 concurrency:
