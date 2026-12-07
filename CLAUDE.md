@@ -36,7 +36,9 @@ Read only what the task needs:
 - Server code runs with Node's native TypeScript: only erasable syntax (no enums, no constructor parameter properties), relative imports with `.ts` extension.
 - Pin exact dependency versions in `package.json`.
 - Work and commit on `dev`; `main` is the release branch (a push to `main` deploys) and is only
-  fast-forwarded from `dev` once the GitHub CI for that commit is green.
+  fast-forwarded from `dev` once the CI for that commit is green: the Forgejo CI
+  (`.forgejo/workflows/ci.yml`, self-hosted runner) or the GitHub CI, either one is enough. Keep
+  both workflow files in step.
 - MCP server (`apps/server/src/mcp.ts`): every feature gets read tools right away (so its data
   can be checked on the live system); write tools only when a use case needs them.
 - Android app: every native change (new Expo/native module, permission, config plugin, native
