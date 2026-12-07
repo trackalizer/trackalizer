@@ -58,6 +58,5 @@ None fixed. The meal-prep assistant (below) has lower priority.
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
   git config; `security@trackalizer.de` for a `SECURITY.md` (still to write).
-- Open for the public start: older commits still hold private data (real fixtures, replaced
-  2026-12-07; old PLAN versions) and the private author address. Decide: fresh history (old one
-  only on Forgejo, GitHub mirror replaced).
+- Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
+  PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.
