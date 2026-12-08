@@ -1,5 +1,7 @@
 ---
 layout: home
+# The title already names the site; no "| Trackalizer" suffix.
+titleTemplate: false
 title: Trackalizer – User guide
 hero:
   name: Trackalizer

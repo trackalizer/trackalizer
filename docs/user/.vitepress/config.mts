@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import llmstxt from "vitepress-plugin-llms";
 import { defineConfig, type DefaultTheme, type HeadConfig, type TransformContext } from "vitepress";
@@ -211,6 +211,21 @@ function fixMarkdownLinks(outDir: string) {
   writeFileSync(full, fixed.join(""));
 }
 
+// hreflang links between a German page and its English counterpart (same file name under en/).
+// Left out when the counterpart does not exist. x-default points to the German page.
+function languageLinks(relativePath: string, srcDir: string): HeadConfig[] {
+  const de = relativePath.replace(/^en\//, "");
+  const en = `en/${de}`;
+  if (!existsSync(join(srcDir, de)) || !existsSync(join(srcDir, en))) return [];
+  const href = (page: string) =>
+    `${origin}${base}${page.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, ".html")}`;
+  return [
+    ["link", { rel: "alternate", hreflang: "de", href: href(de) }],
+    ["link", { rel: "alternate", hreflang: "en", href: href(en) }],
+    ["link", { rel: "alternate", hreflang: "x-default", href: href(de) }],
+  ];
+}
+
 function shareTags(ctx: TransformContext): HeadConfig[] {
   const { pageData } = ctx;
   if (pageData.isNotFound) return [];
@@ -225,6 +240,7 @@ function shareTags(ctx: TransformContext): HeadConfig[] {
   const tw = (name: string, content: string): HeadConfig => ["meta", { name, content }];
   return [
     ["link", { rel: "canonical", href: url }],
+    ...languageLinks(pageData.relativePath, ctx.siteConfig.srcDir),
     og("og:type", "article"),
     og("og:site_name", "Trackalizer"),
     og("og:locale", lang.locale),
