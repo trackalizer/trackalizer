@@ -31,6 +31,18 @@ const FIELD_ACTION: Record<string, string> = {
   f_id_strasse_hnr: "auswahl_hnr_set",
 };
 
+/** Plain text of an HTML fragment: drops everything from "<" to the next ">", by index scan. */
+function stripTags(s: string): string {
+  let out = "";
+  let inTag = false;
+  for (const c of s) {
+    if (c === "<") inTag = true;
+    else if (c === ">") inTag = false;
+    else if (!inTag) out += c;
+  }
+  return out;
+}
+
 const decode = (s: string) =>
   s
     .replace(/&quot;/g, '"')
@@ -56,7 +68,7 @@ function parseFragment(html: string) {
     name: attr(m[1]!, "name") ?? "",
     options: [...m[2]!.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)]
       // Plain text only: no angle brackets survive, also none that decoding produced.
-      .map((o) => ({ id: attr(o[1]!, "value") ?? "", name: decode(o[2]!.replace(/<[^>]*>/g, "")).replace(/[<>]/g, "").trim() }))
+      .map((o) => ({ id: attr(o[1]!, "value") ?? "", name: stripTags(decode(stripTags(o[2]!))).trim() }))
       .filter((o) => o.id && o.id !== "0"),
   }));
   return { hidden, select: selects.find((s) => s.name in FIELD_KIND) ?? null, done: "f_abfallarten" in hidden || selects.some((s) => s.name === "f_zeitraum") };
