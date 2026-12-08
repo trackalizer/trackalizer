@@ -28,7 +28,8 @@ Read only what the task needs:
 - `PLAN.md` holds status and next step only, a few lines per phase. Keep it under about 5 KB.
 - `README.md` stays a short entry point (what it is, quick start, links) – details belong in the files above.
 - Do not put IP addresses, host names or other details of the private installation into the repo,
-  nor real personal data (also not in test fixtures); the repo will be public.
+  nor real personal data (also not in test fixtures); the repo is public. Machine-specific context
+  (related local repos, deployment) lives in the gitignored `CLAUDE.local.md`.
 
 ## Conventions
 
@@ -53,9 +54,3 @@ Read only what the task needs:
 - Android app: every native change (new Expo/native module, permission, config plugin, native
   config) needs a higher `version` in `apps/mobile/app.json` – it is the runtime version that
   matches code updates to installed APKs.
-
-## Related projects
-- Deployment host and stack (Dockhand git stack, reverse proxy, backups): skill `homelab`.
-  Private installation details stay out of this repo.
-- `../trackalizer-website`: the public site trackalizer.de (static HTML, Plesk). When a
-  user-facing feature ships, check whether the site needs an update; its claims must match what is built.
