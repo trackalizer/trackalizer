@@ -26,8 +26,8 @@ Please give us a reasonable time to fix the problem before you publish details.
 
 ## Supported versions
 
-Only the latest release (until the first release: the latest commit on `main`) receives security
-fixes.
+Only the latest release receives security fixes. Trackalizer is in alpha: a fix may come with a
+new minor version rather than a patch for an older one.
 
 ## Scope
 
