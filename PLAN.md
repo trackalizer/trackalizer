@@ -34,12 +34,9 @@ None fixed. The meal-prep assistant (below) has lower priority.
 
 ## Open points
 
-- Alpha release (decided 2026-12-08): `v0.1.0` as the first public version, before Fluxling.
-  Prepared: `CHANGELOG.md`, `RELEASING.md`, `deploy/docker-compose.image.yml` (ghcr image),
-  installation guide. Before going public: scan the repo for secrets and private data, make the
-  ghcr package public. Pull requests stay paused until the contribution terms in
+- Released: `v0.1.0` (first public alpha, 2026-12-08); GitHub repo and the ghcr.io image are
+  public, process in `RELEASING.md`. Pull requests stay paused until the contribution terms in
   `CONTRIBUTING.md` are checked (issues are open).
-
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
@@ -57,14 +54,14 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Importers for other nutrition apps (Cronometer, Lose It!, Yazio, FatSecret …) next to the
   MyFitnessPal one – on demand, once someone has such an export.
 - Hosting: the Forgejo repository is the main one, also after the public start (decided
-  2026-12-07). It push-mirrors over SSH to the private GitHub repo `trackalizer/trackalizer`
+  2026-12-07). It push-mirrors over SSH to the public GitHub repo `trackalizer/trackalizer`
   (writable deploy key, syncs on every push), which runs `.github/workflows/` (CI; Docker image to
   ghcr.io for `v*` tags, amd64). Forgejo Actions runs the same CI on a self-hosted runner, plus
   Renovate (`.forgejo/workflows/`). Organization profile:
   `trackalizer/.github`. Never merge on GitHub (the mirror overwrites it on every push): fetch
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
-  git config; `security@trackalizer.de` in `SECURITY.md`; at the public start enable GitHub private vulnerability reporting.
+  git config; `security@trackalizer.de` in `SECURITY.md`; GitHub private vulnerability reporting is on.
 - License (decided 2026-12-07): AGPL-3.0-only instead of MIT. `CONTRIBUTING.md` asks for a DCO
   sign-off plus a license grant to the maintainer that allows relicensing (have it checked before
   the public start). AGPL section 13: "Source code" link on the
