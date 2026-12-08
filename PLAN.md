@@ -8,7 +8,7 @@ one person. What each area does: the files in `docs/design`; history: git.
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 – Foundation | monorepo, login with password, passkeys and two-factor, SQLite, backups, Docker/Portainer with redeploy via webhook, German/English, light/dark | done |
+| 0 – Foundation | monorepo, login with password, passkeys and two-factor, SQLite, backups, Docker Git stack with redeploy via webhook, German/English, light/dark | done |
 | 1 – Nutrition | foods and barcodes (Open Food Facts), diary, daily goals with a weekend extra and week budget, recipes, dishes, AI estimates from photo/text, nutrition labels, MyFitnessPal import; reporting own foods back to Open Food Facts (corrections, new products, photos); open: imports from other apps | in progress |
 | 2 – Body & activity | Android app, weighings (scale photo), Health Connect (steps, active calories), Polar AccessLink, energy balance, adaptive TDEE | built |
 | 2b – Vehicles | readings, fuel and costs, reminders, tax logbook, odometer/pump photos; later: trips from the phone's location | built |
@@ -24,7 +24,7 @@ one person. What each area does: the files in `docs/design`; history: git.
 
 - Receipts and fuel stops linked to bookings (3c): tested locally, live since the last deploy.
 - Inventory (2f): tested locally (server tests); web and app not yet on the live system or the phone.
-- CSV presets other than Volksbank and DKB: need real exports.
+- CSV presets that were only checked against sample files: need real exports.
 - OAuth for MCP: tested locally (consent, code, tokens, refresh); not yet with the real claude.ai
   or ChatGPT connector (needs MCP reachability "Internet").
 
@@ -40,9 +40,8 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
-- Branches: work on `dev`, CI (typecheck, tests, build, user guide) runs on the Forgejo runner
-  and on GitHub after the mirror push; `main` is fast-forwarded from `dev` once green, and only `main` redeploys (Forgejo
-  webhook with branch filter `main`).
+- Branches: work on `dev`, fast-forward `main` once CI is green; only `main` redeploys (see
+  `CLAUDE.md`).
 - Project website trackalizer.de: built (repo `trackalizer-website`, static, screenshots from
   `apps/server/scripts/seed-demo.ts`). User guide: VitePress in `docs/user` (German and English),
   published into the website repo (docs.trackalizer.de); covers every area and operation (admin,
@@ -53,20 +52,11 @@ None fixed. The meal-prep assistant (below) has lower priority.
   Rheingau-Taunus (export broken). Re-run the generator and the live walk now and then.
 - Importers for other nutrition apps (Cronometer, Lose It!, Yazio, FatSecret …) next to the
   MyFitnessPal one – on demand, once someone has such an export.
-- Hosting: the Forgejo repository is the main one, also after the public start (decided
-  2026-12-07). It push-mirrors over SSH to the public GitHub repo `trackalizer/trackalizer`
-  (writable deploy key, syncs on every push), which runs `.github/workflows/` (CI; Docker image to
-  ghcr.io for `v*` tags, amd64). Forgejo Actions runs the same CI on a self-hosted runner, plus
-  Renovate (`.forgejo/workflows/`). Organization profile:
-  `trackalizer/.github`. Never merge on GitHub (the mirror overwrites it on every push): fetch
-  PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
-- Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
-  git config; `security@trackalizer.de` in `SECURITY.md`; GitHub private vulnerability reporting is on.
-- License (decided 2026-12-07): AGPL-3.0-only instead of MIT. No code
-  contributions (decided 2026-12-08): pull requests are switched off on GitHub
-  (`has_pull_requests=false`), `CONTRIBUTING.md` asks for issues without code and names
-  dev@trackalizer.de for anyone who wants to take part; such cases get an individual agreement.
-  This keeps all code with the maintainer, so a commercial license next to the AGPL stays possible. AGPL section 13: "Source code" link on the
-  login page and in the web UI footer (`apps/web/src/lib/source.ts`).
-- Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
-  PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.
+- Hosting: the Forgejo repository is the main one (decided 2026-12-07); it push-mirrors to the
+  public GitHub repo `trackalizer/trackalizer`, which runs CI and builds the image (details in
+  `RELEASING.md`). Organization profile: `trackalizer/.github`.
+- Identity and license (decided 2026-12-07/08): commits as `Michael Harder <dev@trackalizer.de>`;
+  AGPL-3.0-only; no code contributions, pull requests switched off (`CONTRIBUTING.md`), so all code
+  stays with the maintainer and a commercial license next to the AGPL stays possible. AGPL
+  section 13: "Source code" link on the login page and in the web UI footer
+  (`apps/web/src/lib/source.ts`).
