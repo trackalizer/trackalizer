@@ -5,13 +5,18 @@
 // is not kept in the repository – each instance builds its own APK.
 const { execSync } = require("node:child_process");
 
-/** Android versionCode: must grow with every APK; the number of commits does. */
+/**
+ * Android versionCode: must grow with every APK, so 1000 + the number of commits. The offset keeps
+ * it above the codes of APKs built before the history cut of 2026-12-07 (up to 98); Android refuses
+ * to install an APK with a lower versionCode over the installed one.
+ */
 function buildNumber() {
   if (process.env.TRACKALIZER_BUILD_NUMBER) return Number(process.env.TRACKALIZER_BUILD_NUMBER);
   try {
-    return Number(execSync("git rev-list --count HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim()) || 1;
+    const commits = Number(execSync("git rev-list --count HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim());
+    return 1000 + (commits || 0);
   } catch {
-    return 1;
+    return 1000;
   }
 }
 

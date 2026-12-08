@@ -13,20 +13,45 @@ Trackalizer runs as a single Docker container. Its data is one SQLite file in th
 - An HTTPS address you open Trackalizer at, such as `https://track.example.com`. For a first
   sign-in at home `http://<server>:3010` is enough, but passkeys and the Android app need HTTPS.
   A reverse proxy provides it (see below).
-- A clone of the repository. The image is built on your machine when you start it; there is no
-  image in a registry yet. The first build takes a few minutes.
 
 ## Starting with Docker Compose
 
+::: warning Alpha version
+Trackalizer is still an alpha (version 0.x). Its author uses it every day, but a new version may
+change behaviour or need a manual step when you update. Read the
+[changes](https://github.com/trackalizer/trackalizer/blob/main/CHANGELOG.md) before each update
+and set up the backup.
+:::
+
+The ready-made image is in the GitHub Container Registry. You only need the compose file and an
+`.env` next to it:
+
 ```bash
-git clone <repository-url> trackalizer
+mkdir trackalizer && cd trackalizer
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/trackalizer/trackalizer/main/deploy/docker-compose.image.yml
+echo 'PUBLIC_URL=https://track.example.com' > .env
+docker compose up -d
+```
+
+Then open the address from `PUBLIC_URL` and create your account (see
+[First steps](./first-steps)).
+
+`TRACKALIZER_VERSION` in the `.env` picks the version: the default `0.1` gets every update of the
+0.1 line. A fixed version such as `0.1.0` stays until you change it.
+
+::: details Building the image yourself
+Instead of the ready-made image you can build it from the repository, for example to run your own
+changes. The first build takes a few minutes.
+
+```bash
+git clone https://github.com/trackalizer/trackalizer.git
 cd trackalizer/deploy
 echo 'PUBLIC_URL=https://track.example.com' > .env
 docker compose up -d --build
 ```
 
-Then open the address from `PUBLIC_URL` and create your account (see
-[First steps](./first-steps)).
+Update with `git pull` and `docker compose up -d --build`.
+:::
 
 ## Settings
 
@@ -42,6 +67,7 @@ stack's variables if you use Portainer or a similar manager.
 | `USER_UID` / `USER_GID` | `1000` | Owner of the files on the host (default `1000`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
 | `AUTH_SECRET` | | Optional. Otherwise generated on the first start and stored in the database. |
+| `TRACKALIZER_VERSION` | `0.1` | Image version (default `0.1`) |
 | `TZ` | `Europe/Berlin` | Time zone, for example for the backup time |
 
 ::: warning Sign in at PUBLIC_URL only
@@ -104,13 +130,13 @@ the page shows "Backup failed" with the reason.
 ## Updating
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-Database changes run automatically on start. The Android app also gets new code with the next
-build (see [Android app](./android-app#updates)).
+Database changes run automatically on start. While the version starts with `0.`, read the
+[changes](https://github.com/trackalizer/trackalizer/blob/main/CHANGELOG.md) first. The Android
+app also gets new code from the updated server (see [Android app](./android-app#updates)).
 
-With Portainer, create the stack from the Git repository (compose path
-`deploy/docker-compose.yml`) and update it with **Pull and redeploy**, or automatically via a
-webhook.
+With Portainer or a similar manager, create a stack with the content of the compose file and
+update it by pulling the image again and restarting the stack.

@@ -3,6 +3,10 @@
 Thanks for your interest! Bug reports, importers, connectors, translations and fixes are all
 welcome.
 
+> **Pull requests are paused for now.** The licensing terms for contributions (below) are being
+> checked; until that is done, no pull requests are merged. Issues with bug reports and ideas are
+> welcome in the meantime. This note goes away once contributions can be accepted.
+
 ## Before you start
 
 - **Bugs and ideas:** open an issue. For a larger change (a new area, a connector, a schema

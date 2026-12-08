@@ -76,7 +76,8 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
   - Matching: `runtimeVersion` = app `version` (policy `appVersion`). Every native change (new
     module, permission, config plugin) needs a higher `version` in `apps/mobile/app.json` and a
     new APK; until it is uploaded and installed, old apps simply get no code update.
-    `versionCode` = number of Git commits (`app.config.js`), so it always grows.
+    `versionCode` = 1000 + number of Git commits (`app.config.js`), so it always grows (the offset
+    keeps it above the APKs built before the history cut of 2026-12-07).
   - The update address is fixed at build time (`TRACKALIZER_URL`, not in the repository). A
     runtime override would need `disableAntiBrickingMeasures`, which drops the fallback.
 

@@ -34,11 +34,17 @@ None fixed. The meal-prep assistant (below) has lower priority.
 
 ## Open points
 
+- Alpha release (decided 2026-12-08): `v0.1.0` as the first public version, before Fluxling.
+  Prepared: `CHANGELOG.md`, `RELEASING.md`, `deploy/docker-compose.image.yml` (ghcr image),
+  installation guide. Before going public: scan the repo for secrets and private data, make the
+  ghcr package public. Pull requests stay paused until the contribution terms in
+  `CONTRIBUTING.md` are checked (issues are open).
+
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
-- Branches: work on `dev`, CI (typecheck, tests, build, user guide) runs on GitHub after the
-  mirror push; `main` is fast-forwarded from `dev` once green, and only `main` redeploys (Forgejo
+- Branches: work on `dev`, CI (typecheck, tests, build, user guide) runs on the Forgejo runner
+  and on GitHub after the mirror push; `main` is fast-forwarded from `dev` once green, and only `main` redeploys (Forgejo
   webhook with branch filter `main`).
 - Project website trackalizer.de: built (repo `trackalizer-website`, static, screenshots from
   `apps/server/scripts/seed-demo.ts`). User guide: VitePress in `docs/user` (German and English),
@@ -53,7 +59,8 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Hosting: the Forgejo repository is the main one, also after the public start (decided
   2026-12-07). It push-mirrors over SSH to the private GitHub repo `trackalizer/trackalizer`
   (writable deploy key, syncs on every push), which runs `.github/workflows/` (CI; Docker image to
-  ghcr.io for `v*` tags, amd64). Forgejo Actions is off (no runner). Organization profile:
+  ghcr.io for `v*` tags, amd64). Forgejo Actions runs the same CI on a self-hosted runner, plus
+  Renovate (`.forgejo/workflows/`). Organization profile:
   `trackalizer/.github`. Never merge on GitHub (the mirror overwrites it on every push): fetch
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's

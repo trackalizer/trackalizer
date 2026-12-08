@@ -6,20 +6,24 @@ Self-hosted personal tracker: nutrition, body metrics and activity, contacts and
 items, shopping and supplies, vehicles, household budget, net worth and depots – on the web and
 in an Android app. One container, one SQLite file, your data stays on your server.
 
-> **Status:** in daily use by its author; no releases yet. User guide (in progress):
-> [docs/user](docs/user). Status and plan: [PLAN.md](PLAN.md), design notes per area:
-> [docs/design](docs/design).
+> **Status: alpha (0.x).** In daily use by its author, but a new version may change behaviour or
+> need a manual step – read the [changelog](CHANGELOG.md) before updating and set up the backup.
+> User guide: [docs.trackalizer.de](https://docs.trackalizer.de) (source in [docs/user](docs/user)).
+> Status and plan: [PLAN.md](PLAN.md), design notes per area: [docs/design](docs/design).
 
 ## Running with Docker
 
 ```bash
-cd deploy
+mkdir trackalizer && cd trackalizer
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/trackalizer/trackalizer/main/deploy/docker-compose.image.yml
 echo 'PUBLIC_URL=https://track.example.com' > .env
-docker compose up -d --build
+docker compose up -d
 ```
 
-Open `PUBLIC_URL` and create your account. Portainer, reverse proxy, data folders, backups and
-automatic deployment: [deploy/README.md](deploy/README.md).
+Open `PUBLIC_URL` and create your account. Settings, reverse proxy, backups and updates:
+[installation guide](https://docs.trackalizer.de/en/start/installation). To build the image from
+this repository instead: [deploy/README.md](deploy/README.md). Releases and version numbers:
+[RELEASING.md](RELEASING.md).
 
 ## Development
 
@@ -46,7 +50,8 @@ Commits written with substantial AI help carry a `Co-Authored-By` trailer that n
 
 ## Contributing
 
-Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and ideas are welcome as issues. Pull requests are paused until the licensing terms
+for contributions are confirmed: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 

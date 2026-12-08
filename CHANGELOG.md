@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to Trackalizer are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/). While the version starts with `0.`, any release may
+change behaviour or need manual steps; such steps are listed under **Upgrade notes**.
+
+The server (Docker image, web UI) and the Android app have their own version numbers: the app's
+version only changes with native changes, see [RELEASING.md](RELEASING.md).
+
+## [Unreleased]
+
+First public alpha. Trackalizer has been in daily use by its author; this is the first version
+for others to try.
+
+### Added
+
+- **Foundation:** one container with one SQLite database; sign-in with password, passkeys and
+  two-factor; automatic daily backups; German and English; light and dark theme.
+- **Nutrition:** foods and barcodes from Open Food Facts, diary, daily goals with a weekend
+  extra and a week budget, recipes and dishes, AI estimates from a photo or text, nutrition
+  labels, MyFitnessPal import; corrections, new products and photos can be reported back to
+  Open Food Facts.
+- **Body and activity:** weighings (also from a photo of the scale), steps and active calories
+  from Health Connect, Polar AccessLink, energy balance and an adaptive TDEE.
+- **Contacts and calendar:** contacts, events with repetitions, birthdays, public holidays (DE
+  by state, AT), ICS subscriptions, waste collection dates for about 175 districts, reminders.
+- **Open items:** running accounts per person, recurring charges, payments and purchases.
+- **Shopping and supplies:** shopping list, scanned receipts, products and prices, stock and
+  reorder.
+- **Inventory:** things owned with serial number, warranty and guarantee, documents from
+  Paperless-ngx, maintenance tasks and reminders.
+- **Vehicles:** readings, fuel and costs, reminders, tax logbook.
+- **Household budget:** accounts, CSV import with categories and rules, money flow, monthly
+  budgets, receipts and fuel stops linked to bookings.
+- **Portfolios:** depots with dashboard, taxes and exemption orders, automatic prices, net worth.
+- **Insights and AI:** insights page across the areas; MCP server with read tools for every
+  area, for AI clients such as Claude or ChatGPT (API tokens or OAuth sign-in).
+- **Android app 0.6.0:** built per instance and offered for download by the own server; code
+  updates come from the own server.
+
+[Unreleased]: https://github.com/trackalizer/trackalizer/commits/dev

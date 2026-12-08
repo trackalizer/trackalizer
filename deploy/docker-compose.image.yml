@@ -1,0 +1,28 @@
+# Trackalizer with the published image from the GitHub Container Registry – the usual way to run
+# it. Only this file and a .env next to it are needed (or the stack's variables in Portainer).
+# Settings and data folders: docs/user/start/installation.md. To build the image yourself from
+# the repository instead, use docker-compose.yml.
+services:
+  trackalizer:
+    # TRACKALIZER_VERSION: a release (0.1.0), a release line that follows its updates (0.1,
+    # the default) or latest.
+    image: ghcr.io/trackalizer/trackalizer:${TRACKALIZER_VERSION:-0.1}
+    restart: unless-stopped
+    ports:
+      - "${TRACKALIZER_PORT:-3010}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      USER_UID: ${USER_UID:-}
+      USER_GID: ${USER_GID:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+    volumes:
+      # Named volume by default; TRACKALIZER_DATA_PATH=/opt/trackalizer puts the data on the host.
+      - ${TRACKALIZER_DATA_PATH:-trackalizer-data}:/data
+      # Backups (System settings → Backup); e.g. TRACKALIZER_BACKUP_PATH=/mnt/backups/trackalizer
+      - ${TRACKALIZER_BACKUP_PATH:-trackalizer-backups}:/backups
+
+volumes:
+  trackalizer-data:
+  trackalizer-backups:

@@ -17,6 +17,7 @@ Read only what the task needs:
 | Depots: feature list (built, planned, left out), data model, prices, broker imports, taxes | `docs/design/depots.md` |
 | Insights across areas (intake and weight, maintenance, weekdays) | `docs/design/insights.md` |
 | Docker, Portainer, reverse proxy, backups, restore | `deploy/README.md` |
+| Releases: version numbers (server and app), tags, changelog, GitHub release | `RELEASING.md`, `CHANGELOG.md` |
 | User guide (VitePress, German and English, published at docs.trackalizer.de) | `docs/user/README.md` |
 
 ## Keeping the docs small
@@ -43,6 +44,8 @@ Read only what the task needs:
   `.forgejo/workflows/renovate.yml`; security fixes daily, the rest on Monday mornings). Renovate
   reads its config and the workflow from `main`, so config changes take effect after `main` is
   fast-forwarded. GitHub only keeps Dependabot alerts.
+- User-facing changes get a line under **[Unreleased]** in `CHANGELOG.md` (with **Upgrade notes**
+  when an update needs a manual step).
 - MCP server (`apps/server/src/mcp.ts`): every feature gets read tools right away (so its data
   can be checked on the live system); write tools only when a use case needs them.
 - Android app: every native change (new Expo/native module, permission, config plugin, native

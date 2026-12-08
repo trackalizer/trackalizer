@@ -1,5 +1,11 @@
 # Deployment with Docker
 
+The usual way to run Trackalizer is the published image with
+[docker-compose.image.yml](docker-compose.image.yml), described in the user guide
+([installation](../docs/user/en/start/installation.md)). This file covers building the image
+from the repository with [docker-compose.yml](docker-compose.yml) – as a Portainer stack with
+automatic redeploys – plus backups and the Android app.
+
 Trackalizer runs as a single container. Its data (one SQLite database, including the generated
 session secret) lives in `/data`, backups in `/backups`.
 
@@ -39,8 +45,8 @@ from a registry (`pull_policy: build`), so **Re-pull image** is not needed and d
 To call it from Forgejo: repository **Settings → Webhooks → Add webhook → Forgejo**, target
 URL = the Portainer webhook URL, method `POST`, trigger *Push events*, branch filter `main`.
 Deploys on every push, even if the code does not build – the old container keeps running when
-the build fails. There is no CI workflow; run `pnpm typecheck`, `pnpm test` and `pnpm build`
-before pushing.
+the build fails. So push to `main` only what passed the CI (`pnpm typecheck`, `pnpm test`,
+`pnpm build`): this repository works on `dev` and fast-forwards `main` once the CI is green.
 
 **Files removed from the repository stay in Portainer's checkout** (`<portainer-data>/compose/<stack-id>/`;
 the data directory is the mount of the Portainer container's `/data`). Mostly harmless, but
