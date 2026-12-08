@@ -35,8 +35,8 @@ None fixed. The meal-prep assistant (below) has lower priority.
 ## Open points
 
 - Released: `v0.1.0` (first public alpha, 2026-12-08); GitHub repo and the ghcr.io image are
-  public, process in `RELEASING.md`. Pull requests stay paused until the contribution terms in
-  `CONTRIBUTING.md` are checked (issues are open).
+  public, process in `RELEASING.md`. No code contributions (see the license bullet below);
+  issues are open.
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
@@ -62,10 +62,11 @@ None fixed. The meal-prep assistant (below) has lower priority.
   PRs locally (`gh pr checkout <n>`), merge, push to Forgejo.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
   git config; `security@trackalizer.de` in `SECURITY.md`; GitHub private vulnerability reporting is on.
-- License (decided 2026-12-07): AGPL-3.0-only instead of MIT. `CONTRIBUTING.md` asks for a DCO
-  sign-off plus a license grant to the maintainer that allows relicensing; it still needs a legal
-  check. Until then pull requests are switched off on GitHub (2026-12-08, `has_pull_requests=false`);
-  re-enable with `-F has_pull_requests=true` once contributions can be accepted. AGPL section 13: "Source code" link on the
+- License (decided 2026-12-07): AGPL-3.0-only instead of MIT. No code
+  contributions (decided 2026-12-08): pull requests are switched off on GitHub
+  (`has_pull_requests=false`), `CONTRIBUTING.md` asks for issues without code and names
+  dev@trackalizer.de for anyone who wants to take part; such cases get an individual agreement.
+  This keeps all code with the maintainer, so a commercial license next to the AGPL stays possible. AGPL section 13: "Source code" link on the
   login page and in the web UI footer (`apps/web/src/lib/source.ts`).
 - Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
   PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.

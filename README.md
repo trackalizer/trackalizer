@@ -50,8 +50,9 @@ Commits written with substantial AI help carry a `Co-Authored-By` trailer that n
 
 ## Contributing
 
-Bug reports and ideas are welcome as issues. Pull requests are switched off until the licensing
-terms for contributions are confirmed: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and ideas are welcome as issues. Trackalizer does not accept code contributions, and
+pull requests are switched off; if you would like to take an active part, write to
+dev@trackalizer.de. Details: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
