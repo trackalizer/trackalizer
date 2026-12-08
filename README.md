@@ -21,7 +21,7 @@ docker compose up -d
 ```
 
 Open `PUBLIC_URL` and create your account. Settings, reverse proxy, backups and updates:
-[installation guide](https://docs.trackalizer.de/en/start/installation). To build the image from
+[installation guide](https://docs.trackalizer.de/en/start/installation.html). To build the image from
 this repository instead: [deploy/README.md](deploy/README.md). Releases and version numbers:
 [RELEASING.md](RELEASING.md).
 
