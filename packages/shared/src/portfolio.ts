@@ -300,7 +300,7 @@ export interface PortfolioImportResult {
 export function germanNumber(s: string): number {
   const t = s.trim();
   if (!t) return 0;
-  if (!/^-?[\d.]*,?\d*$/.test(t)) return Number.NaN;
+  if (!/^-?[\d.]*(?:,\d*)?$/.test(t)) return Number.NaN;
   return Number(t.replace(/\./g, "").replace(",", "."));
 }
 

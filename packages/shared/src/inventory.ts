@@ -175,7 +175,7 @@ export interface InventoryBookingCandidateDto {
 
 const AMAZON_ORDER = /\b\d{3}-\d{7}-\d{7}\b/g;
 /** "Auftrags-Nr: ASL28839", "Bestellnummer 4711-42", "Order No. A-12345" … – the value after the label. */
-const LABELLED_ORDER = /\b(?:auftrags|bestell|order)[\s.-]*(?:nr\.?|nummer|no\.?|number|id|#)?[\s:#.]*([A-Z0-9][A-Z0-9-]{3,}[A-Z0-9])\b/gi;
+const LABELLED_ORDER = /\b(?:auftrags|bestell|order)[\s.:#-]*(?:(?:nr\.?|nummer|no\.?|number|id)[\s:#.]*)?([A-Z0-9][A-Z0-9-]{3,}[A-Z0-9])\b/gi;
 
 /**
  * Order numbers in a text such as an invoice's OCR: Amazon style "303-1234567-1234567" and values

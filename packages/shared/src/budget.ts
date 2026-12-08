@@ -918,10 +918,19 @@ const GENERIC_WORDS = new Set(
  * – "REWE Markt Muster oHG" → "REWE", so the rule also catches the chain's other shops –, two
  * or three words when the first one is generic or very short.
  */
+/** Strips leading and trailing dashes; an index scan instead of a regex that backtracks on long runs. */
+function trimDashes(w: string): string {
+  let a = 0;
+  let b = w.length;
+  while (a < b && w[a] === "-") a++;
+  while (b > a && w[b - 1] === "-") b--;
+  return w.slice(a, b);
+}
+
 export function suggestRuleText(b: { counterparty: string; purpose: string }): string {
   const words = (payee(b) || b.purpose)
     .split(/[^\p{L}\p{N}-]+/u)
-    .map((w) => w.replace(/^-+|-+$/g, ""))
+    .map(trimDashes)
     .filter((w) => /\p{L}/u.test(w) && !LEGAL_FORMS.has(w.toLowerCase()));
   let n = 1;
   while (n < Math.min(3, words.length) && (GENERIC_WORDS.has(words[n - 1]!.toLowerCase()) || words[n - 1]!.length < 3)) n++;

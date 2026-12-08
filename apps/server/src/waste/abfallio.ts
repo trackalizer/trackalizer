@@ -55,7 +55,8 @@ function parseFragment(html: string) {
   const selects = [...html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)].map((m) => ({
     name: attr(m[1]!, "name") ?? "",
     options: [...m[2]!.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)]
-      .map((o) => ({ id: attr(o[1]!, "value") ?? "", name: decode(o[2]!.replace(/<[^>]*>/g, "")).trim() }))
+      // Plain text only: no angle brackets survive, also none that decoding produced.
+      .map((o) => ({ id: attr(o[1]!, "value") ?? "", name: decode(o[2]!.replace(/<[^>]*>/g, "")).replace(/[<>]/g, "").trim() }))
       .filter((o) => o.id && o.id !== "0"),
   }));
   return { hidden, select: selects.find((s) => s.name in FIELD_KIND) ?? null, done: "f_abfallarten" in hidden || selects.some((s) => s.name === "f_zeitraum") };
