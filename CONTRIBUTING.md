@@ -3,9 +3,10 @@
 Thanks for your interest! Bug reports, importers, connectors, translations and fixes are all
 welcome.
 
-> **Pull requests are paused for now.** The licensing terms for contributions (below) are being
-> checked; until that is done, no pull requests are merged. Issues with bug reports and ideas are
-> welcome in the meantime. This note goes away once contributions can be accepted.
+> **Pull requests are switched off for now.** The licensing terms for contributions (below) are
+> being checked; until that is done, the repository does not accept pull requests. Please open an
+> issue instead: bug reports, ideas and small fixes described there are welcome, and the maintainer
+> takes them over. This note goes away once contributions can be accepted.
 
 ## Before you start
 

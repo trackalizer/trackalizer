@@ -63,8 +63,9 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Commit identity (decided 2026-12-07): `Michael Harder <dev@trackalizer.de>`, set in the repo's
   git config; `security@trackalizer.de` in `SECURITY.md`; GitHub private vulnerability reporting is on.
 - License (decided 2026-12-07): AGPL-3.0-only instead of MIT. `CONTRIBUTING.md` asks for a DCO
-  sign-off plus a license grant to the maintainer that allows relicensing (have it checked before
-  the public start). AGPL section 13: "Source code" link on the
+  sign-off plus a license grant to the maintainer that allows relicensing; it still needs a legal
+  check. Until then pull requests are switched off on GitHub (2026-12-08, `has_pull_requests=false`);
+  re-enable with `-F has_pull_requests=true` once contributions can be accepted. AGPL section 13: "Source code" link on the
   login page and in the web UI footer (`apps/web/src/lib/source.ts`).
 - Fresh history since 2026-12-07: one initial commit; the earlier history (with old fixtures and
   PLAN versions) is kept privately on Forgejo, the GitHub repo was recreated.
