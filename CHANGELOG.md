@@ -10,6 +10,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 First public alpha. Trackalizer has been in daily use by its author; this is the first version
 for others to try.
 
@@ -39,4 +41,5 @@ for others to try.
 - **Android app 0.6.0:** built per instance and offered for download by the own server; code
   updates come from the own server.
 
-[Unreleased]: https://github.com/trackalizer/trackalizer/commits/dev
+[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...dev
+[0.1.0]: https://github.com/trackalizer/trackalizer/releases/tag/v0.1.0
