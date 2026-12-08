@@ -26,8 +26,7 @@ pnpm run publish       # build and copy into ../trackalizer-website/docs/
 ```
 
 After `pnpm run publish`, check and commit the result in the website repository; its push to
-`main` takes it live. There, `docs/` sits next to `public/`: Plesk deploys the repository to
-`httpdocs`, and the subdomain docs.trackalizer.de has `httpdocs/docs` as its document root.
+`main` takes it live. How the site is served is described in that repository's README.
 `DOCS_BASE` sets the path the site is served under (default `/`).
 
 Write for users, not developers: what a feature does and where to find it, with the UI labels as
