@@ -57,5 +57,7 @@ address is built in.
 
 ## One-time setup at the public start
 
+- GitHub organization: Settings → Packages → package creation: tick **Public** (otherwise the
+  package's visibility cannot be changed to public).
 - GitHub: package `trackalizer` → Package settings → visibility **public**; repository settings →
   Security → **private vulnerability reporting** on.
