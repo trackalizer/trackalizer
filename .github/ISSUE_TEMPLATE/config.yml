@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/trackalizer/trackalizer/security/advisories/new
+    about: Report vulnerabilities privately, not in an issue (see SECURITY.md).
+  - name: User guide
+    url: https://docs.trackalizer.de
+    about: Installation, settings and every area, in German and English.
+  - name: Taking part in development
+    url: https://github.com/trackalizer/trackalizer/blob/main/CONTRIBUTING.md#working-on-trackalizer
+    about: Trackalizer takes no code contributions; write to dev@trackalizer.de if you want to take part.

@@ -1,0 +1,18 @@
+name: Idea
+description: Something Trackalizer could do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the idea in words; code, patches and mock-ups made from other projects are not needed.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Trackalizer to do, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you handle it today? (optional)

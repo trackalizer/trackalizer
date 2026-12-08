@@ -61,3 +61,7 @@ address is built in.
   package's visibility cannot be changed to public).
 - GitHub: package `trackalizer` → Package settings → visibility **public**; repository settings →
   Security → **private vulnerability reporting** on.
+- GitHub repository settings (also possible via `gh api`): secret
+  scanning and push protection on, code scanning (CodeQL default setup) on, immutable releases on,
+  Actions limited to GitHub-owned and verified actions plus `docker/*` and `pnpm/action-setup@*`;
+  pull requests, wiki, projects and discussions off. Then look through the first CodeQL alerts.
