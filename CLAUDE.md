@@ -40,6 +40,8 @@ Read only what the task needs:
   fast-forwarded from `dev` once the CI for that commit is green: the Forgejo CI
   (`.forgejo/workflows/ci.yml`, self-hosted runner) or the GitHub CI, either one is enough. Keep
   both workflow files in step.
+- The CI also runs gitleaks over the whole history. A known test value that looks like a secret gets
+  a `gitleaks:allow` comment on its line; never commit real tokens or keys.
 - Dependency updates come as Renovate pull requests in Forgejo against `dev` (`renovate.json`,
   `.forgejo/workflows/renovate.yml`; security fixes daily, the rest on Monday mornings). Renovate
   reads its config and the workflow from `main`, so config changes take effect after `main` is

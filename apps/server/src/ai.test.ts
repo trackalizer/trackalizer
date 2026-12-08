@@ -14,7 +14,7 @@ const env = loadEnv({
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
-  AUTH_SECRET: "a-test-secret-that-is-long-enough-123456",
+  AUTH_SECRET: "a-test-secret-that-is-long-enough-123456", // gitleaks:allow (test value)
 });
 
 const KEY = "sk-ant-test-key-0000000000001234";
