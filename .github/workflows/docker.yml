@@ -31,6 +31,9 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=ref,event=branch
             type=sha
+          # GitHub's license detection reports the ambiguous "AGPL-3.0"; the project is AGPL-3.0-only.
+          labels: |
+            org.opencontainers.image.licenses=AGPL-3.0-only
       - uses: docker/build-push-action@v6
         with:
           context: .
