@@ -56,8 +56,11 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && apk upgrade --no-cache \
  && apk add --no-cache setpriv
+# UV_THREADPOOL_SIZE: libuv's threadpool (default 4) also serves password hashing and DNS lookups;
+# a hanging backup share can occupy up to three threads (see apps/server/src/backup.ts).
 ENV NODE_ENV=production \
     HOME=/tmp \
+    UV_THREADPOOL_SIZE=8 \
     PORT=3000 \
     DATABASE_PATH=/data/trackalizer.db \
     BACKUP_PATH=/backups \

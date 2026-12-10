@@ -66,6 +66,8 @@ export function errorText(t: Messages, err: unknown, fallback = t.errors.generic
         return t.errors.invalidBarcode;
       case "invalid_input":
         return t.errors.invalidInput;
+      case "backup_storage_unreachable":
+        return t.errors.backupStorageUnreachable;
       case "invalid_apk":
         return t.errors.invalidApk;
       case "file_too_large":

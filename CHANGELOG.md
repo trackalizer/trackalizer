@@ -10,6 +10,17 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
+  mount) no longer freezes the server or keeps it from starting. The backup run fails with a
+  clear message instead, and the backup list shows that the storage does not answer.
+
+### Upgrade notes
+
+- Backups are now first written next to the database before they are copied to `/backups`, so
+  `/data` needs free space of about the database size.
+
 ## [0.1.0] - 2026-12-08
 
 First public alpha. Trackalizer has been in daily use by its author; this is the first version

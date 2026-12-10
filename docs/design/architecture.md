@@ -287,3 +287,24 @@ passes unset variables as empty strings) count as unset. Overview for operations
 SQLite online backup while running → gzip → `trackalizer-<date>-<time>.db.gz` in `BACKUP_PATH`
 (Docker: `/backups`). Daily schedule in the server's time zone (`TZ`), rotation by count, result
 of the last run in `app_setting`. Concurrent triggers share one run.
+
+`BACKUP_PATH` may be a network share mounted `hard` (NFS), where every access blocks while the
+server behind it is down. better-sqlite3's `backup()` opens and writes its target synchronously
+on the main thread, so snapshot and gzip are written next to the database (needs free space there
+of about the database size) and only the finished file is copied to the backup folder (temporary
+name, then rename). Every access to the backup folder has a deadline (30 s; for the copy: 30 s
+without progress): the run then fails with `unreachable`, the listing reports
+`storageUnreachable`, download and delete answer 503 `backup_storage_unreachable`.
+
+A blocked call cannot be cancelled and keeps its libuv threadpool thread (shared with password
+hashing and DNS lookups) until the share answers again. So calls on the backup folder go through
+slots that are only freed when the call itself ends: two for listing, the backup run and deletes,
+one for downloads (held by the read stream until it closes, so downloads never hold up a backup);
+waiting for a slot has the same deadline. Each slot runs one call at a time (`stat` one after
+another). The backup list is kept in memory (updated by backup, rotation and delete, read again
+after 60 s; concurrent reads share one scan); after the folder failed to answer, the last known
+list is shown with `storageUnreachable` for 60 s without asking it again. The image sets
+`UV_THREADPOOL_SIZE=8`, so at most 3 of 8 threads can hang on the share.
+
+The container entrypoint limits its `mkdir`/`stat`/`chown` on `/backups` to 5 s each, so the
+server also starts while the share is down.

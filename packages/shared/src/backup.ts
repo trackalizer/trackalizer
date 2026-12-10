@@ -25,7 +25,7 @@ export interface BackupRunDto {
   /** English description, also written to the log. */
   error?: string;
   /** Error code for translated messages in the UI. */
-  errorCode?: "not_writable" | "no_space" | "missing" | "unknown";
+  errorCode?: "not_writable" | "no_space" | "missing" | "unreachable" | "unknown";
   errorParams?: { directory: string; uid: string };
   /** "schedule" or "manual" */
   trigger: "schedule" | "manual";
@@ -39,4 +39,6 @@ export interface BackupOverviewDto {
   nextRun: string | null;
   lastRun: BackupRunDto | null;
   backups: BackupFileDto[];
+  /** Set when the backup directory gave no answer in time; `backups` is then the last known list. */
+  storageUnreachable?: boolean;
 }

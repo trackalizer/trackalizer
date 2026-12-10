@@ -2481,6 +2481,8 @@ export const en: Messages = {
     backupNotWritable: (dir, uid) => `Folder ${dir} is not writable for UID ${uid}`,
     backupNoSpace: (dir) => `No space left in ${dir}`,
     backupMissing: (dir) => `Folder ${dir} does not exist`,
+    backupStorageUnreachable: "The backup storage does not answer right now – please try again later.",
+    backupUnreachable: (dir) => `Backup storage ${dir} does not answer (network share unreachable?)`,
   },
   metrics: {
     "body.weight": "Weight",

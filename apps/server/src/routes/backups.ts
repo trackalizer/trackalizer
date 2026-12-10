@@ -1,9 +1,7 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { backupSettingsSchema } from "@trackalizer/shared";
 import { Hono } from "hono";
-import type { BackupService } from "../backup.ts";
+import { BackupStorageUnreachableError, type BackupService } from "../backup.ts";
 import { requireAdmin } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -11,6 +9,10 @@ import { zodValidator } from "../validation.ts";
 export function backupRoutes(backups: BackupService) {
   return new Hono<AppEnv>()
     .use(requireAdmin)
+    .onError((err, c) => {
+      if (err instanceof BackupStorageUnreachableError) return c.json({ error: "backup_storage_unreachable" }, 503);
+      throw err;
+    })
     .get("/", async (c) => c.json(await backups.overview()))
     .put("/settings", zodValidator("json", backupSettingsSchema), (c) =>
       c.json(backups.updateSettings(c.req.valid("json"))),
@@ -21,12 +23,11 @@ export function backupRoutes(backups: BackupService) {
     })
     .get("/:name/download", async (c) => {
       const name = c.req.param("name");
-      const file = await backups.path(name);
+      const file = await backups.download(name);
       if (!file) return c.json({ error: "not_found" }, 404);
-      const { size } = await stat(file);
-      return c.body(Readable.toWeb(createReadStream(file)) as ReadableStream, 200, {
+      return c.body(Readable.toWeb(file.stream) as ReadableStream, 200, {
         "content-type": "application/gzip",
-        "content-length": String(size),
+        "content-length": String(file.size),
         "content-disposition": `attachment; filename="${name}"`,
       });
     })

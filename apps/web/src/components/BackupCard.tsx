@@ -20,6 +20,7 @@ function runError(t: Messages, run: BackupRunDto): string | undefined {
   if (p && run.errorCode === "not_writable") return t.errors.backupNotWritable(p.directory, p.uid);
   if (p && run.errorCode === "no_space") return t.errors.backupNoSpace(p.directory);
   if (p && run.errorCode === "missing") return t.errors.backupMissing(p.directory);
+  if (p && run.errorCode === "unreachable") return t.errors.backupUnreachable(p.directory);
   return run.error;
 }
 
@@ -137,6 +138,12 @@ export function BackupCard() {
         </div>
       </form>
 
+      {data.storageUnreachable && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400">
+          {t.errors.backupUnreachable(data.directory)}
+        </p>
+      )}
+      {remove.error && <p className="text-sm text-red-600">{errorText(t, remove.error)}</p>}
       {data.backups.length === 0 ? (
         <p className="text-sm text-stone-500">{t.backup.none}</p>
       ) : (

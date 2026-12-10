@@ -22,10 +22,16 @@ if [ "$(id -u)" = "0" ]; then
     done
     # Backups may live on a network share where root cannot change owners (NFS
     # root_squash) – then the share itself has to allow writing for USER_UID.
-    mkdir -p /backups 2>/dev/null || true
-    if [ -d /backups ] && [ "$(stat -c %u:%g /backups)" != "$uid:$gid" ]; then
-        chown "$uid:$gid" /backups 2>/dev/null \
-            || echo "Note: cannot change the owner of /backups – it must be writable for UID $uid" >&2
+    # A share mounted `hard` blocks every access while its server is down, so each one is
+    # time-limited (and nothing else here touches /backups): Trackalizer starts without it.
+    timeout -s KILL 5 mkdir -p /backups 2>/dev/null || true
+    if owner="$(timeout -s KILL 5 stat -c %u:%g /backups 2>/dev/null)"; then
+        if [ "$owner" != "$uid:$gid" ]; then
+            timeout -s KILL 5 chown "$uid:$gid" /backups 2>/dev/null \
+                || echo "Note: cannot change the owner of /backups – it must be writable for UID $uid" >&2
+        fi
+    else
+        echo "Note: /backups does not answer or is missing – starting anyway; backups fail until it is reachable" >&2
     fi
     exec setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"
 fi

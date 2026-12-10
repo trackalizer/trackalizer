@@ -2474,6 +2474,8 @@ export const de = {
     backupNotWritable: (dir: string, uid: string) => `Ordner ${dir} ist für UID ${uid} nicht beschreibbar`,
     backupNoSpace: (dir: string) => `Kein Speicherplatz mehr in ${dir}`,
     backupMissing: (dir: string) => `Ordner ${dir} existiert nicht`,
+    backupStorageUnreachable: "Der Sicherungsspeicher antwortet gerade nicht – bitte später noch einmal versuchen.",
+    backupUnreachable: (dir: string) => `Der Sicherungsspeicher ${dir} antwortet nicht (Netzlaufwerk nicht erreichbar?)`,
     ai: {
       ai_not_configured: "KI ist nicht eingerichtet – siehe Profil → KI.",
       ai_refused: "Die KI hat die Anfrage abgelehnt.",

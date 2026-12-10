@@ -86,6 +86,11 @@ root in the container usually cannot change owners (`root_squash`), so the expor
 it – e.g. a folder owned by UID 1000, or `all_squash,anonuid=1000,anongid=1000`. If writing
 fails, the web UI shows "Sicherung fehlgeschlagen" with the reason.
 
+If the share is unreachable (e.g. the NAS reboots), Trackalizer keeps running and starts as
+usual; a backup in that time fails with "storage does not answer", and the next one works again.
+Backups are first written next to the database, so `/data` needs free space of about the
+database size.
+
 A backup contains everything: your data, password hashes and the session secret (unless you
 set `AUTH_SECRET` yourself – then keep that value safe, too). Don't share the folder.
 

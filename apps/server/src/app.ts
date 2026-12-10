@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Db } from "@trackalizer/db";
 import { Hono } from "hono";
@@ -7,7 +8,7 @@ import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { AiService, type AnthropicFactory } from "./ai.ts";
 import { createAuth, isSignupOpen, withAppOrigin } from "./auth.ts";
-import { BackupService } from "./backup.ts";
+import { BackupService, type BackupOptions } from "./backup.ts";
 import type { Env } from "./env.ts";
 import { OpenFoodFacts } from "./openfoodfacts.ts";
 import { OffReportService } from "./offReports.ts";
@@ -70,6 +71,8 @@ export interface AppDeps {
   priceFetch?: typeof fetch;
   /** Replaced in tests to avoid checks and writes at Open Food Facts when reporting products. */
   offWriteFetch?: typeof fetch;
+  /** Replaced in tests to simulate a hanging backup share. */
+  backup?: BackupOptions;
   /** Pause between the monthly OFF lookups (0 in tests). */
   offLookupGapMs?: number;
 }
@@ -84,7 +87,12 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const ai = new AiService(db, secrets, deps.anthropic);
   const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
   const paperless = new PaperlessService(db, secrets, deps.paperlessFetch);
-  const backups = new BackupService(db, env.BACKUP_PATH);
+  // Snapshots are written next to the database (a local disk with room for it) before they are
+  // copied to the backup directory, which may be a network share
+  const backups = new BackupService(db, env.BACKUP_PATH, {
+    tmpDir: env.DATABASE_PATH === ":memory:" ? tmpdir() : dirname(resolve(env.DATABASE_PATH)),
+    ...deps.backup,
+  });
   const calendars = new CalendarService(db, deps.calendarFetch);
   const prices = new PriceService(db, deps.priceFetch);
   const android = new AndroidAppService(env.APP_PATH);

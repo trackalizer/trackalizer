@@ -13,7 +13,7 @@ function setup() {
   const dir = mkdtempSync(join(tmpdir(), "trackalizer-backup-"));
   const db = createDb(join(dir, "trackalizer.db"));
   runMigrations(db);
-  return { db, dir, service: new BackupService(db, join(dir, "backups")) };
+  return { db, dir, service: new BackupService(db, join(dir, "backups"), { tmpDir: join(dir, "tmp") }) };
 }
 
 describe("nextRun", () => {
@@ -44,6 +44,9 @@ describe("BackupService", () => {
     };
     expect(JSON.parse(row.value)).toBe("hello");
     expect(service.lastRun()).toMatchObject({ ok: true, file: run.file });
+    // No temporary files left behind, neither locally nor in the backup directory
+    expect(readdirSync(join(dir, "tmp"))).toEqual([]);
+    expect(readdirSync(service.directory)).toEqual([run.file]);
   });
 
   it("keeps only the configured number of backups", async () => {
@@ -73,6 +76,6 @@ describe("BackupService", () => {
 
   it("rejects path traversal in names", async () => {
     const { service } = setup();
-    expect(await service.path("../trackalizer.db")).toBeNull();
+    expect(await service.file("../trackalizer.db")).toBeNull();
   });
 });
