@@ -30,7 +30,13 @@ signiert sein: Ohne ihn bricht der Build ab, und der Server nimmt keine APK an, 
 ## Sperre
 
 Die App sperrt sich beim Öffnen und nach zwei Minuten im Hintergrund. Du entsperrst sie mit
-Fingerabdruck, Gesichtserkennung oder der Displaysperre des Handys.
+Fingerabdruck, Gesichtserkennung oder der Displaysperre des Handys. Solange die Sperre aktiv ist,
+lassen sich keine Screenshots machen, und in der Übersicht der zuletzt genutzten Apps bleibt die
+Vorschau leer.
+
+**Abmelden** unter **Mehr** löscht auch die zwischengespeicherten Daten und die geplanten
+Erinnerungen auf dem Handy. Meldest du dich an einem anderen Server an, verwirft die App die
+gespeicherte Anmeldung des bisherigen zuerst.
 
 ## Navigation
 

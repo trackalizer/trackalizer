@@ -113,6 +113,9 @@ export function ReminderScheduler() {
   return null;
 }
 
+/** Cancels all scheduled calendar notifications (on sign-out). */
+export const cancelReminders = () => replaceScheduled([]);
+
 /** Cancels the calendar notifications scheduled before and schedules the new ones. */
 async function replaceScheduled(requests: Notifications.NotificationRequestInput[]): Promise<void> {
   const existing = await Notifications.getAllScheduledNotificationsAsync();

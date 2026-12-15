@@ -4,8 +4,9 @@ import Constants from "expo-constants";
 import { updatesOriginMismatch } from "@trackalizer/shared";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../i18n/index.ts";
-import { makeAuthClient, signInWithPasskey, type AuthClient } from "../lib/auth.ts";
-import { normalizeServerUrl, saveServerUrl } from "../lib/server.ts";
+import { clearSignInData, makeAuthClient, signInWithPasskey, type AuthClient } from "../lib/auth.ts";
+import { loadServerUrl, normalizeServerUrl, saveServerUrl } from "../lib/server.ts";
+import { keepsSignInData } from "../lib/serverSwitch.ts";
 import { useTheme } from "../lib/theme.ts";
 import { Button, Card, ErrorText, Input, Label, Muted } from "./ui.tsx";
 
@@ -58,6 +59,12 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
     );
   };
 
+  /** A client for `url`; the cookie of another server stored before is dropped first. */
+  const clientFor = async (url: string) => {
+    if (!keepsSignInData(await loadServerUrl(), url)) await clearSignInData();
+    return makeAuthClient(url);
+  };
+
   const done = async (url: string) => {
     await saveServerUrl(url);
     onSignedIn(url);
@@ -70,7 +77,7 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
     if (!(await confirmUpdateOrigin(url))) return;
     setBusy("password");
     try {
-      const client = makeAuthClient(url);
+      const client = await clientFor(url);
       const { data, error: authError } = await client.signIn.email({ email: email.trim(), password });
       if (authError) return setError(authError.status === 401 ? l.failed : authError.status === 403 ? l.banned : (authError.message ?? t.errors.generic));
       if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
@@ -92,7 +99,7 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
     if (!(await confirmUpdateOrigin(url))) return;
     setBusy("passkey");
     try {
-      const result = await signInWithPasskey(makeAuthClient(url), url);
+      const result = await signInWithPasskey(await clientFor(url), url);
       if (result.error === "cancelled") return;
       if (result.error) return setError(result.error === "unsupported" ? l.passkeyUnsupported : l.passkeyFailed);
       await done(url);

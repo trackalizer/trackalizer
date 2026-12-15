@@ -46,10 +46,27 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
   session cookie in `expo-secure-store` and sends it as header, with the scheme as
   `expo-origin`. The server maps that to `origin` itself (`withAppOrigin` in `auth.ts`, so Expo
   is not a server dependency) and trusts `trackalizer://`; the origin check (CSRF) applies to
-  requests with a session cookie.
+  requests with a session cookie. Signing in to another server origin than the stored one first
+  empties the stored cookie and session cache (`keepsSignInData` in `lib/serverSwitch.ts`), so a
+  cookie never goes to another server. Sign-out also clears the React Query cache and cancels the
+  scheduled calendar notifications.
+- The API client escapes ids in paths and drops any response whose final URL (after redirects)
+  has another origin than the server.
 - User agent `Trackalizer-App/<version> (Android)`, so the device list names the app.
 - App lock with `expo-local-authentication` on start and after 2 minutes in the background
-  (fingerprint/face, device PIN as fallback); without a screen lock the app stays open.
+  (fingerprint/face, device PIN as fallback; measured with the monotonic `performance.now()`);
+  without a screen lock the app stays open. Outside the foreground the content is covered, and
+  while a lock is available `expo-screen-capture` sets FLAG_SECURE (no screenshots, blank
+  recent-apps preview).
+- "Send to" → Trackalizer: the share handler in the root layout keeps the image in memory
+  (`lib/sharedPhoto.ts`) and opens `/share`; deep links never reach the share screen and
+  `redirectSystemPath` (`app/+native-intent.tsx`) sends links to `/share` or with a `uri`
+  parameter to the start page.
+- `android.allowBackup` is off, and `blockedPermissions` in `app.json` removes permissions that
+  libraries merge in but the app does not use (push, install referrer, launcher badges, Wi-Fi
+  state). `USE_FINGERPRINT` stays: with `minSdkVersion` 26, Android 8 needs it for biometrics.
+- Plain TypeScript parts of the app have Vitest tests (`pnpm test`); tests live outside
+  `src/app`, which Expo Router reads as routes.
 - **Passkeys in the app** (`react-native-passkey`, Android Credential Manager): the app asks the
   server for options, Android shows the passkeys of the server's domain, the server checks the
   signature (`signInWithPasskey` in `apps/mobile/src/lib/auth.ts`). Android allows this only for

@@ -28,7 +28,12 @@ without it the build stops, and the server refuses an APK signed with the public
 ## Lock
 
 The app locks itself when opened and after two minutes in the background. You unlock it with
-fingerprint, face or the phone's screen lock.
+fingerprint, face or the phone's screen lock. While the lock is active, screenshots are blocked
+and the preview in the recent-apps list stays blank.
+
+**Sign out** under **More** also deletes the cached data and the scheduled reminders on the phone.
+When you sign in to another server, the app first discards the stored sign-in of the previous
+one.
 
 ## Navigation
 

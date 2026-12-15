@@ -20,6 +20,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   server than the one it loads code updates from, and System → App warns when an uploaded APK was
   built for another server address. The user guide and `SECURITY.md` describe whom the app trusts
   for its code.
+- **Android app hardening:** links can no longer open the share screen with an address of their
+  own; signing in to another server discards the stored sign-in of the previous one; sign-out
+  also clears cached data and scheduled reminders; while the app lock is available, screenshots
+  are blocked and the recent-apps preview stays blank; the app is excluded from Android backups
+  and no longer requests permissions it does not use.
 
 ### Fixed
 
@@ -29,6 +34,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Upgrade notes
 
+- Android app: this release has app version 0.7.0 (native changes). Build a new APK and upload it
+  under System → App; installed apps then offer the update.
 - Android app: building a release APK now needs the four `TRACKALIZER_*` signing properties
   (see `deploy/README.md`, section "Android app"). If the uploaded APK was signed with the debug
   key, build it with your own key and upload it again; passkeys in the app work only after that.

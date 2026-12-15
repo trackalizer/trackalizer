@@ -12,6 +12,7 @@ import { makeAuthClient } from "../lib/auth.ts";
 import { HealthAutoSync } from "../lib/healthSync.tsx";
 import { ReminderScheduler } from "../lib/reminders.tsx";
 import { loadServerUrl } from "../lib/server.ts";
+import { setSharedFile } from "../lib/sharedPhoto.ts";
 import { SessionContext, type Session } from "../lib/session.tsx";
 import { useTheme } from "../lib/theme.ts";
 
@@ -57,10 +58,8 @@ function ShareHandler() {
     if (!hasShareIntent || !ready) return;
     const file = shareIntent.files?.find((f) => f.mimeType.startsWith("image/"));
     if (file) {
-      router.push({
-        pathname: "/share",
-        params: { uri: file.path, width: String(file.width ?? ""), height: String(file.height ?? "") },
-      });
+      setSharedFile({ uri: file.path, width: file.width ?? undefined, height: file.height ?? undefined });
+      router.push("/share");
     }
     resetShareIntent();
   }, [hasShareIntent, ready, shareIntent, resetShareIntent]);

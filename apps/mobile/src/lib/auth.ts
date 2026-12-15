@@ -1,4 +1,4 @@
-import { expoClient } from "@better-auth/expo/client";
+import { expoClient, storageAdapter } from "@better-auth/expo/client";
 import { APP_USER_AGENT_PREFIX } from "@trackalizer/shared";
 import { twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
@@ -8,13 +8,22 @@ import * as SecureStore from "expo-secure-store";
 /** Recognised by the server's device list ("Trackalizer app"). */
 export const USER_AGENT = `${APP_USER_AGENT_PREFIX}${Constants.expoConfig?.version ?? "0"} (Android)`;
 
+const STORAGE_PREFIX = "trackalizer";
+
 /** Better Auth client for one server; the session cookie lives in the secure store. */
 export function makeAuthClient(serverUrl: string) {
   return createAuthClient({
     baseURL: serverUrl,
     fetchOptions: { headers: { "user-agent": USER_AGENT } },
-    plugins: [expoClient({ scheme: "trackalizer", storagePrefix: "trackalizer", storage: SecureStore }), twoFactorClient()],
+    plugins: [expoClient({ scheme: "trackalizer", storagePrefix: STORAGE_PREFIX, storage: SecureStore }), twoFactorClient()],
   });
+}
+
+/** Empties the stored session cookie and cached session (as the Expo client's sign-out does). */
+export async function clearSignInData(): Promise<void> {
+  const storage = storageAdapter(SecureStore);
+  await storage.setItemAsync(`${STORAGE_PREFIX}_cookie`, "{}");
+  await storage.setItemAsync(`${STORAGE_PREFIX}_session_data`, "{}");
 }
 
 export type AuthClient = ReturnType<typeof makeAuthClient>;

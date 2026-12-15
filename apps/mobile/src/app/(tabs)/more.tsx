@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { useRouter, type Href } from "expo-router";
 import * as Updates from "expo-updates";
@@ -5,6 +6,7 @@ import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native"
 import { Card, Icon, Muted, type IconName } from "../../components/ui.tsx";
 import { useI18n } from "../../i18n/index.ts";
 import { AREA_META, useAreas } from "../../lib/areas.ts";
+import { cancelReminders } from "../../lib/reminders.tsx";
 import { useSession } from "../../lib/session.tsx";
 import { useTheme } from "../../lib/theme.ts";
 
@@ -17,6 +19,7 @@ export default function MoreScreen() {
   const c = useTheme();
   const { auth, user, serverUrl } = useSession();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { enabled } = useAreas();
   const others = enabled.filter((a) => !a.pinned);
 
@@ -35,6 +38,16 @@ export default function MoreScreen() {
     </Pressable>
   );
   const go = (href: Href) => router.push(href);
+
+  /** Signs out and leaves nothing of the account on the phone: cached data, scheduled reminders. */
+  const signOut = async () => {
+    try {
+      await auth.signOut();
+    } finally {
+      await cancelReminders().catch(() => undefined);
+      queryClient.clear();
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
@@ -61,7 +74,7 @@ export default function MoreScreen() {
           onPress={() =>
             Alert.alert(t.menu.confirmSignOut, undefined, [
               { text: t.common.cancel, style: "cancel" },
-              { text: t.menu.signOut, style: "destructive", onPress: () => void auth.signOut() },
+              { text: t.menu.signOut, style: "destructive", onPress: () => void signOut() },
             ])
           }
         />

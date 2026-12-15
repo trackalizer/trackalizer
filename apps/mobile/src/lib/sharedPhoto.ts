@@ -17,3 +17,21 @@ export function takeSharedPhoto(): Photo | null {
   pending = null;
   return photo;
 }
+
+/** The image file shared from another app, as the share screen receives it (never via a route). */
+export interface SharedFile {
+  uri: string;
+  width?: number;
+  height?: number;
+}
+
+let sharedFile: SharedFile | null = null;
+
+export function setSharedFile(file: SharedFile | null): void {
+  sharedFile = file;
+}
+
+/** The file waiting for the share screen; null when the screen was not opened by a share. */
+export function sharedFileNow(): SharedFile | null {
+  return sharedFile;
+}

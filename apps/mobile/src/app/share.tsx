@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Stack, useRouter, type Href } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/index.ts";
 import { useAreas } from "../lib/areas.ts";
 import { mealNow, today } from "../lib/format.ts";
 import { preparePhoto, type PhotoKind } from "../lib/photo.ts";
-import { setSharedPhoto } from "../lib/sharedPhoto.ts";
+import { setSharedFile, setSharedPhoto, sharedFileNow } from "../lib/sharedPhoto.ts";
 import { useTheme } from "../lib/theme.ts";
 
 type Target = "measure" | "estimate" | "label" | "dates" | "receipt" | "odometer" | "pump";
@@ -44,7 +44,8 @@ export default function ShareScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { enabled } = useAreas();
-  const params = useLocalSearchParams<{ uri?: string; width?: string; height?: string }>();
+  // Only the share handler sets the file; links cannot pass one
+  const [file] = useState(sharedFileNow);
   const [last, setLast] = useState<Target | null>(null);
 
   useEffect(() => {
@@ -55,8 +56,9 @@ export default function ShareScreen() {
 
   const open = useMutation({
     mutationFn: async (target: (typeof TARGETS)[number]) => {
-      const photo = await preparePhoto(params.uri!, target.kind, Number(params.width) || undefined, Number(params.height) || undefined);
+      const photo = await preparePhoto(file!.uri, target.kind, file!.width || undefined, file!.height || undefined);
       setSharedPhoto(photo);
+      setSharedFile(null);
       await SecureStore.setItemAsync(LAST_KEY, target.id).catch(() => undefined);
       router.replace(target.href());
     },
@@ -67,15 +69,15 @@ export default function ShareScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen options={{ title: t.share.title }} />
-      {params.uri ? (
-        <Image source={{ uri: params.uri }} style={{ width: "100%", height: 220, borderRadius: 10, backgroundColor: c.card }} resizeMode="contain" />
+      {file ? (
+        <Image source={{ uri: file.uri }} style={{ width: "100%", height: 220, borderRadius: 10, backgroundColor: c.card }} resizeMode="contain" />
       ) : (
         <ErrorText>{t.errors.generic}</ErrorText>
       )}
       <Muted>{t.share.question}</Muted>
       {offered.length === 0 && <Muted>{t.share.noTargets}</Muted>}
       {offered.map((x) => (
-        <Pressable key={x.id} disabled={open.isPending || !params.uri} onPress={() => open.mutate(x)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+        <Pressable key={x.id} disabled={open.isPending || !file} onPress={() => open.mutate(x)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, ...(x.id === last ? { borderColor: c.brand, borderWidth: 2 } : {}) }}>
             <Icon name={x.icon} size={26} color={c.brand} />
             <View style={{ flex: 1 }}>

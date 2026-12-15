@@ -123,6 +123,14 @@ export class ApiError extends Error {
   }
 }
 
+function sameOrigin(url: string, serverUrl: string): boolean {
+  try {
+    return new URL(url).origin === new URL(serverUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * API client for the server at `serverUrl`; `cookie` returns the session cookie of the
  * auth client. Same endpoints as the web app (apps/web/src/lib/api.ts).
@@ -141,6 +149,8 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     } catch {
       throw new ApiError(0, "offline");
     }
+    // A redirect to another origin (e.g. a captive portal) is not our server: ignore its answer
+    if (res.url && !sameOrigin(res.url, serverUrl)) throw new ApiError(0, "unexpected_origin");
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string; issues?: { message: string }[] };
       const issue = body.issues?.[0];
@@ -158,9 +168,9 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     goals: (date: string) => request<GoalsDto>(`/goals?date=${date}`),
     insights: (weeks: InsightWeeks) => request<InsightsDto>(`/insights?weeks=${weeks}&today=${today()}`),
     quickEntry: (input: QuickEntryInput) => request<DiaryEntryDto>("/diary/quick", json("POST", input)),
-    deleteEntry: (id: string) => request<void>(`/diary/${id}`, { method: "DELETE" }),
-    deleteEntryGroup: (groupId: string) => request<void>(`/diary/groups/${groupId}`, { method: "DELETE" }),
-    updateEntry: (id: string, input: UpdateEntryInput) => request<DiaryEntryDto>(`/diary/${id}`, json("PATCH", input)),
+    deleteEntry: (id: string) => request<void>(`/diary/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    deleteEntryGroup: (groupId: string) => request<void>(`/diary/groups/${encodeURIComponent(groupId)}`, { method: "DELETE" }),
+    updateEntry: (id: string, input: UpdateEntryInput) => request<DiaryEntryDto>(`/diary/${encodeURIComponent(id)}`, json("PATCH", input)),
     copyEntries: (input: CopyEntriesInput) => request<DiaryEntryDto[]>("/diary/copy", json("POST", input)),
     food: (id: string) => request<FoodDto>(`/foods/${encodeURIComponent(id)}`),
     setFavorite: (id: string, favorite: boolean) =>
@@ -170,7 +180,7 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     searchOpenFoodFacts: (q: string, lang: string) =>
       request<FoodDto[]>(`/foods/off?q=${encodeURIComponent(q)}&lang=${lang}`),
     offCases: () => request<OffCaseDto[]>("/off/cases"),
-    saveOffPhoto: (foodId: string, input: OffPhotoInput) => request<OffCaseDto>(`/off/cases/${foodId}/photos`, json("POST", input)),
+    saveOffPhoto: (foodId: string, input: OffPhotoInput) => request<OffCaseDto>(`/off/cases/${encodeURIComponent(foodId)}/photos`, json("POST", input)),
     foodByBarcode: (code: string, lang: string) =>
       request<FoodDto>(`/foods/barcode/${encodeURIComponent(code)}?lang=${lang}`),
     aiSettings: () => request<AiSettingsDto>("/ai/settings"),
@@ -190,20 +200,20 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     polar: () => request<PolarStatusDto>("/polar"),
     syncPolar: () => request<PolarSyncResultDto>("/polar/sync", json("POST", {})),
     exercises: (limit = 20) => request<ExerciseDto[]>(`/exercises?limit=${limit}`),
-    deleteMeasurement: (id: string) => request<void>(`/measurements/${id}`, { method: "DELETE" }),
+    deleteMeasurement: (id: string) => request<void>(`/measurements/${encodeURIComponent(id)}`, { method: "DELETE" }),
     createMeasurements: (input: CreateMeasurementsInput) => request<MeasurementDto[]>("/measurements/batch", json("POST", input)),
     createFood: (input: CreateFoodInput) => request<FoodDto>("/foods", json("POST", input)),
     updateFood: (id: string, input: CreateFoodInput) => request<FoodDto>(`/foods/${encodeURIComponent(id)}`, json("PUT", input)),
     deleteFood: (id: string) => request<void>(`/foods/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    syncStatus: (connector: string) => request<SyncStatusDto>(`/measurements/sync/${connector}`),
+    syncStatus: (connector: string) => request<SyncStatusDto>(`/measurements/sync/${encodeURIComponent(connector)}`),
     syncMeasurements: (input: SyncMeasurementsInput) => request<SyncResultDto>("/measurements/sync", json("POST", input)),
     dishes: (q = "") => request<DishDto[]>(`/dishes?q=${encodeURIComponent(q)}`),
     createDish: (input: CreateDishInput) => request<DishDto>("/dishes", json("POST", input)),
     dish: (id: string) => request<DishDto>(`/dishes/${encodeURIComponent(id)}`),
-    updateDish: (id: string, input: UpdateDishInput) => request<DishDto>(`/dishes/${id}`, json("PUT", input)),
-    copyDish: (id: string, input: CopyDishInput) => request<DishDto>(`/dishes/${id}/copy`, json("POST", input)),
-    deleteDish: (id: string) => request<void>(`/dishes/${id}`, { method: "DELETE" }),
-    logDish: (id: string, input: LogDishInput) => request<DiaryEntryDto[]>(`/dishes/${id}/log`, json("POST", input)),
+    updateDish: (id: string, input: UpdateDishInput) => request<DishDto>(`/dishes/${encodeURIComponent(id)}`, json("PUT", input)),
+    copyDish: (id: string, input: CopyDishInput) => request<DishDto>(`/dishes/${encodeURIComponent(id)}/copy`, json("POST", input)),
+    deleteDish: (id: string) => request<void>(`/dishes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    logDish: (id: string, input: LogDishInput) => request<DiaryEntryDto[]>(`/dishes/${encodeURIComponent(id)}/log`, json("POST", input)),
     contacts: () => request<ContactDto[]>("/contacts"),
     contact: (id: string) => request<ContactDto>(`/contacts/${encodeURIComponent(id)}`),
     createContact: (input: ContactInput) => request<ContactDto>("/contacts", json("POST", input)),
@@ -238,7 +248,7 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     priceHistory: (kind: "food" | "product", id: string) =>
       request<PriceHistoryDto>(`/receipts/prices?${kind === "food" ? "foodId" : "productId"}=${encodeURIComponent(id)}&today=${today()}`),
     addPrice: (input: ManualPriceInput) => request<{ id: string }>("/receipts/prices", { method: "POST", body: JSON.stringify(input) }),
-    deletePrice: (id: string) => request<void>(`/receipts/prices/${id}`, { method: "DELETE" }),
+    deletePrice: (id: string) => request<void>(`/receipts/prices/${encodeURIComponent(id)}`, { method: "DELETE" }),
     products: () => request<ProductDto[]>("/products"),
     createProduct: (input: ProductInput) => request<ProductDto>("/products", json("POST", input)),
     updateProduct: (id: string, input: ProductInput) => request<ProductDto>(`/products/${encodeURIComponent(id)}`, json("PUT", input)),
