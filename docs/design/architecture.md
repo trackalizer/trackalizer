@@ -160,7 +160,9 @@ income statements in `depots.md`. Shared by several areas:
   loopback, private, link-local, CGNAT, unspecified, multicast or other special-purpose networks,
   IPv4 inside IPv6 unwrapped; link-local is refused even where the local network is allowed) and
   the connection pinned to the checked address (undici `Agent` with its own `lookup`); redirects
-  are followed by hand (at most 3, each checked again) and the body is capped while it is read
+  are followed by hand (at most 3, each checked again; once a hop leaves the first origin,
+  `Authorization`, `Cookie` and `Proxy-Authorization` are no longer sent, also if a later hop
+  returns) and the body is capped while it is read
   (`limitBody`, also used for the fixed sources: waste platforms, prices, Open Food Facts, 10 MB
   each; Paperless 50 MB for JSON, the PDF download at its own limit). `isLocalAddress` stays the inbound check (`X-Forwarded-For`, MCP access).
 

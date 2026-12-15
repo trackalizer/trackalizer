@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { clientAddress, isLocalAddress, isPublicAddress, proxyList } from "./network.ts";
+import { clientAddress, isLocalAddress, isPublicAddress, OutboundError, proxyList, safeFetch } from "./network.ts";
 
 /** The address `clientAddress` sees for a request from `peer` with the given X-Forwarded-For. */
 async function seen(peer: string, forwarded: string | null, trustedProxies: string[] = []) {
@@ -67,5 +67,51 @@ describe("isPublicAddress", () => {
 
   it("accepts public addresses", () => {
     for (const ip of ["93.184.216.34", "203.0.113.10", "2001:db8::1", "::ffff:93.184.216.34"]) expect(isPublicAddress(ip), ip).toBe(true);
+  });
+});
+
+describe("safeFetch redirects", () => {
+  /** Follows the given redirect chain from `start`; returns the credentials each hop received. */
+  async function follow(start: string, hops: string[], headers: RequestInit["headers"], maxRedirects?: number) {
+    const seen: string[] = [];
+    const chain = [...hops];
+    const fake = (async (input: string | URL | Request, init?: RequestInit) => {
+      const h = new Headers(init?.headers);
+      seen.push(`${new URL(String(input)).origin} ${h.get("authorization")} ${h.get("cookie")} ${h.get("proxy-authorization")} ${h.get("accept")}`);
+      const next = chain.shift();
+      return next ? new Response(null, { status: 302, headers: { location: next } }) : new Response("ok");
+    }) as typeof fetch;
+    await safeFetch(start, { headers }, { allow: "local", maxBytes: 1000, fetch: fake, maxRedirects });
+    return seen;
+  }
+  const secret = { Authorization: "Token abc", Cookie: "s=1", "Proxy-Authorization": "Basic x", Accept: "application/json" };
+
+  it("keeps credentials on the same origin", async () => {
+    expect(await follow("https://203.0.113.10/a", ["/b", "https://203.0.113.10/c"], secret)).toEqual([
+      "https://203.0.113.10 Token abc s=1 Basic x application/json",
+      "https://203.0.113.10 Token abc s=1 Basic x application/json",
+      "https://203.0.113.10 Token abc s=1 Basic x application/json",
+    ]);
+  });
+
+  it("drops credentials once a redirect leaves the origin, also when it comes back", async () => {
+    for (const other of ["https://203.0.113.20/x", "https://203.0.113.10:8443/x", "http://203.0.113.10/x"]) {
+      expect(await follow("https://203.0.113.10/a", [other, "https://203.0.113.10/back"], secret)).toEqual([
+        "https://203.0.113.10 Token abc s=1 Basic x application/json",
+        `${new URL(other).origin} null null null application/json`,
+        "https://203.0.113.10 null null null application/json",
+      ]);
+    }
+    // Every form of headers
+    const forms: RequestInit["headers"][] = [new Headers(secret), Object.entries(secret), { authorization: "Token abc" }];
+    for (const headers of forms) {
+      const [, second] = await follow("https://203.0.113.10/a", ["https://203.0.113.20/x"], headers);
+      expect(second).toMatch(/^https:\/\/203\.0\.113\.20 null null null/);
+    }
+  });
+
+  it("checks the address of every hop and stops after too many", async () => {
+    await expect(follow("https://203.0.113.10/a", ["http://169.254.169.254/latest"], secret)).rejects.toThrow(OutboundError);
+    await expect(follow("https://203.0.113.10/a", ["/1", "/2", "/3"], secret, 2)).rejects.toThrow(OutboundError);
   });
 });

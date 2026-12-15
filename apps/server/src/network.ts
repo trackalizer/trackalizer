@@ -244,16 +244,25 @@ export interface SafeFetchOptions {
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+/** Headers that carry credentials: sent to the first origin only. */
+const CREDENTIAL_HEADERS = ["authorization", "cookie", "proxy-authorization"];
 
 /**
  * GET (or another request without a body) to an address a user entered: http/https only, every
  * resolved address checked, the connection pinned to the checked address (no second DNS answer),
  * redirects followed by hand and checked per hop, the body capped. Throws OutboundError for a
- * refused address or too many redirects; network errors are passed on.
+ * refused address or too many redirects; network errors are passed on. Once a redirect leaves the
+ * first origin, credential headers are no longer sent, also when a later hop comes back.
  */
 export async function safeFetch(input: string | URL, init: RequestInit, options: SafeFetchOptions): Promise<Response> {
   let url = new URL(input);
+  const origin = url.origin;
   for (let hop = 0; ; hop++) {
+    if (url.origin !== origin && CREDENTIAL_HEADERS.some((h) => new Headers(init.headers).has(h))) {
+      const headers = new Headers(init.headers);
+      for (const h of CREDENTIAL_HEADERS) headers.delete(h);
+      init = { ...init, headers };
+    }
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new OutboundError("address_not_allowed");
     const host = url.hostname.replace(/^\[|\]$/g, "");
     const family = isIP(host);

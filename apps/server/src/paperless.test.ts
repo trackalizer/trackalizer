@@ -170,6 +170,33 @@ describe("paperless", () => {
     expect((await send("PUT", "/api/paperless/settings", { url: "ftp://x", token: null })).status).toBe(400);
   });
 
+  it("sends the token only to its own host when Paperless redirects", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const calls: URL[] = [];
+    const tokens: string[] = [];
+    let redirected = false;
+    const redirecting = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      tokens.push(`${url.host} ${new Headers(init?.headers).get("authorization")}`);
+      if (url.host === "paperless.example.org" && !redirected) {
+        redirected = true;
+        return new Response(null, { status: 302, headers: { location: `https://files.example.net${url.pathname}${url.search}` } });
+      }
+      return fakePaperless(calls)(input, init);
+    }) as typeof fetch;
+    const { app } = createApp(db, env, { paperlessFetch: redirecting });
+    const res = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://track.example.org" },
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
+    });
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
+    await app.request("/api/paperless/settings", { method: "PUT", headers, body: JSON.stringify({ url: "https://paperless.example.org", token: TOKEN }) });
+    await app.request("/api/paperless/test", { method: "POST", headers });
+    expect(tokens.slice(0, 2)).toEqual([`paperless.example.org Token ${TOKEN}`, "files.example.net null"]);
+  });
+
   it("keeps the token only for the address it was entered for", async () => {
     const db = createDb(":memory:");
     runMigrations(db);
