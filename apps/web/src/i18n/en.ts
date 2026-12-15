@@ -2211,6 +2211,7 @@ export const en: Messages = {
       paperless_unreachable: "Paperless cannot be reached – check the address.",
       paperless_tag_not_found: "Paperless has no such release tag – create it there or check the spelling.",
       paperless_address_not_allowed: "This Paperless address is not allowed: only admins may use addresses in the local network, and link-local addresses are refused for everyone.",
+      paperless_token_required: "A new Paperless address needs a new API token as well.",
       statement_unbalanced: "Old balance + bookings do not give the new balance – not taken over.",
       statement_other_account: "The statement belongs to another account (different IBAN).",
     },

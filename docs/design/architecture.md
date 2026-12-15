@@ -146,6 +146,8 @@ income statements in `depots.md`. Shared by several areas:
   needed. MCP `get_paperless_documents`. The address is origin plus optional path (no query,
   fragment or user info); requests go through `safeFetch` (below): admins may use addresses in
   the local network, other accounts public addresses only (`paperless_address_not_allowed`, 422).
+  The token is write-only and bound to its host: saving another origin without a new token is
+  refused (`paperless_token_required`, 400), a new tag or path keeps it.
 - **Outbound requests to addresses users enter** (`safeFetch` in `apps/server/src/network.ts`):
   http/https only; the host is resolved once, every address checked (`isPublicAddress`: no
   loopback, private, link-local, CGNAT, unspecified, multicast or other special-purpose networks,

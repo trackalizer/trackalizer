@@ -169,6 +169,39 @@ describe("paperless", () => {
     expect((await send("PUT", "/api/paperless/settings", { url: "ftp://x", token: null })).status).toBe(400);
   });
 
+  it("keeps the token only for the address it was entered for", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const calls: URL[] = [];
+    const tokens: string[] = [];
+    const recording = (async (input: string | URL | Request, init?: RequestInit) => {
+      tokens.push(`${new URL(String(input)).host} ${new Headers(init?.headers).get("authorization")}`);
+      return fakePaperless(calls)(input, init);
+    }) as typeof fetch;
+    const { app } = createApp(db, env, { paperlessFetch: recording });
+    const res = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://track.example.org" },
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test" }),
+    });
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
+    const send = (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+
+    await send("PUT", "/api/paperless/settings", { url: "https://paperless.example.org", token: TOKEN });
+    // Another host without a new token: refused, the stored setting stays
+    const moved = await send("PUT", "/api/paperless/settings", { url: "https://other.example.net" });
+    expect([moved.status, await moved.json()]).toEqual([400, { error: "paperless_token_required" }]);
+    expect(await (await send("GET", "/api/paperless/settings")).json()).toMatchObject({ url: "https://paperless.example.org", hasToken: true });
+    await send("POST", "/api/paperless/test");
+    expect(tokens.every((t) => t.startsWith("paperless.example.org "))).toBe(true);
+    // Same address with a path, or only a new tag: the token stays
+    expect((await send("PUT", "/api/paperless/settings", { url: "https://paperless.example.org/archiv", tag: "depot" })).status).toBe(200);
+    expect(await (await send("GET", "/api/paperless/settings")).json()).toMatchObject({ hasToken: true, tag: "depot" });
+    // Another host with its own token is fine; removing the token too
+    expect((await send("PUT", "/api/paperless/settings", { url: "https://other.example.net", token: "other-token-0123456789" })).status).toBe(200);
+    expect(await (await send("PUT", "/api/paperless/settings", { url: "https://other.example.net", token: null })).json()).toMatchObject({ hasToken: false });
+  });
+
   it("lets only admins reach Paperless at a local address", async () => {
     // A local listener standing in for a service in the home network
     const seen: string[] = [];

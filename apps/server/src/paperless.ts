@@ -19,6 +19,7 @@ export type PaperlessErrorCode =
   | "paperless_unreachable"
   | "paperless_tag_not_found"
   | "paperless_address_not_allowed"
+  | "paperless_token_required"
   | "not_found";
 
 export class PaperlessError extends Error {
@@ -79,8 +80,11 @@ export class PaperlessService {
     return { url: stored.url, hasToken: token !== null, tokenHint: token ? `…${token.slice(-4)}` : null, tag: stored.tag };
   }
 
+  /** Saves the settings; a new host (origin) needs a new token – the stored one is only sent where it was entered for. */
   save(userId: string, input: z.output<typeof paperlessSettingsInputSchema>): PaperlessSettingsDto {
     const previous = this.#load(userId);
+    const origin = (url: string | null) => (url ? new URL(url).origin : null);
+    if (input.token === undefined && previous.token && input.url && origin(input.url) !== origin(previous.url)) throw new PaperlessError("paperless_token_required");
     const value: Stored = {
       url: input.url,
       token: input.token === undefined ? previous.token : input.token === null ? undefined : this.#secrets.encrypt(input.token),

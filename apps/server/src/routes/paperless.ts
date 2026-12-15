@@ -9,8 +9,9 @@ import { PaperlessError, type PaperlessErrorCode, type PaperlessService } from "
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 
-const STATUS: Record<PaperlessErrorCode, 404 | 409 | 422 | 502> = {
+const STATUS: Record<PaperlessErrorCode, 400 | 404 | 409 | 422 | 502> = {
   paperless_not_configured: 409,
+  paperless_token_required: 400,
   paperless_address_not_allowed: 422,
   paperless_invalid_token: 502,
   paperless_unreachable: 502,
@@ -35,7 +36,10 @@ export function paperlessRoutes(paperless: PaperlessService, ai: AiService) {
   return new Hono<AppEnv>()
     .use(requireUser)
     .get("/settings", (c) => c.json(paperless.settings(c.get("user")!.id)))
-    .put("/settings", zodValidator("json", paperlessSettingsInputSchema), (c) => c.json(paperless.save(c.get("user")!.id, c.req.valid("json"))))
+    .put("/settings", zodValidator("json", paperlessSettingsInputSchema), async (c) => {
+      const [body, status] = await answer(async () => paperless.save(c.get("user")!.id, c.req.valid("json")));
+      return c.json(body, status);
+    })
     .post("/test", async (c) => {
       const [body, status] = await answer(() => paperless.test(c.get("user")!.id));
       return c.json(body, status);

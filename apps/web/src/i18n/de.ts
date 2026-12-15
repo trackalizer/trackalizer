@@ -2214,6 +2214,7 @@ export const de = {
       paperless_unreachable: "Paperless ist nicht erreichbar – Adresse prüfen.",
       paperless_tag_not_found: "Den Freigabe-Tag gibt es in Paperless nicht – lege ihn dort an oder prüfe die Schreibweise.",
       paperless_address_not_allowed: "Diese Paperless-Adresse ist nicht erlaubt: Adressen im lokalen Netz darf nur ein Admin verwenden, Link-local-Adressen niemand.",
+      paperless_token_required: "Für eine neue Paperless-Adresse brauchst du auch einen neuen API-Token.",
       statement_unbalanced: "Alter Stand + Buchungen ergeben nicht den neuen Stand – nicht übernommen.",
       statement_other_account: "Der Auszug gehört zu einem anderen Konto (andere IBAN).",
     },
