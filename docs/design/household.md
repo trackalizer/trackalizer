@@ -10,7 +10,7 @@ Running accounts per person, the shared shopping list, scanned receipts, product
   cents**: > 0 in the person's favour, < 0 in the user's; balance = sum, > 0 the user owes the
   person) and `ledger_charge` (recurring charge or standing payment: positive amount, first due
   day, `recurrence` as in the calendar without daily). Due occurrences up to the client's
-  `today` (else the server's) are **booked as real entries** on every read (`bookDueCharges`,
+  `today` (only within one day of the server's, `clientToday`; else the server's) are **booked as real entries** on every read (`bookDueCharges`,
   idempotent via `bookedThrough` and a unique `chargeId` + `date`): a deleted booking (cleaning
   cancelled) stays deleted, and a changed amount applies from the next due day on. Only while
   nothing has been booked yet does a changed start or rhythm start over. Deleting a recurring

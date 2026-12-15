@@ -60,9 +60,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Outside data:** answers from calendar subscriptions, Paperless, waste platforms, price
   sources and Open Food Facts are size-limited while they are read. A calendar subscription keeps
   at most 20,000 events, and calendars with many changed occurrences are read much faster.
-- **Stock, inventory and vehicles:** the day a client sends along (`?today=`) is only used when it
-  is within one day of the server's date; otherwise the server's date applies. The shared
-  stock refresh behind the shopping list can no longer be moved to another day.
+- **Stock, inventory, vehicles and open items:** the day a client sends along (`?today=`) is only
+  used when it is within one day of the server's date; otherwise the server's date applies. The
+  shared stock refresh behind the shopping list can no longer be moved to another day.
 
 ### Fixed
 

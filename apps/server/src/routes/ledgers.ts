@@ -23,6 +23,7 @@ import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 import { serverToday } from "./goals.ts";
+import { clientToday } from "../today.ts";
 
 type LedgerRow = typeof ledger.$inferSelect;
 type ChargeRow = typeof ledgerCharge.$inferSelect;
@@ -146,11 +147,11 @@ function validContact(db: Db, userId: string, contactId: string | null): boolean
 export const ledgerRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .get("/", zodValidator("query", ledgerQuerySchema), (c) => {
-    const today = c.req.valid("query").today ?? serverToday();
+    const today = clientToday(c.req.valid("query").today);
     return c.json(listLedgers(c.get("db"), c.get("user")!.id, today));
   })
   .get("/:id", zodValidator("query", ledgerQuerySchema), (c) => {
-    const today = c.req.valid("query").today ?? serverToday();
+    const today = clientToday(c.req.valid("query").today);
     const detail = ledgerDetail(c.get("db"), c.get("user")!.id, c.req.param("id"), today);
     return detail ? c.json(detail) : c.json({ error: "not_found" }, 404);
   })
