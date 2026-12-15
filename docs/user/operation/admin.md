@@ -61,7 +61,9 @@ Anbindungen für die ganze Instanz:
   [KI-Clients (MCP)](./mcp).
 
 Persönliche Anbindungen wie Paperless, Open Food Facts oder die Verbindung zu Polar richtet jedes
-Konto unter **Profil → Anbindungen** ein.
+Konto unter **Profil → Anbindungen** ein. Adressen im lokalen Netz (ein Paperless- oder
+Kalenderserver zu Hause) darf nur ein Admin verwenden; andere Konten erreichen nur öffentliche
+Adressen.
 
 ## Protokoll
 

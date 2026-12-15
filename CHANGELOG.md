@@ -21,6 +21,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   names are cut to 100 characters.
 - **MyFitnessPal import:** an export may unpack to at most 100 MB of CSV files (50 MB per
   file); larger archives are refused as unrecognised.
+- **Paperless:** only admins may connect to a Paperless instance in the local network; other
+  accounts can use public addresses only. The address is stored as origin and optional path
+  (no query, fragment or user info), and link-local addresses are refused for everyone.
 - **Stock, inventory and vehicles:** the day a client sends along (`?today=`) is only used when it
   is within one day of the server's date; otherwise the server's date applies. The shared
   stock refresh behind the shopping list can no longer be moved to another day.

@@ -1,13 +1,18 @@
 import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { budgetBooking, budgetImport, createDb, runMigrations } from "@trackalizer/db";
 import { eq, like } from "drizzle-orm";
 import type { BankStatementImportDto, BankStatementReadDto, BankStatementsDto, BudgetAccountDto, BudgetImportDto, PaperlessDocumentDto, PaperlessDocumentsDto, PaperlessSettingsDto, PortfolioDto, PortfolioStatementSyncDto, PortfolioTaxesDto, PortfolioTxDto } from "@trackalizer/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AnthropicFactory } from "./ai.ts";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+
+// Host names of the fake Paperless resolve to a documentation address (no DNS in tests)
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -162,6 +167,52 @@ describe("paperless", () => {
     const wrong = await send("POST", "/api/paperless/test");
     expect([wrong.status, await wrong.json()]).toEqual([502, { error: "paperless_invalid_token" }]);
     expect((await send("PUT", "/api/paperless/settings", { url: "ftp://x", token: null })).status).toBe(400);
+  });
+
+  it("lets only admins reach Paperless at a local address", async () => {
+    // A local listener standing in for a service in the home network
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      seen.push(req.url ?? "");
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ count: 7, next: null, results: [] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const local = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const db = createDb(":memory:");
+      runMigrations(db);
+      const { app } = createApp(db, env);
+      const auth = (path: string, body: unknown, cookie?: string) =>
+        app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+      const cookieOf = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
+      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin" }));
+      await auth("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" }, admin);
+      const user = cookieOf(await auth("/api/auth/sign-in/email", { email: "user@example.com", password: "another-secure-password" }));
+      const send = (cookie: string, method: string, path: string, body?: unknown) =>
+        app.request(path, { method, headers: { cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+      // Query, fragment and user info cannot end up in the address
+      for (const url of [`${local}/x?x=`, `${local}/x#`, `http://me@127.0.0.1:1`]) {
+        expect((await send(user, "PUT", "/api/paperless/settings", { url, token: TOKEN })).status, url).toBe(400);
+      }
+      // An account without admin rights: public addresses only, nothing is sent
+      for (const url of [local, `http://0.0.0.0:${new URL(local).port}`, `http://[::ffff:7f00:1]:${new URL(local).port}`]) {
+        expect((await send(user, "PUT", "/api/paperless/settings", { url, token: TOKEN })).status, url).toBe(200);
+        const refused = await send(user, "POST", "/api/paperless/test");
+        expect([refused.status, await refused.json()], url).toEqual([422, { error: "paperless_address_not_allowed" }]);
+      }
+      expect(seen).toEqual([]);
+      // Link-local addresses (cloud metadata) are refused for admins too
+      await send(admin, "PUT", "/api/paperless/settings", { url: "http://169.254.169.254", token: TOKEN });
+      expect(await (await send(admin, "POST", "/api/paperless/test")).json()).toEqual({ error: "paperless_address_not_allowed" });
+      // The admin may use the home network
+      await send(admin, "PUT", "/api/paperless/settings", { url: local, token: TOKEN });
+      expect(await (await send(admin, "POST", "/api/paperless/test")).json()).toEqual({ documents: 7 });
+      expect(seen).toEqual(["/api/documents/?page_size=1&fields=id"]);
+    } finally {
+      server.close();
+    }
   });
 
   it("reads the DKB income statements into the depot's taxes", async () => {
