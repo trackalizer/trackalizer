@@ -160,7 +160,11 @@ income statements in `depots.md`. Shared by several areas:
 ## Auth and secret
 
 - Only the first account can sign up itself and becomes admin (role `admin`, Better Auth admin
-  plugin; migration 0014 makes the oldest account of existing instances admin). Admins create
+  plugin; migration 0014 makes the oldest account of existing instances admin). It needs the
+  setup code (`setupCode` in the sign-up body, else `SETUP_CODE_INVALID`, 403): `SETUP_TOKEN`, or
+  generated on each start while no account exists and printed to the log (`createSetupCode`).
+  `databaseHooks.user.create.before` checks again right before the insert, so of two sign-ups at
+  the same time only one creates an account. Admins create
   further accounts (role `user`), disable/enable them (ban: sessions revoked, sign-in refused
   with `BANNED_USER`) and set new passwords under System → Users; impersonation is blocked.
   `requireAdmin` guards the instance settings: backups, APK upload/removal, MCP reachability,

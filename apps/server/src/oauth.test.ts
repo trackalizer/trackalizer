@@ -10,6 +10,7 @@ import { loadEnv } from "./env.ts";
 import { isAllowedRedirect } from "./oauth.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -42,7 +43,7 @@ describe("oauth for MCP clients", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin },
-      body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password", name: "Me" }),
+      body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password", name: "Me", setupCode: "test-setup-code-0001" }),
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0]!;
     // claude.ai reaches the server from the internet

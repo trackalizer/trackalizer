@@ -7,7 +7,10 @@ description: "Creating the first account, choosing language and areas, entering 
 ## The first account
 
 On the first visit the sign-in page shows **No account yet? Create the first account**. Enter
-name, email and a password of at least 12 characters. This first account becomes admin. After
+name, the **setup code**, email and a password of at least 12 characters. The server prints the
+setup code to its log on start as long as no account exists (`docker compose logs trackalizer`,
+line "Setup code for the first account"); if you set `SETUP_TOKEN`, that is the code. So only
+someone who can see the server's log creates the first account. This first account becomes admin. After
 that sign-up is closed; you create further accounts under **System settings → Users** (see
 [More people](#more-people)).
 

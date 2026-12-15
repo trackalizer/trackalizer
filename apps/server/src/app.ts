@@ -8,7 +8,7 @@ import { bodyLimit } from "hono/body-limit";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { AiService, type AnthropicFactory } from "./ai.ts";
-import { createAuth, isSignupOpen, withAppOrigin } from "./auth.ts";
+import { createAuth, createSetupCode, isSignupOpen, withAppOrigin } from "./auth.ts";
 import { BackupService, type BackupOptions } from "./backup.ts";
 import type { Env } from "./env.ts";
 import { OpenFoodFacts } from "./openfoodfacts.ts";
@@ -98,7 +98,8 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   // Origins a passkey sign-in may come from: the web address and, once an APK is uploaded, the
   // Android app (its signing key) – kept up to date in place, the passkey plugin reads it per request
   const passkeyOrigins = [new URL(env.PUBLIC_URL).origin];
-  const auth = createAuth(db, env, authSecret, passkeyOrigins, { rateLimit: deps.authRateLimit });
+  const setupCode = createSetupCode(db, env.SETUP_TOKEN);
+  const auth = createAuth(db, env, authSecret, passkeyOrigins, { rateLimit: deps.authRateLimit, setupCode });
   const secrets = new SecretBox(authSecret);
   const ai = new AiService(db, secrets, deps.anthropic);
   const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
@@ -220,7 +221,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     app.get("*", (c) => (c.req.path.startsWith("/api/") ? c.notFound() : c.html(indexHtml)));
   }
 
-  return { app, api, auth, backups, ai, polar, calendars, prices, offReports };
+  return { app, api, auth, setupCode, backups, ai, polar, calendars, prices, offReports };
 }
 
 export type ApiType = ReturnType<typeof createApp>["api"];

@@ -7,7 +7,11 @@ description: "Das erste Konto anlegen, Sprache und Bereiche wählen, Körperdate
 ## Das erste Konto
 
 Beim ersten Aufruf zeigt die Anmeldeseite **Noch kein Konto? Erstes Konto anlegen**. Gib Name,
-E-Mail und ein Passwort mit mindestens 12 Zeichen ein. Dieses erste Konto wird Admin. Danach ist
+den **Setup-Code**, E-Mail und ein Passwort mit mindestens 12 Zeichen ein. Den Setup-Code
+schreibt der Server beim Start in sein Log, solange es kein Konto gibt (`docker compose logs
+trackalizer`, Zeile „Setup code for the first account“); hast du `SETUP_TOKEN` gesetzt, ist das
+der Code. So kann nur, wer das Log des Servers sieht, das erste Konto anlegen. Dieses erste Konto
+wird Admin. Danach ist
 die Registrierung geschlossen, weitere Konten legst du unter **Systemeinstellungen → Benutzer**
 an (siehe [Weitere Personen](#weitere-personen)).
 

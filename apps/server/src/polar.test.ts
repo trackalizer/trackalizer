@@ -9,6 +9,7 @@ import { loadEnv } from "./env.ts";
 import { isoDurationSeconds } from "./polar.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -85,7 +86,7 @@ async function setup(options: { unauthorized?: boolean } = {}) {
   const res = await app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://track.example.org" },
-    body: JSON.stringify({ email: "polar@example.com", password: "a-very-secure-password", name: "Test" }),
+    body: JSON.stringify({ email: "polar@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
   });
   const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
   const get = async <T>(path: string) => (await (await app.request(path, { headers })).json()) as T;

@@ -25,6 +25,7 @@ export function LoginPage() {
   const configuredOrigin = signup.data?.origin;
   const wrongAddress = configuredOrigin !== undefined && configuredOrigin !== window.location.origin;
   const [name, setName] = useState("");
+  const [setupCode, setSetupCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -54,7 +55,9 @@ export function LoginPage() {
         return setTwoFactor("totp");
       }
     } else {
-      const { error } = await authClient.signUp.email({ email, password, name });
+      // The first account needs the setup code from the server log (an extra body field)
+      const input = { email, password, name, setupCode: setupCode.trim() };
+      const { error } = await authClient.signUp.email(input);
       setBusy(false);
       if (error) return setError(error);
     }
@@ -173,6 +176,13 @@ export function LoginPage() {
             <div>
               <label className="label" htmlFor="name">{t.login.name}</label>
               <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+            </div>
+          )}
+          {mode === "signup" && (
+            <div>
+              <label className="label" htmlFor="setup-code">{t.login.setupCode}</label>
+              <input id="setup-code" className="input" autoComplete="off" value={setupCode} onChange={(e) => setSetupCode(e.target.value)} required />
+              <p className="mt-1 text-xs text-stone-500">{t.login.setupCodeHint}</p>
             </div>
           )}
           <div>

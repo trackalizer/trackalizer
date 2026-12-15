@@ -57,6 +57,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   network now covers every spelling of a local address and holds for the connection itself;
   redirects are followed (at most 3) and checked again. Link-local addresses are refused for
   everyone.
+- **First account:** creating the first account of a new instance needs a setup code. The server
+  prints it to its log on start while no account exists; `SETUP_TOKEN` sets your own.
 - **Sign-in:** sign-in limits, sessions and the sign-in history use the client address the
   server determines itself: `X-Forwarded-For` only counts from a reverse proxy on a local address
   or, once the new optional `TRUSTED_PROXIES` setting (IPs or CIDR networks) is set, only from

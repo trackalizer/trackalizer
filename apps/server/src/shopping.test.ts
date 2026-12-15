@@ -10,6 +10,7 @@ import { serverToday } from "./routes/goals.ts";
 import { loadEnv } from "./env.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -30,7 +31,7 @@ async function setup() {
   const auth = (path: string, body: unknown) =>
     app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org" }, body: JSON.stringify(body) });
   const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
-  const me = client(cookieOf(await auth("/api/auth/sign-up/email", { email: "me@example.com", password: "a-very-secure-password", name: "Me" })));
+  const me = client(cookieOf(await auth("/api/auth/sign-up/email", { email: "me@example.com", password: "a-very-secure-password", name: "Me", setupCode: "test-setup-code-0001" })));
   await me.send("POST", "/api/auth/admin/create-user", { email: "partner@example.com", password: "another-secure-password", name: "Partner" });
   const partner = client(cookieOf(await auth("/api/auth/sign-in/email", { email: "partner@example.com", password: "another-secure-password" })));
   return { db, me, partner };

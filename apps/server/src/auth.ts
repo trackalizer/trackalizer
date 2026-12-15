@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { passkey } from "@better-auth/passkey";
 import { schema, type Db } from "@trackalizer/db";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
@@ -24,6 +25,22 @@ export function isSignupOpen(db: Db): boolean {
   const [row] = db.select({ n: count() }).from(schema.user).all();
   return (row?.n ?? 0) === 0;
 }
+
+/**
+ * The code for creating the first account: SETUP_TOKEN, or generated (printed to the log on
+ * start). Null once an account exists.
+ */
+export function createSetupCode(db: Db, configured: string | undefined): string | null {
+  if (!isSignupOpen(db)) return null;
+  return configured ?? randomBytes(12).toString("base64url");
+}
+
+const sameCode = (given: unknown, expected: string) => {
+  if (typeof given !== "string") return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
 /** Admin plugin endpoints Trackalizer does not offer (signing in as another user). */
 const BLOCKED_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
@@ -87,7 +104,7 @@ export function createAuth(
   env: Env,
   secret: string,
   passkeyOrigins: string[] = [new URL(env.PUBLIC_URL).origin],
-  options: { rateLimit?: boolean } = {},
+  options: { rateLimit?: boolean; setupCode?: string | null } = {},
 ) {
   const publicUrl = new URL(env.PUBLIC_URL);
 
@@ -124,16 +141,29 @@ export function createAuth(
       before: createAuthMiddleware(async (ctx) => {
         if (BLOCKED_PATHS.has(ctx.path)) throw new APIError("NOT_FOUND");
         // Self sign-up only for the first account; admin-created users go through /admin/create-user
-        if (ctx.path === "/sign-up/email" && !isSignupOpen(db)) {
-          throw new APIError("FORBIDDEN", { message: "Sign-up is disabled", code: "SIGNUP_DISABLED" });
+        if (ctx.path === "/sign-up/email") {
+          if (!isSignupOpen(db)) throw new APIError("FORBIDDEN", { message: "Sign-up is disabled", code: "SIGNUP_DISABLED" });
+          // The first account needs the setup code from the log (or SETUP_TOKEN)
+          const body = ctx.body as { setupCode?: unknown } | undefined;
+          if (!options.setupCode || !sameCode(body?.setupCode, options.setupCode)) {
+            throw new APIError("FORBIDDEN", { message: "Setup code required", code: "SETUP_CODE_INVALID" });
+          }
+          if (body) delete body.setupCode;
         }
       }),
     },
     databaseHooks: {
       user: {
         create: {
-          // The first account is the instance's admin
-          before: async (user) => (isSignupOpen(db) ? { data: { ...user, role: "admin" } } : { data: user }),
+          // The first account is the instance's admin. Checked again right before the insert:
+          // two sign-ups at the same time both pass the check before the password hash
+          before: async (user, ctx) => {
+            const open = isSignupOpen(db);
+            if (ctx?.path === "/sign-up/email" && !open) {
+              throw new APIError("FORBIDDEN", { message: "Sign-up is disabled", code: "SIGNUP_DISABLED" });
+            }
+            return open ? { data: { ...user, role: "admin" } } : { data: user };
+          },
         },
       },
     },

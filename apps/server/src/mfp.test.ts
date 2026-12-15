@@ -10,6 +10,7 @@ import { loadEnv } from "./env.ts";
 import { parseCsv, readMfpExport, zonedTime } from "./mfp.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -80,7 +81,7 @@ async function setup() {
   const res = await app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://track.example.org" },
-    body: JSON.stringify({ email: "mfp@example.com", password: "a-very-secure-password", name: "Test" }),
+    body: JSON.stringify({ email: "mfp@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
   });
   const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
   const headers = { cookie, "content-type": "application/json" };

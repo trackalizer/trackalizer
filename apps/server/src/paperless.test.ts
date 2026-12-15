@@ -15,6 +15,7 @@ import { loadEnv } from "./env.ts";
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -114,7 +115,7 @@ describe("paperless", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
-      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
     const send = (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -182,7 +183,7 @@ describe("paperless", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
-      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
     const send = (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -219,7 +220,7 @@ describe("paperless", () => {
       const auth = (path: string, body: unknown, cookie?: string) =>
         app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
       const cookieOf = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
-      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin" }));
+      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin", setupCode: "test-setup-code-0001" }));
       await auth("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" }, admin);
       const user = cookieOf(await auth("/api/auth/sign-in/email", { email: "user@example.com", password: "another-secure-password" }));
       const send = (cookie: string, method: string, path: string, body?: unknown) =>
@@ -255,7 +256,7 @@ describe("paperless", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
-      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
     const send = (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -322,7 +323,7 @@ describe("paperless", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
-      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "paper@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
     const send = (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });

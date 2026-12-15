@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { createDb, runMigrations } from "@trackalizer/db";
-import { loginEvent, session } from "@trackalizer/db";
+import { loginEvent, session, user } from "@trackalizer/db";
 import type { AndroidAppDto, LoginEventDto, SessionDto, UserAdminDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { androidPasskeyOrigin } from "./android.ts";
@@ -12,6 +12,7 @@ import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -90,7 +91,7 @@ async function signUp(app: ReturnType<typeof setup>, email: string) {
   return app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-    body: JSON.stringify({ email, password: "a-very-secure-password", name: "Test" }),
+    body: JSON.stringify({ email, password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
   });
 }
 
@@ -347,6 +348,39 @@ describe("api", () => {
     expect(await open()).toBe(false);
     expect((await signUp(app, "second@example.com")).status).toBe(403);
     expect(await (await app.request("/api/signup")).json()).toEqual({ open: false, origin: "http://localhost:3000" });
+  });
+
+  it("needs the setup code for the first account and creates only one", async () => {
+    const fresh = () => {
+      const db = createDb(":memory:");
+      runMigrations(db);
+      return { db, ...createApp(db, { ...env, SETUP_TOKEN: undefined }) };
+    };
+    const signUpWith = (app: ReturnType<typeof setup>, email: string, setupCode?: string) =>
+      app.request("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+        body: JSON.stringify({ email, password: "a-very-secure-password", name: "Test", ...(setupCode === undefined ? {} : { setupCode }) }),
+      });
+    const { db, app, setupCode } = fresh();
+    expect(setupCode).toMatch(/^\S{12,}$/);
+    expect((await signUpWith(app, "first@example.com")).status).toBe(403);
+    expect((await signUpWith(app, "first@example.com", "wrong-code-0000")).status).toBe(403);
+    const ok = await signUpWith(app, "first@example.com", setupCode!);
+    expect(ok.status).toBe(200);
+    expect(db.select({ role: user.role }).from(user).all()).toEqual([{ role: "admin" }]);
+    // The code is spent once the first account exists
+    expect((await signUpWith(app, "second@example.com", setupCode!)).status).toBe(403);
+
+    // Two sign-ups at the same time with the right code: exactly one account
+    const race = fresh();
+    const results = await Promise.all(["a@example.com", "b@example.com"].map((e) => signUpWith(race.app, e, race.setupCode!)));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 403]);
+    expect(race.db.select({ role: user.role }).from(user).all()).toEqual([{ role: "admin" }]);
+    // SETUP_TOKEN sets the code
+    const own = createDb(":memory:");
+    runMigrations(own);
+    expect(createApp(own, { ...env, SETUP_TOKEN: "my-own-setup-code-1234" }).setupCode).toBe("my-own-setup-code-1234");
   });
 
   it("asks for an authenticator code after the password once two-factor authentication is on", async () => {

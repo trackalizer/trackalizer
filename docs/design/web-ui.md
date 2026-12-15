@@ -42,7 +42,8 @@
 
 - Password (at least 12 characters) or **passkey** – fingerprint/face on the phone. Passkeys are
   added under Profile once the instance runs on HTTPS.
-- First account via "Create the first account" (it becomes admin); afterwards sign-up is closed
+- First account via "Create the first account" with the setup code from the server log (it
+  becomes admin); afterwards sign-up is closed
   and the link hidden – further accounts come from System → Users.
 - Opened under another address than `PUBLIC_URL`, the login page warns (the browser would drop
   the session cookie silently) and links to the configured address.

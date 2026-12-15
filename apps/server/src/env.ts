@@ -40,6 +40,11 @@ const envSchema = z.object({
    * stored in the database (so it is part of every backup).
    */
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters").optional(),
+  /**
+   * Code needed to create the first account. Optional: if missing, one is generated on each start
+   * while no account exists and printed to the log.
+   */
+  SETUP_TOKEN: z.string().min(12, "SETUP_TOKEN must be at least 12 characters").optional(),
   /** Directory with the built web app; served as static files when present. */
   WEB_DIST: z.string().default("../web/dist"),
 });

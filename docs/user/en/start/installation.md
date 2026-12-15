@@ -33,8 +33,8 @@ echo 'PUBLIC_URL=https://track.example.com' > .env
 docker compose up -d
 ```
 
-Then open the address from `PUBLIC_URL` and create your account (see
-[First steps](./first-steps)).
+Then open the address from `PUBLIC_URL` and create your account with the setup code from the log
+(`docker compose logs trackalizer`, see [First steps](./first-steps)).
 
 `TRACKALIZER_VERSION` in the `.env` picks the version: the default `0.1` gets every update of the
 0.1 line. A fixed version such as `0.1.0` stays until you change it. We recommend that: you then
@@ -74,6 +74,7 @@ stack's variables if you use Portainer or a similar manager.
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Folder or network share for backups (default: a Docker volume) |
 | `USER_UID` / `USER_GID` | `1000` | Owner of the files on the host (default `1000`, not `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
+| `SETUP_TOKEN` | | Optional – your own setup code for the first account (at least 12 characters); otherwise one is generated and printed to the log |
 | `TRUSTED_PROXIES` | `203.0.113.10` | Optional – the reverse proxies whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated); without it every local address counts as a proxy |
 | `AUTH_SECRET` | | Optional. Otherwise generated on the first start and stored in the database. |
 | `TRACKALIZER_VERSION` | `0.1` | Image version (default `0.1`) |

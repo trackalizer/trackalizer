@@ -14,6 +14,7 @@ import { parseIcs, writeIcs } from "./ics.ts";
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -78,7 +79,7 @@ async function setup() {
   const res = await app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "https://track.example.org" },
-    body: JSON.stringify({ email: "cal@example.com", password: "a-very-secure-password", name: "Test" }),
+    body: JSON.stringify({ email: "cal@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
   });
   const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
   const headers = { cookie, "content-type": "application/json" };
@@ -265,7 +266,7 @@ describe("Contacts and calendar", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
-      body: JSON.stringify({ email: "cal@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "cal@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
     const sub = (await (
@@ -306,7 +307,7 @@ describe("Contacts and calendar", () => {
       const auth = (path: string, body: unknown, cookie?: string) =>
         app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
       const cookieOf = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
-      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin" }));
+      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin", setupCode: "test-setup-code-0001" }));
       await auth("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" }, admin);
       const user = cookieOf(await auth("/api/auth/sign-in/email", { email: "user@example.com", password: "another-secure-password" }));
       const subscribe = async (cookie: string, url: string) =>

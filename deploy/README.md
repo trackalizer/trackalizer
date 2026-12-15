@@ -28,12 +28,14 @@ session secret) lives in `/data`, backups in `/backups`.
    | `TRACKALIZER_BACKUP_PATH` | `/nfs/backups/trackalizer` | Host folder or share for backups (default: named volume `<stack>_trackalizer-backups`) |
    | `USER_UID` / `USER_GID` | `1000` | Owner of the data files (default `1000`) |
    | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
+   | `SETUP_TOKEN` | | Optional – your own setup code for the first account (at least 12 characters); otherwise one is generated and printed to the log |
    | `TRUSTED_PROXIES` | `203.0.113.10` | Optional – the reverse proxies whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated); without it every local address counts as a proxy |
    | `AUTH_SECRET` | | Optional – generated on first start and stored in the database |
    | `TZ` | `Europe/Berlin` | Time zone |
 
 4. **Deploy the stack.** Portainer builds the image (Node on Alpine, about 370 MB) on the host (takes a few minutes the first
-   time). Open `PUBLIC_URL` and create your account.
+   time). Open `PUBLIC_URL` and create your account with the setup code the container prints to
+   its log on start ("Setup code for the first account"; or the `SETUP_TOKEN` you set).
 
 Updates: **Pull and redeploy** in the stack, or automatically – see below.
 

@@ -136,7 +136,7 @@ console.log = (...parts: unknown[]) => {
 };
 const db = createDb(dbPath);
 runMigrations(db);
-const { app } = createApp(db, env, {
+const { app, setupCode } = createApp(db, env, {
   polarFetch: offline,
   paperlessFetch: offline,
   calendarFetch: offline,
@@ -172,7 +172,7 @@ const T = `today=${TODAY}`;
 // Account and profile
 
 async function seedAccount() {
-  await post("/api/auth/sign-up/email", { email: DEMO_EMAIL, password: DEMO_PASSWORD, name: "Alex Demo" });
+  await post("/api/auth/sign-up/email", { email: DEMO_EMAIL, password: DEMO_PASSWORD, name: "Alex Demo", setupCode });
   if (!cookie) throw new Error("sign-up returned no session cookie");
   await put("/api/profile/body", { sex: "male", birthDate: "1989-04-17", heightCm: 181, activityLevel: "moderate" });
 }

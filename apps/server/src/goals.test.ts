@@ -8,6 +8,7 @@ import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -27,7 +28,7 @@ describe("goals api", () => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-      body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password", name: "Test" }),
+      body: JSON.stringify({ email: "me@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" }),
     });
     headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
   });

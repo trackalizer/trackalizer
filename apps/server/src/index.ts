@@ -10,7 +10,15 @@ const env = loadEnv();
 const db = createDb(env.DATABASE_PATH);
 runMigrations(db);
 
-const { app, backups, polar, calendars, prices, offReports } = createApp(db, env);
+const { app, backups, polar, calendars, prices, offReports, setupCode } = createApp(db, env);
+// No account yet: the first one (the admin) needs this code, so only whoever sees the log can create it
+if (setupCode) {
+  console.log(
+    env.SETUP_TOKEN
+      ? "No account yet. Create the first one with the setup code from SETUP_TOKEN."
+      : `No account yet. Setup code for the first account: ${setupCode}`,
+  );
+}
 backups.schedule();
 polar.start();
 calendars.start();

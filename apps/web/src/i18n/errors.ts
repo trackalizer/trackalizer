@@ -109,6 +109,8 @@ export function errorText(t: Messages, err: unknown, fallback = t.errors.generic
       return t.errors.passwordTooShort;
     case "SIGNUP_DISABLED":
       return t.errors.signupDisabled;
+    case "SETUP_CODE_INVALID":
+      return t.errors.setupCodeInvalid;
     case "BANNED_USER":
       return t.errors.banned;
     case "INVALID_CODE":

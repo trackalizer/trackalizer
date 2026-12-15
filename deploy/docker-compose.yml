@@ -38,6 +38,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
       AUTH_SECRET: ${AUTH_SECRET:-}
     volumes:
       # Named volume by default; TRACKALIZER_DATA_PATH=/opt/trackalizer puts the data on the host.

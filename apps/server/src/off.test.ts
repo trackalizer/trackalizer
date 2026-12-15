@@ -9,7 +9,8 @@ import { loadEnv } from "./env.ts";
 import { OpenFoodFacts } from "./openfoodfacts.ts";
 import { productFields } from "./offWriter.ts";
 
-const env = loadEnv({ WEB_DIST: "/nonexistent", DATABASE_PATH: ":memory:", BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")) });
+const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001", WEB_DIST: "/nonexistent", DATABASE_PATH: ":memory:", BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")) });
 
 const oatmeal = {
   code: "5607780002245",
@@ -59,7 +60,7 @@ async function signUp(app: ReturnType<typeof createApp>["app"]) {
   const res = await app.request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-    body: JSON.stringify({ email: "off@example.com", password: "a-very-secure-password", name: "Off" }),
+    body: JSON.stringify({ email: "off@example.com", password: "a-very-secure-password", name: "Off", setupCode: "test-setup-code-0001" }),
   });
   const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
   const call = async <T>(method: string, path: string, body?: unknown) => {

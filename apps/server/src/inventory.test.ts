@@ -21,6 +21,7 @@ afterEach(() => {
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
+  SETUP_TOKEN: "test-setup-code-0001",
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
   BACKUP_PATH: mkdtempSync(join(tmpdir(), "trackalizer-test-")),
@@ -41,7 +42,7 @@ async function setup(paperlessFetch?: typeof fetch) {
     return { get, send, json };
   };
   const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
-  const admin = client(cookieOf(await auth("/api/auth/sign-up/email", { email: "inv@example.com", password: "a-very-secure-password", name: "Test" })));
+  const admin = client(cookieOf(await auth("/api/auth/sign-up/email", { email: "inv@example.com", password: "a-very-secure-password", name: "Test", setupCode: "test-setup-code-0001" })));
   /** A second account, created by the admin (sign-up is closed after the first). */
   const other = async () => {
     await admin.send("POST", "/api/auth/admin/create-user", { email: "b@example.com", password: "another-secure-password", name: "Other" });
