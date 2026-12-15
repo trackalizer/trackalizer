@@ -170,6 +170,41 @@ describe("api", () => {
     expect(db.select().from(loginEvent).all().map((e) => e.ipAddress)).toEqual(["203.0.113.6"]);
   });
 
+  it("accepts changes with a session cookie only from the own origin or the app", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const { user: me } = (await res.json()) as { user: { id: string } };
+    const post = (path: string, headers: Record<string, string>, body?: unknown) =>
+      app.request(path, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json", ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const refused = { error: "invalid_origin" };
+    const token = { name: "Test", scope: "read" };
+    const foreign: Record<string, string>[] = [{ origin: "https://evil.example" }, { origin: "https://sub.localhost:3000" }, { "sec-fetch-site": "same-site" }];
+    for (const headers of foreign) {
+      const tokens = await post("/api/tokens", headers, token);
+      expect([tokens.status, await tokens.json()], JSON.stringify(headers)).toEqual([403, refused]);
+      const reset = await post(`/api/users/${me.id}/two-factor/reset`, headers);
+      expect([reset.status, await reset.json()], JSON.stringify(headers)).toEqual([403, refused]);
+    }
+    // The web app, the Android app (expo-origin) and clients that send no origin at all
+    expect((await post("/api/tokens", { origin: "http://localhost:3000" }, token)).status).toBe(201);
+    expect((await post("/api/tokens", { "expo-origin": "trackalizer://" }, token)).status).toBe(201);
+    expect((await post("/api/tokens", { "sec-fetch-site": "same-origin" }, token)).status).toBe(201);
+    expect((await post("/api/tokens", {}, token)).status).toBe(201);
+    expect((await post(`/api/users/${me.id}/two-factor/reset`, { origin: "http://localhost:3000" })).status).toBe(204);
+    // Reading stays possible; OAuth token requests without a cookie are not affected
+    expect((await app.request("/api/tokens", { headers: { cookie, origin: "https://evil.example" } })).status).toBe(200);
+    const oauth = await app.request("/api/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" },
+      body: "grant_type=authorization_code&code=nope",
+    });
+    expect(await oauth.json()).not.toEqual(refused);
+  });
+
   it("logs sign-in attempts of the own account", async () => {
     await signUp(app, "me@example.com");
     const signIn = (password: string, email = "me@example.com") =>

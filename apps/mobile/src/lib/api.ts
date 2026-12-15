@@ -144,7 +144,8 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
         ...init,
         // The session travels in our header, not in the platform's cookie jar.
         credentials: "omit",
-        headers: { "content-type": "application/json", "user-agent": USER_AGENT, cookie: sessionCookie, ...init?.headers },
+        // expo-origin: the server accepts changes made with the session cookie only from known origins
+        headers: { "content-type": "application/json", "user-agent": USER_AGENT, "expo-origin": "trackalizer://", cookie: sessionCookie, ...init?.headers },
       });
     } catch {
       throw new ApiError(0, "offline");

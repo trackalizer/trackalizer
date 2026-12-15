@@ -57,6 +57,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   network now covers every spelling of a local address and holds for the connection itself;
   redirects are followed (at most 3) and checked again. Link-local addresses are refused for
   everyone.
+- **Changes from other sites:** requests that change data with the session cookie are only
+  accepted from Trackalizer's own address (`PUBLIC_URL`, `TRUSTED_ORIGINS`) or the Android app,
+  for all routes, not just sign-in. The app sends its origin with every request.
 - **First account:** creating the first account of a new instance needs a setup code. The server
   prints it to its log on start while no account exists; `SETUP_TOKEN` sets your own.
 - **Sign-in:** sign-in limits, sessions and the sign-in history use the client address the

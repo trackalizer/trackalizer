@@ -91,6 +91,29 @@ const LARGE_UPLOADS = new Set(["/api/android", "/api/import/mfp"]);
 const limitBody = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: "file_too_large" }, 413) });
 const defaultBodyLimit = limitBody(MAX_BODY_BYTES);
 const publicBodyLimit = limitBody(MAX_PUBLIC_BODY_BYTES);
+/** Bearer-token endpoints: no session cookie, called by other origins on purpose. */
+const BEARER_PATHS = new Set(["/api/oauth/register", "/api/oauth/token", "/api/oauth/revoke", "/api/mcp"]);
+
+/**
+ * Changes made with a session cookie must come from the instance's own origin, a TRUSTED_ORIGINS
+ * entry or the Android app (expo-origin "trackalizer://"). Browsers send Origin (and
+ * Sec-Fetch-Site) with every cross-origin change, so a request without either is no browser
+ * request from another site (e.g. older app versions) and passes.
+ */
+function originCheck(env: Env): MiddlewareHandler<AppEnv> {
+  const allowed = new Set([new URL(env.PUBLIC_URL).origin, ...env.TRUSTED_ORIGINS.map((o) => (URL.canParse(o) ? new URL(o).origin : o))]);
+  const trusted = (origin: string) => origin.startsWith("trackalizer://") || (URL.canParse(origin) && allowed.has(new URL(origin).origin));
+  return async (c, next) => {
+    const method = c.req.method;
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
+    if (!c.req.header("cookie") || BEARER_PATHS.has(c.req.path) || (c.env as InternalBindings | undefined)?.internalUser) return next();
+    const origin = c.req.header("origin") ?? c.req.header("expo-origin");
+    const site = c.req.header("sec-fetch-site");
+    const ok = origin !== undefined ? trusted(origin) : site !== "cross-site" && site !== "same-site";
+    return ok ? next() : c.json({ error: "invalid_origin" }, 403);
+  };
+}
+
 const bodyLimitExceptUploads: MiddlewareHandler = (c, next) => (LARGE_UPLOADS.has(c.req.path) ? next() : defaultBodyLimit(c, next));
 
 export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
@@ -130,6 +153,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     .use("/oauth/*", publicBodyLimit)
     .use("/mcp", publicBodyLimit)
     .use(bodyLimitExceptUploads)
+    .use(originCheck(env))
     .use(async (c, next) => {
       c.set("db", db);
       c.set("trustedProxies", trustedProxies);

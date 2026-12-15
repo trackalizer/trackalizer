@@ -46,7 +46,14 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
   session cookie in `expo-secure-store` and sends it as header, with the scheme as
   `expo-origin`. The server maps that to `origin` itself (`withAppOrigin` in `auth.ts`, so Expo
   is not a server dependency) and trusts `trackalizer://`; the origin check (CSRF) applies to
-  requests with a session cookie. Signing in to another server origin than the stored one first
+  requests with a session cookie. Better Auth checks it for `/api/auth/*`; for all other routes
+  `originCheck` in `app.ts` answers changes (not GET/HEAD/OPTIONS) with a cookie with 403
+  `invalid_origin` when Origin (or `expo-origin`) is neither the `PUBLIC_URL` origin, a
+  `TRUSTED_ORIGINS` entry nor `trackalizer://`, or, without one, when `Sec-Fetch-Site` says
+  `cross-site`/`same-site`. A request without either is no browser request from another site and
+  passes (app versions before the header). Skipped: the bearer endpoints (`/oauth/register`,
+  `/oauth/token`, `/oauth/revoke`, `/mcp`) and the MCP endpoint's internal requests. The app's
+  API client sends `expo-origin` as well. Signing in to another server origin than the stored one first
   empties the stored cookie and session cache (`keepsSignInData` in `lib/serverSwitch.ts`), so a
   cookie never goes to another server. Sign-out also clears the React Query cache and cancels the
   scheduled calendar notifications.
