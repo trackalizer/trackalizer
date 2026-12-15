@@ -1,3 +1,4 @@
+import type { BlockList } from "node:net";
 import type { Db } from "@trackalizer/db";
 import type { createAuth } from "./auth.ts";
 
@@ -7,6 +8,8 @@ export interface AppEnv {
   Variables: {
     db: Db;
     user: Session["user"] | null;
+    /** `TRUSTED_PROXIES`, read by `clientAddress`. */
+    trustedProxies: BlockList;
   };
 }
 

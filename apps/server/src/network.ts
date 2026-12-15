@@ -9,20 +9,52 @@ function peerAddress(c: Context): string | null {
   return env?.incoming?.socket?.remoteAddress ?? null;
 }
 
+/** The proxies of `TRUSTED_PROXIES` (IP addresses or CIDR networks, checked by the env schema). */
+export function proxyList(entries: string[]): BlockList {
+  const list = new BlockList();
+  for (const entry of entries) {
+    const [ip, prefix] = entry.split("/") as [string, string | undefined];
+    const type = isIP(ip) === 6 ? "ipv6" : "ipv4";
+    if (prefix === undefined) list.addAddress(ip, type);
+    else list.addSubnet(ip, Number(prefix), type);
+  }
+  return list;
+}
+
+const listed = (list: BlockList | undefined, ip: string) => !!list?.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
+
 /**
  * The client's address. `X-Forwarded-For` is only trusted when the request comes from a local
- * address (the reverse proxy in the same network or Docker network); then its last entry – the
- * one the proxy added – is the client. Earlier entries can be forged by the client.
+ * address (the reverse proxy in the same network or Docker network) or a proxy listed in
+ * `TRUSTED_PROXIES`; then its last entry – the one the proxy added – is the client. Earlier
+ * entries can be forged by the client.
  */
 export function clientAddress(c: Context): string | null {
   const peer = normalize(peerAddress(c));
   const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded && (peer === null || isLocalAddress(peer))) {
+  const proxies = (c.var as { trustedProxies?: BlockList }).trustedProxies;
+  if (forwarded && (peer === null || isLocalAddress(peer) || listed(proxies, peer))) {
     const last = normalize(forwarded.split(",").at(-1)?.trim() ?? null);
     if (last && isIP(last)) return last;
   }
   return peer;
 }
+
+/**
+ * The request's headers with `X-Forwarded-For` set to the client's address only (or removed when
+ * it is unknown), so Better Auth's rate limit and sign-in records see the same address as the
+ * rest of the server.
+ */
+export function clientHeaders(c: Context): Headers {
+  const headers = new Headers(c.req.raw.headers);
+  const ip = clientAddress(c);
+  if (ip) headers.set("x-forwarded-for", ip);
+  else headers.delete("x-forwarded-for");
+  return headers;
+}
+
+/** The request with the headers of `clientHeaders` (takes over its body). */
+export const withClientAddress = (c: Context): Request => new Request(c.req.raw, { headers: clientHeaders(c) });
 
 /** "::ffff:192.168.1.2" → "192.168.1.2". */
 function normalize(ip: string | null): string | null {

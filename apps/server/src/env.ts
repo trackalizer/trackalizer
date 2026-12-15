@@ -1,4 +1,14 @@
+import { isIP } from "node:net";
 import { z } from "zod";
+
+/** An IP address or a CIDR network ("203.0.113.0/24", "2001:db8::/32"). */
+const isAddressOrNetwork = (s: string) => {
+  const [ip, prefix, ...rest] = s.split("/");
+  const family = isIP(ip ?? "");
+  if (!family || rest.length) return false;
+  if (prefix === undefined) return true;
+  return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
+};
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().default(3000),
@@ -9,6 +19,15 @@ const envSchema = z.object({
     .string()
     .default("")
     .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  /**
+   * Reverse proxies whose X-Forwarded-For is trusted besides those on a local address (comma
+   * separated IPs or CIDR networks).
+   */
+  TRUSTED_PROXIES: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean))
+    .refine((list) => list.every(isAddressOrNetwork), "TRUSTED_PROXIES: comma separated IP addresses or CIDR networks"),
   DATABASE_PATH: z.string().default("./data/trackalizer.db"),
   /** Directory for backups (System settings → Backup in the web UI). */
   BACKUP_PATH: z.string().default("./data/backups"),

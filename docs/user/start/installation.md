@@ -74,6 +74,7 @@ den Variablen des Stacks, wenn du Portainer oder einen ähnlichen Manager nutzt.
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Ordner oder Netzlaufwerk für die Sicherungen (Standard: ein Docker-Volume) |
 | `USER_UID` / `USER_GID` | `1000` | Besitzer der Dateien auf dem Host (Standard `1000`, nicht `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Weitere Adressen, unter denen du Trackalizer öffnest, durch Kommas getrennt |
+| `TRUSTED_PROXIES` | `203.0.113.10` | Optional – Reverse Proxys außerhalb des lokalen Netzes, deren `X-Forwarded-For` zählt (IPs oder CIDR-Netze, durch Kommas getrennt) |
 | `AUTH_SECRET` | | Optional. Wird sonst beim ersten Start erzeugt und in der Datenbank gespeichert. |
 | `TRACKALIZER_VERSION` | `0.1` | Version des Images (Standard `0.1`) |
 | `TZ` | `Europe/Berlin` | Zeitzone, etwa für die Uhrzeit der Sicherung |

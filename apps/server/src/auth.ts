@@ -82,7 +82,13 @@ function signInLog(db: Db) {
 }
 
 /** `passkeyOrigins`: the web origin and the Android app's (updated in place when an APK is uploaded). */
-export function createAuth(db: Db, env: Env, secret: string, passkeyOrigins: string[] = [new URL(env.PUBLIC_URL).origin]) {
+export function createAuth(
+  db: Db,
+  env: Env,
+  secret: string,
+  passkeyOrigins: string[] = [new URL(env.PUBLIC_URL).origin],
+  options: { rateLimit?: boolean } = {},
+) {
   const publicUrl = new URL(env.PUBLIC_URL);
 
   return betterAuth({
@@ -95,6 +101,7 @@ export function createAuth(db: Db, env: Env, secret: string, passkeyOrigins: str
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     // Production default, set explicitly so tests check it too (Better Auth skips it under test).
     advanced: { disableOriginCheck: false },
+    ...(options.rateLimit === undefined ? {} : { rateLimit: { enabled: options.rateLimit } }),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 12,

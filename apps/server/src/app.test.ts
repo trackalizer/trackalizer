@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { createDb, runMigrations } from "@trackalizer/db";
-import { session } from "@trackalizer/db";
+import { loginEvent, session } from "@trackalizer/db";
 import type { AndroidAppDto, LoginEventDto, SessionDto, UserAdminDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { androidPasskeyOrigin } from "./android.ts";
@@ -128,6 +128,45 @@ describe("api", () => {
       });
     expect((await signOut("evil://")).status).toBe(403);
     expect((await signOut("trackalizer://")).status).toBe(200);
+  });
+
+  it("counts sign-in attempts per client address, not per forwarded header", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const { app } = createApp(db, env, { authRateLimit: true });
+    await signUp(app, "me@example.com");
+    const signIn = (peer: string, forwarded: string) =>
+      app.request(
+        "/api/auth/sign-in/email",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:3000", "x-forwarded-for": forwarded },
+          body: JSON.stringify({ email: "me@example.com", password: "wrong-password-123" }),
+        },
+        { incoming: { socket: { remoteAddress: peer } } },
+      );
+    // A client on the internet: its own header does not count, a new value each time changes nothing
+    const statuses = [];
+    for (let i = 1; i <= 4; i++) statuses.push((await signIn("203.0.113.50", `198.51.100.${i}`)).status);
+    expect(statuses).toEqual([401, 401, 401, 429]);
+    expect(new Set(db.select().from(loginEvent).all().map((e) => e.ipAddress))).toEqual(new Set(["203.0.113.50"]));
+    // Behind a reverse proxy in the local network: the address it adds is the client
+    db.delete(loginEvent).run();
+    expect((await signIn("10.0.0.2", "203.0.113.5")).status).toBe(401);
+    expect(db.select().from(loginEvent).all().map((e) => e.ipAddress)).toEqual(["203.0.113.5"]);
+    // A proxy outside the local network counts once it is listed in TRUSTED_PROXIES
+    const listed = createApp(db, { ...env, TRUSTED_PROXIES: ["198.51.100.0/24"] }).app;
+    db.delete(loginEvent).run();
+    await listed.request(
+      "/api/auth/sign-in/email",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000", "x-forwarded-for": "203.0.113.6" },
+        body: JSON.stringify({ email: "me@example.com", password: "wrong-password-123" }),
+      },
+      { incoming: { socket: { remoteAddress: "198.51.100.20" } } },
+    );
+    expect(db.select().from(loginEvent).all().map((e) => e.ipAddress)).toEqual(["203.0.113.6"]);
   });
 
   it("logs sign-in attempts of the own account", async () => {

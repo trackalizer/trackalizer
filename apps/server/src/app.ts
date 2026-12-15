@@ -55,6 +55,7 @@ import { inventoryRoutes } from "./routes/inventory.ts";
 import { CalendarService } from "./calendar.ts";
 import { SecretBox } from "./secrets.ts";
 import { resolveAuthSecret } from "./settings.ts";
+import { clientHeaders, proxyList, withClientAddress } from "./network.ts";
 import type { AppEnv, InternalBindings } from "./types.ts";
 
 export interface AppDeps {
@@ -76,6 +77,8 @@ export interface AppDeps {
   backup?: BackupOptions;
   /** Pause between the monthly OFF lookups (0 in tests). */
   offLookupGapMs?: number;
+  /** Better Auth's rate limit (on in production; tests switch it on where they check it). */
+  authRateLimit?: boolean;
 }
 
 /** Default request body limit: the largest JSON body is a base64 PDF of up to 10 MB. */
@@ -95,7 +98,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   // Origins a passkey sign-in may come from: the web address and, once an APK is uploaded, the
   // Android app (its signing key) – kept up to date in place, the passkey plugin reads it per request
   const passkeyOrigins = [new URL(env.PUBLIC_URL).origin];
-  const auth = createAuth(db, env, authSecret, passkeyOrigins);
+  const auth = createAuth(db, env, authSecret, passkeyOrigins, { rateLimit: deps.authRateLimit });
   const secrets = new SecretBox(authSecret);
   const ai = new AiService(db, secrets, deps.anthropic);
   const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
@@ -119,6 +122,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const offReports = new OffReportService(db, secrets, new OffWriter(deps.offWriteFetch), deps.offLookupGapMs);
 
   const oauth = oauthUrls(env.PUBLIC_URL);
+  const trustedProxies = proxyList(env.TRUSTED_PROXIES);
   const api = new Hono<AppEnv>()
     // Body limits come first, so no handler reads more than this; the small ones before the default
     .use("/auth/*", publicBodyLimit)
@@ -127,17 +131,18 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     .use(bodyLimitExceptUploads)
     .use(async (c, next) => {
       c.set("db", db);
+      c.set("trustedProxies", trustedProxies);
       // Requests the MCP endpoint makes on behalf of a token's user (never set from outside)
       const internalUser = (c.env as InternalBindings | undefined)?.internalUser;
       if (internalUser) c.set("user", internalUser);
-      else c.set("user", (await auth.api.getSession({ headers: c.req.raw.headers }))?.user ?? null);
+      else c.set("user", (await auth.api.getSession({ headers: clientHeaders(c) }))?.user ?? null);
       await next();
     })
     .get("/health", (c) => c.json({ status: "ok" }))
     // Public: whether the login page offers "create account" (only for the first account), and
     // the configured address – the login page warns when it is opened under another one
     .get("/signup", (c) => c.json({ open: isSignupOpen(db), origin: new URL(env.PUBLIC_URL).origin }))
-    .on(["GET", "POST"], "/auth/*", (c) => auth.handler(withAppOrigin(c.req.raw)))
+    .on(["GET", "POST"], "/auth/*", (c) => auth.handler(withAppOrigin(withClientAddress(c))))
     .route("/measurements", measurementRoutes)
     .route("/foods", foodRoutes(off))
     .route("/off", offRoutes(offReports))

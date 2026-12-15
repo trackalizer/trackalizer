@@ -28,6 +28,7 @@ session secret) lives in `/data`, backups in `/backups`.
    | `TRACKALIZER_BACKUP_PATH` | `/nfs/backups/trackalizer` | Host folder or share for backups (default: named volume `<stack>_trackalizer-backups`) |
    | `USER_UID` / `USER_GID` | `1000` | Owner of the data files (default `1000`) |
    | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
+   | `TRUSTED_PROXIES` | `203.0.113.10` | Optional – reverse proxies outside the local network whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated) |
    | `AUTH_SECRET` | | Optional – generated on first start and stored in the database |
    | `TZ` | `Europe/Berlin` | Time zone |
 
@@ -124,6 +125,9 @@ start.
 4. Uploading the Android app sends about 40 MB in one request. Nginx Proxy Manager allows that
    by default; other proxies may need a larger body limit (nginx: `client_max_body_size 200m;`).
    The proxy must pass `X-Forwarded-For` (NPM does), so the sign-in history shows client IPs.
+   The header only counts when it comes from a local address (the proxy in the same network or
+   Docker network) or from an address in `TRUSTED_PROXIES`; otherwise the server uses the
+   address of the connection. Sign-in limits and the sign-in history use the same address.
 5. The MCP server (System settings → MCP) is "local network only" by default: it relies on the
    proxy running in the local or Docker network and adding the client address as the last
    `X-Forwarded-For` entry (NPM does). The page shows which address the server sees.
