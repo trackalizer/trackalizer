@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Db } from "@trackalizer/db";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { AiService, type AnthropicFactory } from "./ai.ts";
@@ -77,6 +78,18 @@ export interface AppDeps {
   offLookupGapMs?: number;
 }
 
+/** Default request body limit: the largest JSON body is a base64 PDF of up to 10 MB. */
+const MAX_BODY_BYTES = 15 * 1024 * 1024;
+/** Limit for the public endpoints (sign-in, OAuth, MCP). */
+const MAX_PUBLIC_BODY_BYTES = 1024 * 1024;
+/** Uploads with their own, larger limit (set on the route). */
+const LARGE_UPLOADS = new Set(["/api/android", "/api/import/mfp"]);
+
+const limitBody = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: "file_too_large" }, 413) });
+const defaultBodyLimit = limitBody(MAX_BODY_BYTES);
+const publicBodyLimit = limitBody(MAX_PUBLIC_BODY_BYTES);
+const bodyLimitExceptUploads: MiddlewareHandler = (c, next) => (LARGE_UPLOADS.has(c.req.path) ? next() : defaultBodyLimit(c, next));
+
 export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const authSecret = resolveAuthSecret(db, env.AUTH_SECRET, env.DATABASE_PATH);
   // Origins a passkey sign-in may come from: the web address and, once an APK is uploaded, the
@@ -107,6 +120,11 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
 
   const oauth = oauthUrls(env.PUBLIC_URL);
   const api = new Hono<AppEnv>()
+    // Body limits come first, so no handler reads more than this; the small ones before the default
+    .use("/auth/*", publicBodyLimit)
+    .use("/oauth/*", publicBodyLimit)
+    .use("/mcp", publicBodyLimit)
+    .use(bodyLimitExceptUploads)
     .use(async (c, next) => {
       c.set("db", db);
       // Requests the MCP endpoint makes on behalf of a token's user (never set from outside)

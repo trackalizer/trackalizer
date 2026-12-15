@@ -177,6 +177,42 @@ describe("mcp", () => {
     expect(((await (await app.request("/api/tokens/log", session())).json()) as McpLogEntryDto[]).every((e) => e.outcome === "ok")).toBe(true);
   });
 
+  it("keeps refused and oversized requests from growing the log", async () => {
+    const { token } = await createToken("read");
+    const refused = async () => ((await (await app.request("/api/mcp/settings/log", session())).json()) as McpAdminLogDto).entries;
+    const raw = (method: string, auth: string | null, from: string) =>
+      app.request(
+        "/api/mcp",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: {} }),
+        },
+        peer(from),
+      );
+
+    // Refused before the token check: no body read, nothing beyond the HTTP method stored
+    expect((await raw("x".repeat(2 * 1024 * 1024), null, "203.0.113.20")).status).toBe(413);
+    expect((await raw("y".repeat(500_000), null, "203.0.113.20")).status).toBe(403);
+    // Accepted token: method and tool are stored cut
+    await raw("z".repeat(500_000), token, "127.0.0.1");
+    const own = (await (await app.request("/api/tokens/log", session())).json()) as McpLogEntryDto[];
+    expect(own[0]!.method.length).toBeLessThanOrEqual(100);
+    await rpc(token, "tools/call", { name: "t".repeat(5000), arguments: {} });
+    const latest = ((await (await app.request("/api/tokens/log", session())).json()) as McpLogEntryDto[])[0]!;
+    expect(latest.tool!.length).toBeLessThanOrEqual(100);
+
+    // Refused requests from one address: one entry per minute and outcome
+    expect((await rpc(token, "tools/list", {}, "203.0.113.20")).status).toBe(403);
+    expect((await refused()).filter((e) => e.ip === "203.0.113.20")).toEqual([expect.objectContaining({ outcome: "not_local", method: "POST" })]);
+    await app.request("/api/mcp/settings", session("PUT", { access: "any" }));
+    for (let i = 0; i < 3; i++) expect((await rpc(null, "tools/list", {}, "203.0.113.21")).status).toBe(401);
+    expect((await refused()).filter((e) => e.ip === "203.0.113.21")).toHaveLength(1);
+    await app.request("/api/mcp/settings", session("PUT", { access: "off" }));
+    for (let i = 0; i < 3; i++) expect((await rpc(token, "tools/list", {}, "203.0.113.22")).status).toBe(403);
+    expect((await refused()).filter((e) => e.ip === "203.0.113.22")).toHaveLength(1);
+  });
+
   it("refuses tokens of disabled accounts", async () => {
     const { token } = await createToken("read");
     const me = (await (await app.request("/api/users", session())).json()) as { id: string }[];

@@ -20,7 +20,7 @@ import { Hono } from "hono";
 import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
-import { serverToday } from "./goals.ts";
+import { clientToday } from "../today.ts";
 import { refreshStock } from "./stock.ts";
 
 type ItemRow = typeof shoppingItem.$inferSelect;
@@ -162,8 +162,7 @@ export const shoppingRoutes = new Hono<AppEnv>()
   .use(requireUser)
   // The list is shared: everyone's stock is brought up to today first (daily use, reorder reminders)
   .get("/", (c) => {
-    const today = c.req.query("today");
-    refreshStock(c.get("db"), null, today && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : serverToday());
+    refreshStock(c.get("db"), null, clientToday(c.req.query("today")));
     return c.json(shoppingList(c.get("db"), c.get("user")!.id));
   })
   .get("/suggestions", zodValidator("query", shoppingSuggestionQuerySchema), (c) => c.json(shoppingSuggestions(c.get("db"), c.get("user")!.id, c.req.valid("query").q)))

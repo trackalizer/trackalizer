@@ -25,6 +25,18 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   also clears cached data and scheduled reminders; while the app lock is available, screenshots
   are blocked and the recent-apps preview stays blank; the app is excluded from Android backups
   and no longer requests permissions it does not use.
+- **Request size limits:** the server now refuses request bodies above 15 MB (1 MB for sign-in,
+  OAuth and the MCP endpoint) with 413 before reading them. The APK upload (200 MB) and the
+  MyFitnessPal import (30 MB) keep their limits. The MCP log shows only the HTTP method for
+  refused requests.
+- **MCP log:** requests refused before the token check (MCP off, not from the local network,
+  no token, blocked address) are logged once a minute per address, and JSON-RPC method and tool
+  names are cut to 100 characters.
+- **MyFitnessPal import:** an export may unpack to at most 100 MB of CSV files (50 MB per
+  file); larger archives are refused as unrecognised.
+- **Stock, inventory and vehicles:** the day a client sends along (`?today=`) is only used when it
+  is within one day of the server's date; otherwise the server's date applies. The shared
+  stock refresh behind the shopping list can no longer be moved to another day.
 
 ### Fixed
 
