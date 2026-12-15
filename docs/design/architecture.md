@@ -333,7 +333,7 @@ income statements in `depots.md`. Shared by several areas:
   allowlisted and sends 10 unknown tokens (not missing or expired ones) within 60 minutes is refused for 60 minutes after the
   last one (`MCP_BLOCK_*`, computed from the log, so it survives restarts). Requests refused as
   `blocked`, `disabled`, `not_local` or `no_token` are logged once a minute per address and
-  outcome; every `unauthorized` one is kept, the block counts them. `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
+  outcome (a missing address is matched as such, with `IS NULL`); every `unauthorized` one is kept, the block counts them. `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
   (admins; `?refused=1`; plus the addresses blocked now).
 - **Tools:** every feature gets read tools (convention in `CLAUDE.md`); they call the regular API
   routes internally as the token's user (`InternalBindings.internalUser`, set only by the MCP

@@ -67,7 +67,7 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   MyFitnessPal import (30 MB) keep their limits. The MCP log shows only the HTTP method for
   refused requests.
 - **MCP log:** requests refused before the token check (MCP off, not from the local network,
-  no token, blocked address) are logged once a minute per address, and JSON-RPC method and tool
+  no token, blocked address) are logged once a minute per address (requests without one count as one address), and JSON-RPC method and tool
   names are cut to 100 characters.
 - **MyFitnessPal import:** an export may unpack to at most 100 MB of CSV files (50 MB per
   file) and hold at most 300,000 rows and 6 million cells in all its CSV files together; larger

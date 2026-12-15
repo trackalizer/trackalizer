@@ -6,6 +6,7 @@ import type { ApiTokenDto, CreatedApiTokenDto, McpAdminLogDto, McpLogEntryDto, M
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+import { recentlyLogged, writeMcpLog } from "./mcpLog.ts";
 import { isLocalAddress } from "./network.ts";
 
 const env = loadEnv({
@@ -390,5 +391,22 @@ describe("mcp", () => {
     expect(goals.isError).toBe(false);
     const bad = await call(token, "get_nutrition_summary", { from: "2026-11-08", to: "2026-01-01" });
     expect(bad.isError).toBe(true);
+  });
+});
+
+describe("mcp log throttle", () => {
+  it("throttles requests without an address on their own, not with an empty one", () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const now = new Date("2026-12-01T10:00:00Z");
+    const entry = { userAgent: null, method: "POST", outcome: "not_local" as const, status: 403, durationMs: 1 };
+
+    expect(recentlyLogged(db, null, "not_local", now)).toBe(false);
+    writeMcpLog(db, { ...entry, ip: null }, now);
+    expect(recentlyLogged(db, null, "not_local", now)).toBe(true);
+    // An address that is empty text is another sender than one without an address
+    expect(recentlyLogged(db, "", "not_local", now)).toBe(false);
+    expect(recentlyLogged(db, "203.0.113.7", "not_local", now)).toBe(false);
+    expect(recentlyLogged(db, null, "not_local", new Date(now.getTime() + 61_000))).toBe(false);
   });
 });

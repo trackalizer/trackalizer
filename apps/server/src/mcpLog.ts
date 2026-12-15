@@ -7,7 +7,7 @@ import {
   type McpLogEntryDto,
   type McpLogOutcome,
 } from "@trackalizer/shared";
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { isTrustedAddress } from "./network.ts";
 
 export interface McpLogInput {
@@ -82,14 +82,15 @@ export function blockedUntil(db: Db, ip: string | null, allowlist: readonly stri
 
 /**
  * Whether a refused request with this outcome from this address was logged in the last minute:
- * one entry per minute is enough for `blocked`, `disabled`, `not_local` and `no_token`.
+ * one entry per minute is enough for `blocked`, `disabled`, `not_local` and `no_token`. Requests
+ * without an address count as one sender of their own.
  * (`unauthorized` is always logged: blockedUntil counts those entries.)
  */
 export function recentlyLogged(db: Db, ip: string | null, outcome: McpLogOutcome, now = new Date()): boolean {
   return !!db
     .select({ id: mcpLog.id })
     .from(mcpLog)
-    .where(and(eq(mcpLog.ipAddress, ip ?? ""), eq(mcpLog.outcome, outcome), gte(mcpLog.createdAt, new Date(now.getTime() - MINUTE))))
+    .where(and(ip === null ? isNull(mcpLog.ipAddress) : eq(mcpLog.ipAddress, ip), eq(mcpLog.outcome, outcome), gte(mcpLog.createdAt, new Date(now.getTime() - MINUTE))))
     .get();
 }
 
