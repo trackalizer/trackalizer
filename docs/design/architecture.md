@@ -152,7 +152,8 @@ income statements in `depots.md`. Shared by several areas:
   IPv4 inside IPv6 unwrapped; link-local is refused even where the local network is allowed) and
   the connection pinned to the checked address (undici `Agent` with its own `lookup`); redirects
   are followed by hand (at most 3, each checked again) and the body is capped while it is read
-  (`limitBody`). `isLocalAddress` stays the inbound check (`X-Forwarded-For`, MCP access).
+  (`limitBody`, also used for the fixed sources: waste platforms, prices, Open Food Facts, 10 MB
+  each; Paperless 50 MB for JSON, the PDF download at its own limit). `isLocalAddress` stays the inbound check (`X-Forwarded-For`, MCP access).
 
 ## Auth and secret
 

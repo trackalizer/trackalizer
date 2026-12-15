@@ -1,4 +1,5 @@
 import type { FoodUnit, Nutrients, Serving } from "@trackalizer/shared";
+import { limitBody } from "./network.ts";
 
 /** A product from Open Food Facts, reduced to what Trackalizer stores. */
 export interface OffProduct {
@@ -137,6 +138,9 @@ export function mapProduct(raw: RawProduct, lang: "de" | "en"): OffProduct | nul
 }
 
 /** Client for the public Open Food Facts APIs (read only). */
+/** Upper limit for an answer (a search page with its products). */
+const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+
 export class OpenFoodFacts {
   #fetch: Fetch;
   constructor(fetchImpl: Fetch = fetch) {
@@ -156,7 +160,7 @@ export class OpenFoodFacts {
     // The product API answers 404 for unknown barcodes, with a JSON body.
     if (!res.ok && res.status !== 404) throw new OffUnavailableError(`Open Food Facts answered ${res.status}`);
     try {
-      return await res.json();
+      return await limitBody(res, MAX_RESPONSE_BYTES).json();
     } catch {
       throw new OffUnavailableError("Open Food Facts sent no JSON");
     }

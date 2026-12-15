@@ -7,6 +7,11 @@ import { addDays, isValidTimeZone, localDateTime, SET_POSITIONS, weekdayIndex, W
  * Repetition rules beyond that keep only the first occurrence.
  */
 
+/** Events read from one calendar at most (series, single ones and changed occurrences together). */
+export const MAX_ICS_EVENTS = 20_000;
+/** Excluded dates kept per series. */
+export const MAX_ICS_EXDATES = 2_000;
+
 export interface IcsEvent {
   uid: string;
   title: string;
@@ -136,7 +141,8 @@ export function parseIcs(text: string, timeZone: string): IcsEvent[] {
     } else if (current && p.name === "BEGIN") depth++;
     else if (current && p.name === "END" && p.value.toUpperCase() !== "VEVENT") depth--;
     else if (current && p.name === "END") {
-      const parsed = buildEvent(current, timeZone, events.length + overrides.length);
+      // Beyond the limit, further events are left out
+      const parsed = events.length + overrides.length < MAX_ICS_EVENTS ? buildEvent(current, timeZone, events.length + overrides.length) : null;
       if (parsed) {
         if (parsed.recurrenceId) overrides.push({ uid: parsed.event.uid, recurrenceId: parsed.recurrenceId, event: parsed.event });
         else events.push(parsed.event);
@@ -144,10 +150,16 @@ export function parseIcs(text: string, timeZone: string): IcsEvent[] {
       current = null;
     } else if (current && depth === 0) current.push(p);
   }
-  // A changed occurrence: left out of its series, kept as an event of its own
+  // A changed occurrence: left out of its series, kept as an event of its own (series by UID,
+  // their excluded dates as sets – linear in the number of overrides)
+  const series = new Map<string, { event: IcsEvent; exdates: Set<string> }>();
+  for (const e of events) if (!series.has(e.uid)) series.set(e.uid, { event: e, exdates: new Set(e.exdates) });
   for (const o of overrides) {
-    const series = events.find((e) => e.uid === o.uid);
-    if (series && !series.exdates.includes(o.recurrenceId)) series.exdates.push(o.recurrenceId);
+    const s = series.get(o.uid);
+    if (s && s.exdates.size < MAX_ICS_EXDATES && !s.exdates.has(o.recurrenceId)) {
+      s.exdates.add(o.recurrenceId);
+      s.event.exdates.push(o.recurrenceId);
+    }
     events.push({ ...o.event, uid: `${o.uid}#${o.recurrenceId}` });
   }
   return events;
@@ -177,7 +189,7 @@ function buildEvent(props: Prop[], timeZone: string, index: number): { event: Ic
   for (const p of props.filter((x) => x.name === "EXDATE")) {
     for (const v of p.value.split(",")) {
       const local = toLocal({ ...p, value: v }, timeZone);
-      if (local) exdates.push(start.allDay ? local.value.slice(0, 10) : local.value);
+      if (local && exdates.length < MAX_ICS_EXDATES) exdates.push(start.allDay ? local.value.slice(0, 10) : local.value);
     }
   }
   const recurrenceIdProp = get("RECURRENCE-ID");

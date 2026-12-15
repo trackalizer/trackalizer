@@ -215,10 +215,15 @@ export class PaperlessService {
    */
   async pdf(userId: string, id: number, maxBytes = 15 * 1024 * 1024): Promise<string | null> {
     await this.document(userId, id);
-    const res = await this.#request(userId, `/documents/${id}/download/`);
+    const res = await this.#request(userId, `/documents/${id}/download/`, {}, maxBytes);
     if (!/pdf/i.test(res.headers.get("content-type") ?? "")) return null;
-    const bytes = Buffer.from(await res.arrayBuffer());
-    return bytes.length > maxBytes ? null : bytes.toString("base64");
+    try {
+      // The body ends once it passes maxBytes
+      return Buffer.from(await res.arrayBuffer()).toString("base64");
+    } catch (err) {
+      if (err instanceof OutboundError && err.code === "too_large") return null;
+      throw new PaperlessError("paperless_unreachable");
+    }
   }
 
   /** One document with its whole OCR text. */

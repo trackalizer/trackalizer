@@ -2,9 +2,12 @@ import { portfolio, securityDividend, securityPrice, type Db } from "@trackalize
 import { outcomeOf, writeJobRun } from "./jobLog.ts";
 import { allPrices, announcedDividends, depotTransactions } from "./portfolios.ts";
 import { anchorFetchedPrices, holdings, MICRO, priceChecks, splitRatios, unadjustedPrice, type PriceCheckDto, type SecurityDataSettings } from "@trackalizer/shared";
+import { limitBody } from "./network.ts";
 import { getSetting, setSetting } from "./settings.ts";
 import { and, eq, gte, max } from "drizzle-orm";
 
+/** Upper limit for an answer of a price or dividend source. */
+const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 /** Daily prices are fetched after the evening close of Lang & Schwarz (23:00), Berlin time. */
 const FETCH_AFTER = "23:15";
 const CHECK_INTERVAL_MS = 15 * 60_000;
@@ -215,7 +218,7 @@ export class PriceService {
         }
         throw new Error(networkError(e));
       }
-      if (res.ok) return res;
+      if (res.ok) return limitBody(res, MAX_RESPONSE_BYTES);
       if (attempt < 2 && (res.status === 429 || res.status >= 500)) {
         await sleep(RETRY_DELAY_MS);
         continue;

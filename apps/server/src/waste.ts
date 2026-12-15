@@ -1,5 +1,6 @@
 import type { WasteConfig, WasteNextDto, WasteProviderDto } from "@trackalizer/shared";
 import { parseIcs } from "./ics.ts";
+import { limitBody } from "./network.ts";
 import { adkDriver } from "./waste/adk.ts";
 import { WASTE_CATALOG, type WastePlatform } from "./waste/catalog.ts";
 
@@ -25,6 +26,8 @@ export class WasteError extends Error {}
 
 const TIMEOUT_MS = 30_000;
 const USER_AGENT = "Trackalizer (waste collection dates)";
+/** Upper limit for an answer of a waste platform. */
+const MAX_BYTES = 10 * 1024 * 1024;
 
 /** HTTP for the drivers: timeouts, errors as `waste_unreachable`. */
 export class WasteHttp {
@@ -46,11 +49,16 @@ export class WasteHttp {
     }
     const redirect = init.redirect === "manual" && res.status >= 300 && res.status < 400;
     if (!res.ok && !redirect) throw new WasteError("waste_unreachable");
-    return res;
+    return limitBody(res, MAX_BYTES);
   }
 
   async text(url: string, init?: RequestInit): Promise<string> {
-    return (await this.request(url, init)).text();
+    const res = await this.request(url, init);
+    try {
+      return await res.text();
+    } catch {
+      throw new WasteError("waste_unreachable");
+    }
   }
 
   async json<T = unknown>(url: string, init?: RequestInit): Promise<T> {

@@ -175,11 +175,14 @@ export class OutboundError extends Error {
  * decompression) arrived, instead of being buffered whole.
  */
 export function limitBody(res: Response, maxBytes: number): Response {
-  if (!res.body) return res;
-  const reader = res.body.getReader();
+  const source = res.body;
+  if (!source) return res;
+  // The source is only locked once the body is read (an unread redirect answer stays untouched)
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let seen = 0;
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
+      reader ??= source.getReader();
       const { done, value } = await reader.read();
       if (done) return controller.close();
       seen += value.byteLength;
@@ -189,7 +192,8 @@ export function limitBody(res: Response, maxBytes: number): Response {
       }
       controller.enqueue(value);
     },
-    cancel: (reason) => reader.cancel(reason),
+    // Best effort: a source that is gone already needs no cancelling
+    cancel: (reason) => (reader ? reader.cancel(reason) : source.cancel(reason)).catch(() => undefined),
   });
   return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }

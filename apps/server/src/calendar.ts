@@ -499,8 +499,13 @@ export class CalendarService {
     if (!res.ok) throw new CalendarError("calendar_unreachable");
     const length = Number(res.headers.get("content-length") ?? 0);
     if (length > MAX_ICS_BYTES) throw new CalendarError("calendar_too_large");
-    const text = await res.text();
-    if (text.length > MAX_ICS_BYTES) throw new CalendarError("calendar_too_large");
+    // Read as a stream: safeFetch ends the body once it passes MAX_ICS_BYTES
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (err) {
+      throw new CalendarError(err instanceof OutboundError && err.code === "too_large" ? "calendar_too_large" : "calendar_unreachable");
+    }
     if (!text.includes("BEGIN:VCALENDAR")) throw new CalendarError("calendar_not_ics");
     return text;
   }

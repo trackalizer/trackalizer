@@ -246,6 +246,49 @@ describe("Contacts and calendar", () => {
     expect((await send("DELETE", `/api/calendar/calendars/${local!.id}`)).status).toBe(409);
   });
 
+  it("stops reading a subscription once it is larger than allowed", async () => {
+    let pulled = 0;
+    const chunk = new Uint8Array(1024 * 1024).fill(65);
+    const huge: typeof fetch = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (++pulled > 50) controller.close();
+            else controller.enqueue(chunk);
+          },
+        }),
+        { headers: { "content-type": "text/calendar" } },
+      );
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const { app } = createApp(db, env, { calendarFetch: huge });
+    const res = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://track.example.org" },
+      body: JSON.stringify({ email: "cal@example.com", password: "a-very-secure-password", name: "Test" }),
+    });
+    const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json" };
+    const sub = (await (
+      await app.request("/api/calendar/calendars", { method: "POST", headers, body: JSON.stringify({ kind: "subscription", name: "Groß", color: "blue", url: "https://big.example.org/a.ics", timeZone: TZ }) })
+    ).json()) as CalendarDto;
+    expect(sub).toMatchObject({ events: 0, syncError: "calendar_too_large" });
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it("parses many changed occurrences in linear time", () => {
+    const lines = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:s@x", "DTSTART:20260101T100000Z", "RRULE:FREQ=DAILY", "SUMMARY:Serie", "END:VEVENT"];
+    for (let i = 0; i < 70_000; i++) {
+      const at = new Date(Date.UTC(2026, 0, 1, 10) + i * 86_400_000).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+      lines.push("BEGIN:VEVENT", "UID:s@x", `RECURRENCE-ID:${at}`, `DTSTART:${at}`, "SUMMARY:Geändert", "END:VEVENT");
+    }
+    lines.push("END:VCALENDAR");
+    const started = Date.now();
+    const events = parseIcs(lines.join("\r\n"), TZ);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(events.length).toBeLessThanOrEqual(20_000);
+    expect(events[0]).toMatchObject({ uid: "s@x" });
+  });
+
   it("subscribes to local addresses only for admins, in any spelling", async () => {
     const seen: string[] = [];
     const server = createServer((req, res) => {
