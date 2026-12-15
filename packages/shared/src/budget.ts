@@ -484,6 +484,10 @@ export interface CsvMapping {
   skip?: { column: string; contains: string[] }[];
   /** Rows whose column contains one of the texts are transfers between own accounts. */
   transfer?: { column: string; contains: string[] };
+}
+
+/** A built-in preset's mapping: may also pull fields out of one text column (fixed patterns in code). */
+export interface CsvPresetMapping extends CsvMapping {
   /** Regular expressions (first group) to pull counterparty and purpose out of one text column. */
   extract?: { column: string; counterparty?: string; purpose?: string };
 }
@@ -505,14 +509,14 @@ export const csvMappingSchema: z.ZodType<CsvMapping> = z.object({
   keep: z.array(z.object({ column: z.string().max(100), values: z.array(z.string().max(100)).max(20) })).max(5).optional(),
   skip: z.array(z.object({ column: z.string().max(100), contains: z.array(z.string().max(100)).max(20) })).max(5).optional(),
   transfer: z.object({ column: z.string().max(100), contains: z.array(z.string().max(100)).max(20) }).optional(),
-  extract: z.object({ column: z.string().max(100), counterparty: z.string().max(300).optional(), purpose: z.string().max(300).optional() }).optional(),
+  // No `extract`: text patterns exist only in the built-in presets; an `extract` sent along is dropped
 });
 
 export interface CsvPreset {
   id: string;
   /** Headers (lower case) that identify the format. */
   detect: string[];
-  mapping: CsvMapping;
+  mapping: CsvPresetMapping;
 }
 
 /**
@@ -691,6 +695,16 @@ export function detectPreset(rows: string[][]): { preset: CsvPreset; headerRow: 
   return null;
 }
 
+/**
+ * The built-in preset a mapping came from (the client got it with a detected file and may send it
+ * back, without its text patterns): the same mapping apart from `extract`.
+ */
+export function presetOfMapping(m: CsvMapping): CsvPreset | null {
+  const key = (x: CsvMapping) => JSON.stringify(Object.entries(x).filter(([k, v]) => k !== "extract" && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+  const want = key(m);
+  return CSV_PRESETS.find((p) => key(p.mapping) === want) ?? null;
+}
+
 /** Headers a mapping needs to find its header row. */
 export const mappingHeaders = (m: CsvMapping) => [m.date, m.amount ?? m.debit ?? "", ...(m.amount ? [] : [m.credit ?? ""])].filter(Boolean);
 
@@ -746,7 +760,7 @@ export interface CsvParseResult {
 }
 
 /** Applies a mapping to the rows below `headerRow`. */
-export function mapRows(rows: string[][], headerRow: number, m: CsvMapping): CsvParseResult {
+export function mapRows(rows: string[][], headerRow: number, m: CsvPresetMapping): CsvParseResult {
   const headers = rows[headerRow] ?? [];
   const index = new Map<string, number>();
   headers.forEach((h, i) => {

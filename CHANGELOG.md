@@ -18,6 +18,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Bank CSV import:** a column mapping sent with an import no longer carries text patterns; only
+  the built-in bank presets pull counterparty and purpose out of one text column.
 - **Instance settings:** only admins see the MCP address allowlist and the Polar client ID; a
   price fetch on demand runs at most once in five minutes; the package size of another account's
   own food can no longer be changed (cached Open Food Facts products stay open to everyone).

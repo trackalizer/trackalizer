@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
-import type { BudgetAccountDto, BudgetAssetDto, BudgetBookingDto, BudgetCategoryDto, BudgetLimitsDto, BudgetMonthDto, BudgetNetWorthDto, BudgetRuleDto, VehicleDetailDto } from "@trackalizer/shared";
+import { CSV_PRESETS, type BudgetAccountDto, type BudgetAssetDto, type BudgetBookingDto, type BudgetCategoryDto, type BudgetLimitsDto, type BudgetMonthDto, type BudgetNetWorthDto, type BudgetRuleDto, type VehicleDetailDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
@@ -324,6 +324,34 @@ describe("budget", () => {
     // Later imports leave it alone
     const next = Buffer.from([header, line("06.12.2025", "Shop", "-10,00", "653,57")].join("\n")).toString("base64");
     expect(await json(send("POST", `/api/budget/accounts/${vb.id}/import`, { data: next }))).toMatchObject({ added: 1, openingBalance: null });
+  });
+
+  it("takes no text patterns from a column mapping of the request", async () => {
+    const card = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Karte" }));
+    const cell = `${"a".repeat(39)}!`;
+    const data = Buffer.from(`Datum;Text;Betrag\n01.11.2026;${cell};-1,00\n`).toString("base64");
+    const mapping = { date: "Datum", dateFormat: "dmy", amount: "Betrag", decimal: "comma", counterparty: ["Text"], purpose: [], extract: { column: "Text", counterparty: "^(a+)+$" } };
+    const start = performance.now();
+    const res = await send("POST", `/api/budget/accounts/${card.id}/import`, { data, mapping, dryRun: false });
+    expect(performance.now() - start).toBeLessThan(100);
+    expect(res.status).toBe(201);
+    // The next file is read with the saved mapping, still without patterns
+    const start2 = performance.now();
+    expect(await json(send("POST", `/api/budget/accounts/${card.id}/import`, { data }))).toMatchObject({ format: "custom", duplicates: 1 });
+    expect(performance.now() - start2).toBeLessThan(100);
+  });
+
+  it("reads a built-in preset's mapping sent in a request as that preset, with its text patterns", async () => {
+    const giro = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro" }));
+    const data = Buffer.from(
+      [
+        '"Buchungstag";"Wertstellung (Valuta)";"Vorgang";"Buchungstext";"Umsatz in EUR";',
+        '"03.11.2026";"03.11.2026";"Lastschrift / Belastung";"Empfänger: Stadtwerke Musterstadt Kto/IBAN: DE2 BLZ/BIC: X Buchungstext: Abschlag 11 Ref. ABC";"-39,95";',
+      ].join("\n"),
+    ).toString("base64");
+    const { extract: _, ...mapping } = CSV_PRESETS.find((p) => p.id === "comdirect")!.mapping;
+    expect(await json(send("POST", `/api/budget/accounts/${giro.id}/import`, { data, mapping, dryRun: false }))).toMatchObject({ format: "comdirect", added: 1 });
+    expect((await get<BudgetBookingDto[]>(`/api/budget/bookings?accountId=${giro.id}`)).map((b) => [b.counterparty, b.purpose])).toEqual([["Stadtwerke Musterstadt", "Abschlag 11"]]);
   });
 
   it("asks for a column mapping when no bank preset fits, and remembers it", async () => {

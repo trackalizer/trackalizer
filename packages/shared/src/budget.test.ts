@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shiftMonth, securitiesFee, detectPreset, openingFromBalances, mapRows, matchRule, monthEnd, parseAmount, parseCsv, parseDate, ruleSuggestions, suggestRuleText, type RuleLike } from "./budget.ts";
+import { csvMappingSchema, shiftMonth, securitiesFee, detectPreset, openingFromBalances, mapRows, matchRule, monthEnd, parseAmount, parseCsv, parseDate, ruleSuggestions, suggestRuleText, type RuleLike } from "./budget.ts";
 
 const parse = (text: string) => {
   const rows = parseCsv(text);
@@ -105,6 +105,11 @@ describe("bank presets", () => {
       ].join("\n"),
     );
     expect(vb).toMatchObject({ id: "volksbank", bookings: [{ counterparty: "Vermieter", counterpartyIban: "DE88", amount: -75000, purpose: "Miete November" }], openingBalance: 85000 });
+  });
+
+  it("drops text patterns from a mapping sent in a request", () => {
+    const parsed = csvMappingSchema.parse({ date: "Datum", dateFormat: "dmy", amount: "Betrag", decimal: "comma", counterparty: [], purpose: [], extract: { column: "Text", counterparty: "(.+)" } });
+    expect(parsed).not.toHaveProperty("extract");
   });
 
   it("comdirect: counterparty and purpose out of one text", () => {

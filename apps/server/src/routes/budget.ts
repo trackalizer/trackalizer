@@ -32,6 +32,7 @@ import {
   detectPreset,
   findHeaderRow,
   mappingHeaders,
+  presetOfMapping,
   mapRows,
   matchRule,
   monthEnd,
@@ -340,6 +341,12 @@ function parseFile(text: string, account: AccountRow, mapping?: CsvMapping): Par
   if (!rows.length) return { error: "csv_empty" };
   const saved = account.csvFormat === "custom" && account.csvMapping ? csvMappingSchema.safeParse(account.csvMapping) : null;
   const custom = mapping ?? (saved?.success ? saved.data : undefined);
+  // A preset's mapping sent back (or saved earlier) is read as that preset, with its text patterns
+  const preset = custom ? presetOfMapping(custom) : null;
+  if (preset) {
+    const headerRow = findHeaderRow(rows, preset.detect);
+    if (headerRow >= 0) return { status: "ok", format: preset.id, mapping: preset.mapping, ...mapRows(rows, headerRow, preset.mapping) };
+  }
   if (custom) {
     const headerRow = findHeaderRow(rows, mappingHeaders(custom));
     if (headerRow >= 0) return { status: "ok", format: "custom", mapping: custom, ...mapRows(rows, headerRow, custom) };
