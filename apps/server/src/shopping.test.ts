@@ -1,11 +1,12 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, runMigrations, shoppingItem } from "@trackalizer/db";
-import { inShop, type AddShoppingItemDto, type LedgerDetailDto, type ShopDto, type ShoppingListDto, type ShoppingSuggestionDto } from "@trackalizer/shared";
+import { createDb, runMigrations, shoppingItem, stockItem } from "@trackalizer/db";
+import { inShop, type AddShoppingItemDto, type FoodDto, type StockDetailDto, type LedgerDetailDto, type ShopDto, type ShoppingListDto, type ShoppingSuggestionDto } from "@trackalizer/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
+import { serverToday } from "./routes/goals.ts";
 import { loadEnv } from "./env.ts";
 
 const env = loadEnv({
@@ -73,6 +74,27 @@ describe("shopping list", () => {
     mine = await me.get<ShoppingListDto>("/api/shopping");
     expect(mine.items.find((i) => i.name === "Zahnpasta")!.shopIds).toEqual([]);
     expect((await me.send("POST", "/api/shopping/items", { name: "Seife", shopIds: [dm.id] })).status).toBe(404);
+  });
+
+  it("brings the shared stock up to the server's day, not to a day the client made up", async () => {
+    const { db, me, partner } = await setup();
+    const food = (await (
+      await me.send("POST", "/api/foods", { name: "Hundefutter", unit: "g", nutrients: { energyKcal: 350, fat: null, saturatedFat: null, carbs: null, sugar: null, fiber: null, protein: null, salt: null }, packageAmount: 12000 })
+    ).json()) as FoodDto;
+    const today = serverToday();
+    const stock = (await (await me.send("POST", "/api/stock", { foodId: food.id, quantity: 1, date: today })).json()) as StockDetailDto;
+    await me.send("PUT", `/api/stock/${stock.id}/settings?today=${today}`, { minQuantity: null, listName: "Hundefutter", dailyUse: 0.025, reorderDays: 10 });
+    const row = () => db.select({ quantity: stockItem.quantity, usedThrough: stockItem.usedThrough }).from(stockItem).where(eq(stockItem.id, stock.id)).get();
+
+    await partner.get("/api/shopping");
+    const plain = row();
+    for (const day of ["9999-12-31", "2026-02-30", "2000-01-01"]) {
+      await partner.get(`/api/shopping?today=${day}`);
+      expect(row(), day).toEqual(plain);
+    }
+    // The own lists clamp the day as well
+    await me.get(`/api/stock/${stock.id}?today=9999-12-31`);
+    expect(row()).toEqual(plain);
   });
 
   it("suggests items bought before that are not on the list", async () => {

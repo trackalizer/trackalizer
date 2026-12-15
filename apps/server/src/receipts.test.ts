@@ -25,10 +25,20 @@ import type {
   StockItemDto,
   StockTakeDto,
 } from "@trackalizer/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnthropicFactory } from "./ai.ts";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+
+/** The server's day as the routes see it (null = the real one); tests move it with their `?today=`. */
+const clock = vi.hoisted(() => ({ day: null as string | null }));
+vi.mock("./routes/goals.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./routes/goals.ts")>();
+  return { ...actual, serverToday: () => clock.day ?? actual.serverToday() };
+});
+afterEach(() => {
+  clock.day = null;
+});
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -434,23 +444,23 @@ describe("receipts", () => {
       send("POST", "/api/foods", { name: "Hundefutter", unit: "g", nutrients: { energyKcal: 350, fat: null, saturatedFat: null, carbs: null, sugar: null, fiber: null, protein: null, salt: null }, packageAmount: 12000 }),
     );
     const stock = await json<StockDetailDto>(send("POST", "/api/stock", { foodId: food.id, quantity: 1, date: "2026-11-01" }));
-    const open = async (today: string) => (await get<ShoppingListDto>(`/api/shopping?today=${today}`)).items.filter((i) => !i.checkedAt);
+    const open = async (today: string) => (await get<ShoppingListDto>(`/api/shopping?today=${(clock.day = today)}`)).items.filter((i) => !i.checkedAt);
 
     // 300 g a day of a 12 kg bag, from tomorrow on; on the list 10 days before it runs out
-    const set = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}/settings?today=2026-11-01`, { minQuantity: null, listName: "Hundefutter", dailyUse: 0.025, reorderDays: 10 }));
+    const set = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}/settings?today=${(clock.day = "2026-11-01")}`, { minQuantity: null, listName: "Hundefutter", dailyUse: 0.025, reorderDays: 10 }));
     expect(set).toMatchObject({ quantity: 1, dailyUse: 0.025, reorderDays: 10, usePerDay: 0.025, useSource: "fixed", daysLeft: 40, runsOut: "2026-12-11" });
 
     // Ten days later: 0.25 packs booked as one daily line, added to on the next day
-    let item = await get<StockDetailDto>(`/api/stock/${stock.id}?today=2026-11-11`);
+    let item = await get<StockDetailDto>(`/api/stock/${stock.id}?today=${(clock.day = "2026-11-11")}`);
     expect(item).toMatchObject({ quantity: 0.75, daysLeft: 30 });
-    item = await get<StockDetailDto>(`/api/stock/${stock.id}?today=2026-11-12`);
+    item = await get<StockDetailDto>(`/api/stock/${stock.id}?today=${(clock.day = "2026-11-12")}`);
     expect(item.quantity).toBe(0.725);
     expect(item.moves.map((m) => [m.kind, m.date, m.change])).toEqual([
       ["daily", "2026-11-12", -0.275],
       ["count", "2026-11-01", 1],
     ]);
     // A settings save of an older app (without daily use) keeps it
-    await send("PUT", `/api/stock/${stock.id}/settings?today=2026-11-12`, { minQuantity: null, listName: "Hundefutter" });
+    await send("PUT", `/api/stock/${stock.id}/settings?today=${(clock.day = "2026-11-12")}`, { minQuantity: null, listName: "Hundefutter" });
     expect(await open("2026-11-12")).toEqual([]);
 
     // The shopping list brings the stock up to its day: 10 days left → on the list, once
@@ -459,14 +469,14 @@ describe("receipts", () => {
     expect(await open("2026-12-02")).toEqual([]);
 
     // A new bag (counted up) lasts long enough again; the next run-down lists it again
-    const counted = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}?today=2026-12-02`, { quantity: 1.2, date: "2026-12-02" }));
+    const counted = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}?today=${(clock.day = "2026-12-02")}`, { quantity: 1.2, date: "2026-12-02" }));
     expect(counted).toMatchObject({ quantity: 1.2, daysLeft: 48 });
     expect(counted.moves[0]).toMatchObject({ kind: "count" });
     expect(await open("2027-01-08")).toEqual([]);
     expect((await open("2027-01-09")).map((i) => i.name)).toEqual(["Hundefutter"]);
 
     // Without a fixed use it is measured from the history
-    const measured = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}/settings?today=2027-01-09`, { minQuantity: null, listName: "", dailyUse: null, reorderDays: null }));
+    const measured = await json<StockDetailDto>(send("PUT", `/api/stock/${stock.id}/settings?today=${(clock.day = "2027-01-09")}`, { minQuantity: null, listName: "", dailyUse: null, reorderDays: null }));
     expect(measured).toMatchObject({ dailyUse: null, useSource: "measured" });
     expect(measured.usePerDay).toBeCloseTo(0.025, 3);
   });

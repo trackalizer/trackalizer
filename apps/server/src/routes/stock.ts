@@ -23,6 +23,7 @@ import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 import { visibleTo } from "./foods.ts";
 import { serverToday } from "./goals.ts";
+import { clientToday } from "../today.ts";
 import { lineState, priceList } from "./receipts.ts";
 
 type ItemRow = typeof stockItem.$inferSelect;
@@ -225,8 +226,8 @@ export function addReceiptToStock(tx: Db | Tx, me: string, receiptId: string, da
 
 const ownItem = (db: Db, me: string, id: string) => db.select().from(stockItem).where(and(eq(stockItem.id, id), eq(stockItem.userId, me))).get();
 
-/** The client's day when it sends one (`?today=`), else the server's. */
-const dayOf = (q: string | undefined) => (q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : serverToday());
+/** The client's day when it sends one (`?today=`, near the server's), else the server's. */
+const dayOf = clientToday;
 
 export const stockRoutes = new Hono<AppEnv>()
   .use(requireUser)

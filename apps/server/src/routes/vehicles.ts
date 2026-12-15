@@ -21,7 +21,7 @@ import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 import { tripFields, vehicleDetail, listVehicles } from "../vehicles.ts";
-import { serverToday } from "./goals.ts";
+import { clientToday } from "../today.ts";
 
 type VehicleRow = typeof vehicle.$inferSelect;
 // Helpers take any route's context (the middleware chain refines the type per route)
@@ -30,11 +30,8 @@ type Ctx = Context<any, any, any>;
 const dbOf = (c: Ctx) => c.get("db") as Db;
 const meOf = (c: Ctx) => (c.get("user") as { id: string }).id;
 
-/** The client's day when it sends one (`?today=`), else the server's. */
-const dayOf = (c: Ctx) => {
-  const q = c.req.query("today");
-  return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : serverToday();
-};
+/** The client's day when it sends one (`?today=`, near the server's), else the server's. */
+const dayOf = (c: Ctx) => clientToday(c.req.query("today"));
 
 const ownVehicle = (db: Db, userId: string, id: string) => db.select().from(vehicle).where(and(eq(vehicle.id, id), eq(vehicle.userId, userId))).get();
 
