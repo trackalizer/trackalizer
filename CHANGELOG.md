@@ -44,7 +44,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   address of the port (default `0.0.0.0` as before; `127.0.0.1` is recommended when the reverse
   proxy runs on the same host). `USER_UID=0` or `USER_GID=0` now stops the start with a message.
 - **File permissions:** the database, its WAL files and the backups are now readable for their
-  owner only, and the container makes `/data` and an existing database private on start. A run
+  owner only, and the container makes `/data` and an existing database private on start (it
+  changes the owner of the database files themselves only, never through a link or into a
+  folder). A run
   also removes snapshot files left next to the database by an interrupted backup.
 - **Android app signing:** a release build of the app now requires your own signing key and stops
   with an error without it. Uploading an APK under System → App only accepts the Trackalizer

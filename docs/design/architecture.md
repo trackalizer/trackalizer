@@ -370,7 +370,9 @@ Database, sidecar files, snapshots and backups are owner-only (0600): the server
 `umask 077` on start, and the database file, the snapshot files and the backup copy are also
 created with that mode explicitly. A run first removes snapshot files that a killed run left next
 to the database. The container entrypoint restricts `/data` (0700) and existing database files
-(0600) on every start, skipping symlinks.
+(0600) on every start, skipping symlinks. Started as root, it hands the database files (and the
+secret file of early versions) to `USER_UID:USER_GID` the same way: regular files only, with
+`chown -h` and never recursively, so a link or a directory with a matching name stays as it is.
 
 `BACKUP_PATH` may be a network share mounted `hard` (NFS), where every access blocks while the
 server behind it is down. better-sqlite3's `backup()` opens and writes its target synchronously

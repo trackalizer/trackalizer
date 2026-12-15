@@ -23,6 +23,16 @@ restrict_data() {
     [ -z "$failed" ] || echo "Note: cannot make /data and the database files private – check their permissions on the host" >&2
 }
 
+# Hands what Trackalizer owns in /data to USER_UID:USER_GID: the database files (and the secret
+# file of early versions). Regular files only, never through a link and never into a directory.
+own_data() {
+    for path in /data/trackalizer.db* /data/.auth-secret; do
+        if [ -f "$path" ] && [ ! -L "$path" ] && [ "$(stat -c %u:%g "$path")" != "$1:$2" ]; then
+            chown -h "$1:$2" "$path"
+        fi
+    done
+}
+
 if [ "$(id -u)" = "0" ]; then
     uid="${USER_UID:-1000}"
     gid="${USER_GID:-1000}"
@@ -40,13 +50,7 @@ if [ "$(id -u)" = "0" ]; then
     if [ "$(stat -c %u:%g /data)" != "$uid:$gid" ]; then
         chown "$uid:$gid" /data  # the folder only, not what is inside
     fi
-    # Only what Trackalizer owns: the database files (and the secret file of early versions)
-    for path in /data/trackalizer.db* /data/.auth-secret; do
-        [ -e "$path" ] || continue
-        if [ -n "$(find "$path" \( ! -user "$uid" -o ! -group "$gid" \) -print -quit)" ]; then
-            chown -R "$uid:$gid" "$path"
-        fi
-    done
+    own_data "$uid" "$gid"
     restrict_data
     # Backups may live on a network share where root cannot change owners (NFS
     # root_squash) – then the share itself has to allow writing for USER_UID.
