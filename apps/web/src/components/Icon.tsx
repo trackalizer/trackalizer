@@ -44,7 +44,7 @@ import monitorWeight from "@material-symbols/svg-400/outlined/monitor_weight.svg
 import edit from "@material-symbols/svg-400/outlined/edit.svg?raw";
 import calculate from "@material-symbols/svg-400/outlined/calculate.svg?raw";
 import monitoring from "@material-symbols/svg-400/outlined/monitoring.svg?raw";
-import backup from "@material-symbols/svg-400/outlined/backup.svg?raw";
+import backup from "@material-symbols/svg-400/outlined/cloud_upload.svg?raw"; // "backup" was renamed in 0.50
 import star from "@material-symbols/svg-400/outlined/star.svg?raw";
 import starFill from "@material-symbols/svg-400/outlined/star-fill.svg?raw";
 import grocery from "@material-symbols/svg-400/outlined/grocery.svg?raw";
