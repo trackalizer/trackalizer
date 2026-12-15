@@ -107,7 +107,10 @@ Trackalizer backs up its database by itself. Set it up in the web interface unde
 
 ::: danger Backups are confidential
 A backup contains everything: your data, the password hashes and the session secret. Do not share
-the folder. If you set `AUTH_SECRET` yourself, keep that value safe as well.
+the folder and keep it private: Trackalizer creates the database and the backups readable for
+their owner only, and the folder itself (or the share on your NAS) should not be readable for
+other users either, for example with `chmod 700`. If you set `AUTH_SECRET` yourself, keep that
+value safe as well.
 :::
 
 On a network share, the user `USER_UID` (default 1000) must be allowed to write. If that fails,

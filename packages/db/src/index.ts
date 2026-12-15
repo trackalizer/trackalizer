@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -12,7 +12,12 @@ export { schema };
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "../migrations");
 
 export function createDb(path: string) {
-  if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true });
+  if (path !== ":memory:") {
+    // The database holds password hashes, sessions and the auth secret: a new file (and folder) is
+    // readable by its owner only. SQLite gives the -wal and -shm files the same mode.
+    mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
+    closeSync(openSync(path, "a", 0o600));
+  }
   const sqlite = new Database(path);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");

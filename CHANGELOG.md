@@ -18,8 +18,16 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Docker build:** a locally built image no longer picks up development databases, `.env` files,
   Android keystores or APKs from anywhere in the source tree.
 
+### Changed
+
+- **File permissions:** the database, its WAL files and the backups are now readable for their
+  owner only, and the container makes `/data` and an existing database private on start. A run
+  also removes snapshot files left next to the database by an interrupted backup.
+
 ### Upgrade notes
 
+- Backups written by earlier versions keep their permissions. Make the backup folder private
+  (e.g. `chmod 700` on it, or `chmod 600` on the existing `trackalizer-*.db.gz` files).
 - Backups are now first written next to the database before they are copied to `/backups`, so
   `/data` needs free space of about the database size.
 

@@ -19,6 +19,10 @@ import { getSetting, setSetting } from "./settings.ts";
 const FILE_PATTERN = /^trackalizer-(\d{8})-(\d{6})\.db\.gz$/;
 /** Copies of an interrupted run in the backup directory (removed on the next rotation). */
 const TMP_PATTERN = /^\.trackalizer-\d{8}-\d{6}\.db\.gz\.tmp$/;
+/** Local snapshot and gzip of an interrupted run next to the database (removed by the next run). */
+const LOCAL_TMP_PATTERN = /^\.trackalizer-\d{8}-\d{6}\.db\.gz\.tmp-(db|gz)(-journal)?$/;
+/** Backups contain password hashes and the auth secret: owner-only, whatever the umask is. */
+const PRIVATE_FILE = 0o600;
 
 
 export function isBackupName(name: string): boolean {
@@ -60,7 +64,7 @@ const nodeFs: BackupFs = {
   stat: (path) => fsp.stat(path),
   rename: (from, to) => fsp.rename(from, to),
   rm: (path, options) => fsp.rm(path, options),
-  createWriteStream: (path) => createWriteStream(path),
+  createWriteStream: (path) => createWriteStream(path, { mode: PRIVATE_FILE }),
   createReadStream: (path) => createReadStream(path),
 };
 
@@ -379,8 +383,11 @@ export class BackupService {
     let copied = false;
     try {
       await fsp.mkdir(this.tmpDir, { recursive: true });
+      await this.removeLocalLeftovers();
+      // Created empty and owner-only first: SQLite keeps the mode of an existing target
+      await fsp.writeFile(tmpDb, "", { mode: PRIVATE_FILE });
       await this.db.sqlite.backup(tmpDb);
-      await pipeline(createReadStream(tmpDb), createGzip({ level: 9 }), createWriteStream(tmpGz));
+      await pipeline(createReadStream(tmpDb), createGzip({ level: 9 }), createWriteStream(tmpGz, { mode: PRIVATE_FILE }));
       await fsp.rm(tmpDb, { force: true });
       // Only now the backup directory: copy under a temporary name, then rename (same file system,
       // so the finished name never shows a partial file)
@@ -410,6 +417,12 @@ export class BackupService {
       details: { trigger, ...(run.ok ? { file: name, removed } : { errorCode: run.errorCode }) },
     });
     return run;
+  }
+
+  /** Removes snapshot files that a killed run left next to the database. */
+  private async removeLocalLeftovers(): Promise<void> {
+    for (const name of (await fsp.readdir(this.tmpDir)).filter((n) => LOCAL_TMP_PATTERN.test(n)))
+      await fsp.rm(join(this.tmpDir, name), { force: true });
   }
 
   private async rotate(keep: number): Promise<number> {

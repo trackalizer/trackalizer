@@ -6,6 +6,23 @@
 # /data to that user and drops its privileges; started with `user:` it just runs Trackalizer.
 set -eu
 
+# The database holds password hashes, sessions and the auth secret: /data and the database files
+# are for their owner only (files of older versions were created readable for everyone). Links are
+# skipped, chmod would change their target. A failure (e.g. a share where root may not change
+# modes) does not stop the start.
+restrict_data() {
+    failed=""
+    if [ -d /data ] && [ ! -L /data ]; then
+        chmod 700 /data 2>/dev/null || failed=1
+    fi
+    for path in /data/trackalizer.db* /data/.auth-secret; do
+        if [ -f "$path" ] && [ ! -L "$path" ]; then
+            chmod 600 "$path" 2>/dev/null || failed=1
+        fi
+    done
+    [ -z "$failed" ] || echo "Note: cannot make /data and the database files private – check their permissions on the host" >&2
+}
+
 if [ "$(id -u)" = "0" ]; then
     uid="${USER_UID:-1000}"
     gid="${USER_GID:-1000}"
@@ -20,6 +37,7 @@ if [ "$(id -u)" = "0" ]; then
             chown -R "$uid:$gid" "$path"
         fi
     done
+    restrict_data
     # Backups may live on a network share where root cannot change owners (NFS
     # root_squash) – then the share itself has to allow writing for USER_UID.
     # A share mounted `hard` blocks every access while its server is down, so each one is
@@ -35,4 +53,5 @@ if [ "$(id -u)" = "0" ]; then
     fi
     exec setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"
 fi
+restrict_data
 exec "$@"

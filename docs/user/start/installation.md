@@ -107,7 +107,10 @@ oder in `TRACKALIZER_BACKUP_PATH`.
 
 ::: danger Sicherungen sind vertraulich
 Eine Sicherung enthält alles: deine Daten, die Passwort-Hashes und das Sitzungsgeheimnis. Gib den
-Ordner nicht weiter. Hast du `AUTH_SECRET` selbst gesetzt, bewahre auch diesen Wert sicher auf.
+Ordner nicht weiter und halte ihn privat: Trackalizer legt Datenbank und Sicherungen nur für
+ihren Besitzer lesbar an, der Ordner selbst (oder die Freigabe auf dem NAS) sollte für andere
+Benutzer ebenfalls nicht lesbar sein, etwa mit `chmod 700`. Hast du `AUTH_SECRET` selbst gesetzt,
+bewahre auch diesen Wert sicher auf.
 :::
 
 Auf einem Netzlaufwerk muss der Benutzer `USER_UID` (Standard 1000) schreiben dürfen. Schlägt

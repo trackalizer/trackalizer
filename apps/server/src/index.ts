@@ -3,6 +3,9 @@ import { createDb, runMigrations } from "@trackalizer/db";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 
+// Everything the server writes (database, backups, uploads) is for its own user only
+process.umask(0o077);
+
 const env = loadEnv();
 const db = createDb(env.DATABASE_PATH);
 runMigrations(db);

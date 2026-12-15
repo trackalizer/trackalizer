@@ -92,7 +92,11 @@ Backups are first written next to the database, so `/data` needs free space of a
 database size.
 
 A backup contains everything: your data, password hashes and the session secret (unless you
-set `AUTH_SECRET` yourself – then keep that value safe, too). Don't share the folder.
+set `AUTH_SECRET` yourself – then keep that value safe, too). Don't share the folder, and keep it
+private: Trackalizer writes the database and its backups readable for their owner only, but the
+backup folder (or share export) itself should not be readable for other users either, e.g.
+`chmod 700` on the folder. On start the container also restricts `/data` and the database files
+to their owner.
 
 **Restore:** stop the stack, move `trackalizer.db-wal` and `trackalizer.db-shm` in the data
 folder out of the way (they belong to the old database), unpack the backup and start again:

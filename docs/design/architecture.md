@@ -288,6 +288,12 @@ SQLite online backup while running → gzip → `trackalizer-<date>-<time>.db.gz
 (Docker: `/backups`). Daily schedule in the server's time zone (`TZ`), rotation by count, result
 of the last run in `app_setting`. Concurrent triggers share one run.
 
+Database, sidecar files, snapshots and backups are owner-only (0600): the server sets
+`umask 077` on start, and the database file, the snapshot files and the backup copy are also
+created with that mode explicitly. A run first removes snapshot files that a killed run left next
+to the database. The container entrypoint restricts `/data` (0700) and existing database files
+(0600) on every start, skipping symlinks.
+
 `BACKUP_PATH` may be a network share mounted `hard` (NFS), where every access blocks while the
 server behind it is down. better-sqlite3's `backup()` opens and writes its target synchronously
 on the main thread, so snapshot and gzip are written next to the database (needs free space there
