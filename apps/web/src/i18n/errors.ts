@@ -70,6 +70,10 @@ export function errorText(t: Messages, err: unknown, fallback = t.errors.generic
         return t.errors.backupStorageUnreachable;
       case "invalid_apk":
         return t.errors.invalidApk;
+      case "apk_wrong_package":
+        return t.errors.apkWrongPackage;
+      case "apk_debug_signed":
+        return t.errors.apkDebugSigned;
       case "file_too_large":
         return t.errors.fileTooLarge;
       case "mfp_unrecognized":

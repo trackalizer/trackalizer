@@ -16,6 +16,12 @@ const SOURCE_NAME = "MyFitnessPal";
 
 /** Upper limit for an uploaded export (two years are a few hundred KB). */
 export const MAX_MFP_BYTES = 30 * 1024 * 1024;
+/** Upper limit for all CSVs of an export together, unpacked. */
+const MAX_MFP_INFLATED_BYTES = 100 * 1024 * 1024;
+/** CSV files read from one export (MyFitnessPal writes three). */
+const MAX_MFP_CSV_FILES = 20;
+/** Header cells are cut to this length before they are matched. */
+const MAX_HEADER_CELL = 100;
 
 export interface MfpMeal {
   date: string;
@@ -96,7 +102,8 @@ const COLUMNS = {
 type Column = keyof typeof COLUMNS;
 
 function columnIndex(header: string[]): Partial<Record<Column, number>> {
-  const normalised = header.map((h) => h.trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, ""));
+  // Header names are short; the cap keeps the unit pattern below fast on any input
+  const normalised = header.map((h) => h.trim().slice(0, MAX_HEADER_CELL).toLowerCase().replace(/\s*\([^)]*\)\s*$/, ""));
   const index: Partial<Record<Column, number>> = {};
   for (const [key, names] of Object.entries(COLUMNS) as [Column, readonly string[]][]) {
     const i = normalised.findIndex((h) => names.includes(h));
@@ -142,10 +149,18 @@ export function readMfpExport(bytes: Uint8Array): MfpData | null {
   const files: { name: string; text: string }[] = [];
   const entries = zipEntries(bytes);
   if (entries) {
+    // Bounds what an archive may unpack to: total size, number of CSVs, each entry's data read once
+    let budget = MAX_MFP_INFLATED_BYTES;
+    const seen = new Set<number>();
     for (const e of entries) {
-      if (!e.name.toLowerCase().endsWith(".csv")) continue;
+      if (!e.name.toLowerCase().endsWith(".csv") || seen.has(e.offset)) continue;
+      if (seen.size >= MAX_MFP_CSV_FILES) break;
+      seen.add(e.offset);
       const data = e.read();
-      if (data) files.push({ name: e.name, text: data.toString("utf8") });
+      if (!data) continue;
+      budget -= data.length;
+      if (budget < 0) return null;
+      files.push({ name: e.name, text: data.toString("utf8") });
     }
   } else {
     files.push({ name: "", text: Buffer.from(bytes).toString("utf8") });

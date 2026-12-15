@@ -45,8 +45,10 @@ Contacts, own events and repetitions, birthdays, public holidays, subscribed cal
   to the calendar's zone, RRULE with FREQ/INTERVAL/simple BYDAY/monthly n-th or last weekday (BYDAY=1SU, -1FR or
   BYSETPOS)/UNTIL/COUNT, EXDATE, changed
   occurrences via RECURRENCE-ID; other rules keep only the first occurrence). Addresses that
-  resolve to the local network may only be subscribed by admins, and redirects are not followed
-  for others – no probing of the home network through the server.
+  resolve to the local network (or any other special-purpose address, in any spelling) may only be
+  subscribed by admins, link-local ones by nobody – no probing of the home network through the
+  server. The fetch goes through `safeFetch` (`architecture.md`): connection pinned to the checked
+  address, redirects (at most 3) checked again per hop.
 - **Waste collection** (calendar kind `waste`, `apps/server/src/waste.ts` and `waste/`): the
   provider's public directory, picked once step by step; the server fetches the dates from
   January of the current year on (12-hourly) and keeps past years. A provider is one district or

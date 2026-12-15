@@ -58,7 +58,8 @@ Connections for the whole instance:
 - **MCP:** whether and from where AI clients may access the data, see [AI clients (MCP)](./mcp).
 
 Personal connections such as Paperless, Open Food Facts or linking Polar are set up by each account
-under **Profile → Connections**.
+under **Profile → Connections**. Addresses in the local network (a Paperless or calendar server at
+home) may only be used by admins; other accounts can reach public addresses only.
 
 ## Log
 

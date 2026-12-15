@@ -1,4 +1,3 @@
-import { lookup } from "node:dns/promises";
 import { calendar, calendarEvent, contact, user, userSetting, type Db } from "@trackalizer/db";
 import {
   addDays,
@@ -23,7 +22,7 @@ import {
 } from "@trackalizer/shared";
 import { and, count, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { parseIcs, writeIcs, type FeedEvent } from "./ics.ts";
-import { isLocalAddress } from "./network.ts";
+import { OutboundError, safeFetch } from "./network.ts";
 import { WasteClient, WasteError } from "./waste.ts";
 import { serverToday } from "./routes/goals.ts";
 import { outcomeOf, writeJobRun } from "./jobLog.ts";
@@ -465,37 +464,36 @@ interface SyncedEvent {
 
 export class CalendarService {
   #db: Db;
-  #fetch: typeof fetch;
+  /** Injected in tests; otherwise ICS requests use a connection pinned to the checked address. */
+  #fetch: typeof fetch | undefined;
   #waste: WasteClient;
   #timer: ReturnType<typeof setInterval> | null = null;
   #running = new Set<string>();
 
-  constructor(db: Db, fetchImpl: typeof fetch = fetch) {
+  constructor(db: Db, fetchImpl?: typeof fetch) {
     this.#db = db;
     this.#fetch = fetchImpl;
-    this.#waste = new WasteClient(fetchImpl);
+    this.#waste = new WasteClient(fetchImpl ?? fetch);
   }
 
   get waste(): WasteClient {
     return this.#waste;
   }
 
-  /** Fetches an ICS address; local addresses only for admins (no probing of the home network). */
+  /**
+   * Fetches an ICS address; local addresses only for admins (no probing of the home network),
+   * link-local addresses for nobody (`safeFetch`: checked per redirect, connection pinned).
+   */
   async #fetchIcs(url: string, allowLocal: boolean): Promise<string> {
-    const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
-    if (!allowLocal) {
-      const addresses = await lookup(host, { all: true }).catch(() => []);
-      if (addresses.length === 0) throw new CalendarError("calendar_unreachable");
-      if (addresses.some((a) => isLocalAddress(a.address))) throw new CalendarError("calendar_address_not_allowed");
-    }
     let res: Response;
     try {
-      res = await this.#fetch(url.replace(/^webcal:/, "https:"), {
-        headers: { accept: "text/calendar, */*" },
-        redirect: allowLocal ? "follow" : "error",
-        signal: AbortSignal.timeout(30_000),
-      });
-    } catch {
+      res = await safeFetch(
+        url.replace(/^webcal:/, "https:"),
+        { headers: { accept: "text/calendar, */*" }, signal: AbortSignal.timeout(30_000) },
+        { allow: allowLocal ? "local" : "public", maxBytes: MAX_ICS_BYTES, fetch: this.#fetch },
+      );
+    } catch (err) {
+      if (err instanceof OutboundError && err.code === "address_not_allowed") throw new CalendarError("calendar_address_not_allowed");
       throw new CalendarError("calendar_unreachable");
     }
     if (!res.ok) throw new CalendarError("calendar_unreachable");

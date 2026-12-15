@@ -22,12 +22,18 @@ The app is not in the Play Store. Your server offers it for download itself.
 
 If **Profile → Android app** shows no app yet, an admin has to build it first and upload it under
 **System settings → Android app**. How to build the APK is described in the repository in
-`deploy/README.md`, section "Android app".
+`deploy/README.md`, section "Android app". The APK has to be signed with your own release key:
+without it the build stops, and the server refuses an APK signed with the public debug key.
 
 ## Lock
 
 The app locks itself when opened and after two minutes in the background. You unlock it with
-fingerprint, face or the phone's screen lock.
+fingerprint, face or the phone's screen lock. While the lock is active, screenshots are blocked
+and the preview in the recent-apps list stays blank.
+
+**Sign out** under **More** also deletes the cached data and the scheduled reminders on the phone.
+When you sign in to another server, the app first discards the stored sign-in of the previous
+one.
 
 ## Navigation
 
@@ -65,3 +71,10 @@ the notification permission when the first reminder is due.
 
 Which app version and code update are running is shown at the bottom of **More**, useful for bug
 reports.
+
+The app loads new code from the server the APK was built for (`TRACKALIZER_URL` at build time).
+Whoever controls that address, its HTTPS connection (such as the reverse proxy) or the server's
+Docker image can run code in the app this way and read your sign-in. So install the app only from
+your own server. When you sign in to another server than the one the app loads its updates from,
+it warns you first; **System settings → Android app** also warns after you upload an APK built for
+another address.

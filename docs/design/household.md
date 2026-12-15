@@ -110,7 +110,9 @@ Running accounts per person, the shared shopping list, scanned receipts, product
   from it. With `reorderDays` the item goes on the shopping list once it lasts no more than that
   (`reorderListed` marks the run-down until it lasts longer again). There is no timer:
   `refreshStock` runs on every stock read and on the shopping list read (for everyone's stock, as
-  the list is shared), with the client's `?today=`. Settings saved without these fields (older
+  the list is shared), with the client's `?today=` when it is a calendar day within one day of
+  the server's, else the server's day (`clientToday`, `apps/server/src/today.ts`; also used by the
+  inventory and vehicle routes). Settings saved without these fields (older
   apps) leave them unchanged.
 
 ## Inventory
@@ -170,7 +172,7 @@ number, when and where bought, the invoice in Paperless, warranty end, maintenan
   `inventoryKind` task/warranty/guarantee) are the open tasks' due dates and the warranty and
   guarantee ends still ahead of items `in_use`/`defective`. Default reminder a week before at
   09:00, so they also reach the app and the feed (titles in the feed's language).
-- **Routes** (`/api/inventory`, changes answer with the item's detail; `?today=` the client's day):
+- **Routes** (`/api/inventory`, changes answer with the item's detail; `?today=` the client's day, within one day of the server's):
   items `GET/POST /`, `GET/PUT/DELETE /:id`; documents `POST /:id/documents`,
   `PUT/DELETE /:id/documents/:did` (role); proof `GET /:id/receipts` (finished receipts within a
   week of the purchase), `PUT /:id/receipt`, `GET /:id/bookings` (expenses of exactly the price,

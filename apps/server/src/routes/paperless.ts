@@ -9,8 +9,9 @@ import { PaperlessError, type PaperlessErrorCode, type PaperlessService } from "
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 
-const STATUS: Record<PaperlessErrorCode, 404 | 409 | 502> = {
+const STATUS: Record<PaperlessErrorCode, 404 | 409 | 422 | 502> = {
   paperless_not_configured: 409,
+  paperless_address_not_allowed: 422,
   paperless_invalid_token: 502,
   paperless_unreachable: 502,
   paperless_tag_not_found: 409,

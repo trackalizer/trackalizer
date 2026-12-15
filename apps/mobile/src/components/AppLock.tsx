@@ -1,4 +1,5 @@
 import * as LocalAuthentication from "expo-local-authentication";
+import * as ScreenCapture from "expo-screen-capture";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Text, View } from "react-native";
 import { useI18n } from "../i18n/index.ts";
@@ -19,6 +20,8 @@ export function AppLock({ children }: { children: ReactNode }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const backgroundSince = useRef<number | null>(null);
   const prompting = useRef(false);
+  // Not "active" (background, app switcher): the content is hidden
+  const [hidden, setHidden] = useState(false);
 
   const unlock = useCallback(async () => {
     if (prompting.current) return;
@@ -44,13 +47,22 @@ export function AppLock({ children }: { children: ReactNode }) {
     if (available && locked) void unlock();
   }, [available, locked, unlock]);
 
+  // While the app can be locked, no screenshots and no content in the recent-apps preview (FLAG_SECURE)
+  useEffect(() => {
+    if (!available) return;
+    void ScreenCapture.preventScreenCaptureAsync("app-lock").catch(() => undefined);
+    return () => void ScreenCapture.allowScreenCaptureAsync("app-lock").catch(() => undefined);
+  }, [available]);
+
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       // The system prompt itself sends the app to the background briefly; ignore that.
       if (prompting.current) return;
-      if (state === "background") backgroundSince.current = Date.now();
+      setHidden(state !== "active");
+      // Monotonic clock: changing the phone's time does not skip the lock
+      if (state === "background") backgroundSince.current = performance.now();
       if (state === "active" && backgroundSince.current !== null) {
-        if (Date.now() - backgroundSince.current > RELOCK_MS && available) setLocked(true);
+        if (performance.now() - backgroundSince.current > RELOCK_MS && available) setLocked(true);
         backgroundSince.current = null;
       }
     });
@@ -58,7 +70,13 @@ export function AppLock({ children }: { children: ReactNode }) {
   }, [available]);
 
   if (available === null) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
-  if (!locked) return children;
+  if (!locked)
+    return (
+      <View style={{ flex: 1 }}>
+        {children}
+        {hidden && <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.bg }} />}
+      </View>
+    );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 }}>
       <Icon name="lock" size={48} color={c.brand} />

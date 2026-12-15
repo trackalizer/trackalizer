@@ -27,7 +27,7 @@ export function androidRoutes(android: AndroidAppService, onChange: () => Promis
       bodyLimit({ maxSize: MAX_APK_BYTES, onError: (c) => c.json({ error: "file_too_large" }, 413) }),
       async (c) => {
         const saved = await android.save(new Uint8Array(await c.req.arrayBuffer()));
-        if (!saved) return c.json({ error: "invalid_apk" }, 400);
+        if ("error" in saved) return c.json({ error: saved.error }, 400);
         await onChange();
         return c.json(saved);
       },

@@ -1,5 +1,7 @@
+import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import type { Context } from "hono";
+import { Agent, fetch as undiciFetch } from "undici";
 
 /** The TCP peer of the request (Node server), or null (tests, other runtimes). */
 function peerAddress(c: Context): string | null {
@@ -72,4 +74,176 @@ export function isAllowedAddress(ip: string | null, allowlist: readonly string[]
 /** Local network or on the allowlist: may use "local" access and is never blocked. */
 export function isTrustedAddress(ip: string | null, allowlist: readonly string[]): boolean {
   return isLocalAddress(ip) || isAllowedAddress(ip, allowlist);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Outbound requests to addresses a user entered (Paperless, calendar subscriptions)
+
+/** Special-purpose IPv4 networks: never public. */
+const SPECIAL_V4: [string, number][] = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+];
+/** Special-purpose IPv6 networks: never public (IPv4-mapped and -compatible ones are unwrapped first). */
+const SPECIAL_V6: [string, number][] = [
+  ["::", 128],
+  ["::1", 128],
+  ["64:ff9b::", 96],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+];
+const special = new BlockList();
+for (const [net, bits] of SPECIAL_V4) special.addSubnet(net, bits, "ipv4");
+for (const [net, bits] of SPECIAL_V6) special.addSubnet(net, bits, "ipv6");
+/** Link-local networks (cloud metadata service): refused for everyone. */
+const linkLocal = new BlockList();
+linkLocal.addSubnet("169.254.0.0", 16, "ipv4");
+linkLocal.addSubnet("fe80::", 10, "ipv6");
+
+/** The 16 bytes of an IPv6 address in any spelling, or null. */
+function ipv6Bytes(ip: string): number[] | null {
+  if (isIP(ip) !== 6) return null;
+  let text = ip.toLowerCase().replace(/%.*$/, "");
+  // A trailing dotted IPv4 part ("::ffff:1.2.3.4") → two hex groups
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number) as [number, number, number, number];
+    text = `${text.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail] = text.includes("::") ? text.split("::") : [text, null];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === null ? left : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  if (groups.length !== 8) return null;
+  return groups.flatMap((g) => {
+    const n = parseInt(g, 16);
+    return [n >> 8, n & 0xff];
+  });
+}
+
+/**
+ * The address to check: an IPv4 address inside IPv6 (mapped `::ffff:0:0/96` or compatible
+ * `::/96`, any spelling) becomes the IPv4 address.
+ */
+function unwrap(ip: string): { address: string; type: "ipv4" | "ipv6" } {
+  const bytes = ipv6Bytes(ip);
+  if (!bytes) return { address: ip, type: "ipv4" };
+  const zeros = bytes.slice(0, 10).every((b) => b === 0);
+  const mapped = zeros && bytes[10] === 0xff && bytes[11] === 0xff;
+  const compatible = zeros && bytes[10] === 0 && bytes[11] === 0 && bytes.slice(12).some((b) => b !== 0) && !(bytes[15] === 1 && bytes.slice(12, 15).every((b) => b === 0));
+  return mapped || compatible ? { address: bytes.slice(12).join("."), type: "ipv4" } : { address: ip, type: "ipv6" };
+}
+
+/**
+ * Whether an outbound request may go to this address for anyone: not loopback, private,
+ * link-local, CGNAT, unspecified, multicast or another special-purpose network. Stricter than
+ * isLocalAddress, which decides inbound trust.
+ */
+export function isPublicAddress(ip: string): boolean {
+  if (!isIP(ip)) return false;
+  const { address, type } = unwrap(ip);
+  return !special.check(address, type);
+}
+
+function isLinkLocal(ip: string): boolean {
+  const { address, type } = unwrap(ip);
+  return linkLocal.check(address, type);
+}
+
+export type OutboundErrorCode = "address_not_allowed" | "unreachable" | "too_large";
+
+export class OutboundError extends Error {
+  code: OutboundErrorCode;
+  constructor(code: OutboundErrorCode) {
+    super(code);
+    this.code = code;
+  }
+}
+
+/**
+ * A response whose body ends with OutboundError("too_large") once more than `maxBytes` (after
+ * decompression) arrived, instead of being buffered whole.
+ */
+export function limitBody(res: Response, maxBytes: number): Response {
+  if (!res.body) return res;
+  const reader = res.body.getReader();
+  let seen = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      seen += value.byteLength;
+      if (seen > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return controller.error(new OutboundError("too_large"));
+      }
+      controller.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+export interface SafeFetchOptions {
+  /** "public": public addresses only; "local": also the local network (admins). Link-local never. */
+  allow: "public" | "local";
+  /** Upper limit for the (decompressed) response body. */
+  maxBytes: number;
+  /** Redirects followed, each checked again. */
+  maxRedirects?: number;
+  /** Replaced in tests: called with the checked address instead of a connection pinned to it. */
+  fetch?: typeof fetch;
+}
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * GET (or another request without a body) to an address a user entered: http/https only, every
+ * resolved address checked, the connection pinned to the checked address (no second DNS answer),
+ * redirects followed by hand and checked per hop, the body capped. Throws OutboundError for a
+ * refused address or too many redirects; network errors are passed on.
+ */
+export async function safeFetch(input: string | URL, init: RequestInit, options: SafeFetchOptions): Promise<Response> {
+  let url = new URL(input);
+  for (let hop = 0; ; hop++) {
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw new OutboundError("address_not_allowed");
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const family = isIP(host);
+    const addresses = family ? [{ address: host, family }] : await lookup(host, { all: true }).catch(() => []);
+    if (addresses.length === 0) throw new OutboundError("unreachable");
+    const allowed = (ip: string) => (options.allow === "public" ? isPublicAddress(ip) : !isLinkLocal(ip));
+    if (!addresses.every((a) => allowed(a.address))) throw new OutboundError("address_not_allowed");
+
+    let res: Response;
+    if (options.fetch) {
+      res = await options.fetch(url, { ...init, redirect: "manual" });
+    } else {
+      const pinned = addresses[0]!;
+      const dispatcher = new Agent({
+        keepAliveTimeout: 1000,
+        connect: {
+          lookup: (_hostname, opts, callback) =>
+            (opts as { all?: boolean }).all
+              ? (callback as (err: null, addresses: { address: string; family: number }[]) => void)(null, [pinned])
+              : callback(null, pinned.address, pinned.family),
+        },
+      });
+      res = (await undiciFetch(url, { ...(init as object), redirect: "manual", dispatcher })) as unknown as Response;
+    }
+    const location = REDIRECTS.has(res.status) ? res.headers.get("location") : null;
+    if (!location) return limitBody(res, options.maxBytes);
+    await res.body?.cancel().catch(() => undefined);
+    if (hop >= (options.maxRedirects ?? 3)) throw new OutboundError("unreachable");
+    url = new URL(location, url);
+  }
 }

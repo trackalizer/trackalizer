@@ -39,6 +39,12 @@ In scope, for example:
 - Reading stored secrets (connector tokens, the auth secret) or backups you should not see.
 - Problems in the Docker image or the Android app as shipped (e.g. code updates, app lock).
 
+Trust boundary of the Android app: it runs the JavaScript it loads from its update address (the
+`TRACKALIZER_URL` it was built with). Code updates are not signed, so whoever controls that
+address, its TLS termination or the contents of the server image runs code in the app, with
+access to its session. The app warns when it signs in to another server than its update server,
+and the server warns when an uploaded APK names another update address.
+
 Out of scope:
 
 - Installations that ignore the documented setup, e.g. served over plain HTTP on the internet

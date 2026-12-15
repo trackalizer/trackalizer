@@ -39,6 +39,10 @@ export const en: Messages = {
     codeWrong: "The code is wrong",
     codeLocked: "Too many wrong codes – please try again later",
     codeExpired: "The sign-in has expired – please sign in with the password again",
+    updateOriginTitle: "Different server",
+    updateOrigin: (updates: string, server: string) =>
+      `This app loads its code updates from ${updates}, not from ${server}. Whoever runs that server can run code in the app and read your sign-in. Only continue if you trust that server; otherwise install the app from your own server.`,
+    updateOriginContinue: "Sign in anyway",
   },
   lock: {
     title: "Trackalizer is locked",

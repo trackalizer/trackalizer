@@ -40,6 +40,10 @@ export const de = {
     codeWrong: "Der Code stimmt nicht",
     codeLocked: "Zu viele falsche Codes – bitte später noch einmal",
     codeExpired: "Die Anmeldung ist abgelaufen – bitte noch einmal mit dem Passwort",
+    updateOriginTitle: "Anderer Server",
+    updateOrigin: (updates: string, server: string) =>
+      `Diese App lädt ihre Code-Updates von ${updates}, nicht von ${server}. Wer diesen Server betreibt, kann Code in der App ausführen und deine Anmeldung lesen. Nur fortfahren, wenn du diesem Server vertraust; sonst die App von deinem eigenen Server installieren.`,
+    updateOriginContinue: "Trotzdem anmelden",
   },
   lock: {
     title: "Trackalizer ist gesperrt",

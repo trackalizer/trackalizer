@@ -603,6 +603,8 @@ export const de = {
     codeUpdateNone: "Dieser Server liefert kein Code-Update aus (wird beim Docker-Build erzeugt).",
     codeUpdateMismatch: (apk: string, code: string) =>
       `Die hochgeladene APK hat Version ${apk}, das Code-Update gehört zu ${code} – bitte eine passende APK bauen und hochladen.`,
+    updatesOriginMismatch: (url: string) =>
+      `Die hochgeladene APK lädt ihre Code-Updates von ${url}, nicht von diesem Server. Wer jene Adresse kontrolliert, kann Code in der App ausführen. Baue die APK mit TRACKALIZER_URL gleich der Adresse dieses Servers neu und lade sie hoch.`,
     download: "App herunterladen",
     upload: "APK hochladen",
     replace: "Neue Version hochladen",
@@ -2211,6 +2213,7 @@ export const de = {
       paperless_invalid_token: "Paperless hat den Token abgelehnt.",
       paperless_unreachable: "Paperless ist nicht erreichbar – Adresse prüfen.",
       paperless_tag_not_found: "Den Freigabe-Tag gibt es in Paperless nicht – lege ihn dort an oder prüfe die Schreibweise.",
+      paperless_address_not_allowed: "Diese Paperless-Adresse ist nicht erlaubt: Adressen im lokalen Netz darf nur ein Admin verwenden, Link-local-Adressen niemand.",
       statement_unbalanced: "Alter Stand + Buchungen ergeben nicht den neuen Stand – nicht übernommen.",
       statement_other_account: "Der Auszug gehört zu einem anderen Konto (andere IBAN).",
     },
@@ -2444,6 +2447,8 @@ export const de = {
   },
   errors: {
     invalidApk: "Das ist keine APK-Datei",
+    apkWrongPackage: "Das ist nicht die Trackalizer-App (Paket app.trackalizer)",
+    apkDebugSigned: "Die APK ist mit dem öffentlichen Debug-Schlüssel signiert. Baue sie mit deinem eigenen Release-Schlüssel (siehe Anleitung zur Android-App).",
     fileTooLarge: "Die Datei ist zu groß",
     generic: "Etwas ist schiefgelaufen",
     unauthorized: "Nicht angemeldet",

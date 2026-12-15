@@ -3,9 +3,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
 import type { BudgetAssetDto, BudgetBookingDto, CalendarDto, InventoryBookingCandidateDto, InventoryDetailDto, InventoryItemDto, OccurrenceDto } from "@trackalizer/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+
+/** The server's day as the routes see it (null = the real one); tests move it with their `?today=`. */
+const clock = vi.hoisted(() => ({ day: null as string | null }));
+vi.mock("./routes/goals.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./routes/goals.ts")>();
+  return { ...actual, serverToday: () => clock.day ?? actual.serverToday() };
+});
+afterEach(() => {
+  clock.day = null;
+});
+
+// Host names of the fake Paperless resolve to a documentation address (no DNS in tests)
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -42,6 +55,7 @@ const mower = { name: "Robot mower", category: "Garden", manufacturer: "Husqvarn
 
 describe("inventory", () => {
   it("computes the legal warranty and guarantee and marks cover ending soon", async () => {
+    clock.day = "2026-12-02";
     const { send, json, get } = await setup();
     const item = await json<InventoryDetailDto>(send("POST", `/api/inventory${T}`, { ...mower, guaranteeUntil: "2027-01-15" }));
     expect(item.legalWarrantyMonths).toBe(24);
@@ -49,9 +63,10 @@ describe("inventory", () => {
     expect(item.legalWarrantyEnd).toBe("2027-03-30");
     expect(item.coveredUntil).toBe("2027-03-30");
     expect(item.coverEndsSoon).toBe(false);
-    const soon = await json<InventoryDetailDto>(send("PUT", `/api/inventory/${item.id}?today=2027-02-01`, { ...mower, guaranteeUntil: "2027-01-15" }));
+    const soon = await json<InventoryDetailDto>(send("PUT", `/api/inventory/${item.id}?today=${(clock.day = "2027-02-01")}`, { ...mower, guaranteeUntil: "2027-01-15" }));
     expect(soon.coverEndsSoon).toBe(true);
     // Bought used from a private person: no legal warranty
+    clock.day = "2026-12-02";
     const used = await json<InventoryDetailDto>(send("POST", `/api/inventory${T}`, { name: "Drill", purchaseDate: "2026-01-01", legalWarrantyMonths: null }));
     expect(used.legalWarrantyEnd).toBeNull();
     expect(used.coveredUntil).toBeNull();

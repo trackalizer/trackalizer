@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AndroidAppDto } from "@trackalizer/shared";
+import { updatesOriginMismatch, type AndroidAppDto } from "@trackalizer/shared";
 import { readZipEntry } from "./zip.ts";
 
 /** Upper limit for an uploaded APK (the arm64 build is about 40 MB). */
@@ -18,24 +18,50 @@ interface Meta {
   /** Missing in metadata of uploads before they were read (filled in on the next info()) */
   packageName?: string | null;
   certSha256?: string | null;
+  updatesUrl?: string | null;
 }
 
 
-/** Version, versionCode and package name from the app config Expo embeds in the APK. */
-function apkVersion(data: Uint8Array): { version: string | null; versionCode: number | null; packageName: string | null } {
+/** Version, versionCode, package name and update address from the app config Expo embeds in the APK. */
+function apkVersion(data: Uint8Array): { version: string | null; versionCode: number | null; packageName: string | null; updatesUrl: string | null } {
   try {
     const raw = readZipEntry(data, "assets/app.config");
     const config = raw
-      ? (JSON.parse(raw.toString("utf8")) as { version?: unknown; android?: { versionCode?: unknown; package?: unknown } })
+      ? (JSON.parse(raw.toString("utf8")) as {
+          version?: unknown;
+          android?: { versionCode?: unknown; package?: unknown };
+          updates?: { enabled?: unknown; url?: unknown };
+        })
       : {};
     return {
       version: typeof config.version === "string" ? config.version : null,
       versionCode: typeof config.android?.versionCode === "number" ? config.android.versionCode : null,
       packageName: typeof config.android?.package === "string" ? config.android.package : null,
+      updatesUrl: config.updates?.enabled !== false && typeof config.updates?.url === "string" ? config.updates.url : null,
     };
   } catch {
-    return { version: null, versionCode: null, packageName: null };
+    return { version: null, versionCode: null, packageName: null, updatesUrl: null };
   }
+}
+
+/** The only package the server accepts and links to this domain. */
+export const APP_PACKAGE = "app.trackalizer";
+
+/**
+ * SHA-256 of the "Android Debug" certificate in the debug.keystore that ships with the
+ * Expo/React Native template. Its key is public, so an APK signed with it is never accepted.
+ */
+const TEMPLATE_DEBUG_CERT_SHA256 = "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C";
+
+export function isTemplateDebugCert(certSha256: string | null): boolean {
+  return certSha256?.toUpperCase() === TEMPLATE_DEBUG_CERT_SHA256;
+}
+
+/** Why an uploaded APK is refused, or null if it is acceptable. */
+export function apkUploadError(apk: { packageName: string | null; certSha256: string | null }): "apk_wrong_package" | "apk_debug_signed" | null {
+  if (apk.packageName !== APP_PACKAGE) return "apk_wrong_package";
+  if (isTemplateDebugCert(apk.certSha256)) return "apk_debug_signed";
+  return null;
 }
 
 /**
@@ -43,7 +69,7 @@ function apkVersion(data: Uint8Array): { version: string | null; versionCode: nu
  * SHA-256 of its signing certificate, base64url without padding. Null without a certificate.
  */
 export function androidPasskeyOrigin(certSha256: string | null): string | null {
-  if (!certSha256) return null;
+  if (!certSha256 || isTemplateDebugCert(certSha256)) return null;
   return `android:apk-key-hash:${Buffer.from(certSha256.replaceAll(":", ""), "hex").toString("base64url")}`;
 }
 
@@ -104,9 +130,12 @@ export function apkCertSha256(zip: Uint8Array): string | null {
  */
 export class AndroidAppService {
   #dir: string;
+  #publicUrl: string;
 
-  constructor(dir: string) {
+  /** `publicUrl`: this server's address, which the app's code-update address should match. */
+  constructor(dir: string, publicUrl: string) {
     this.#dir = dir;
+    this.#publicUrl = publicUrl;
   }
 
   get path(): string {
@@ -119,10 +148,12 @@ export class AndroidAppService {
         stat(this.path),
         readFile(join(this.#dir, META), "utf8").then((s) => JSON.parse(s) as Meta),
       ]);
-      // Uploaded before package and certificate were read: read them once now
-      if (meta.certSha256 === undefined || meta.packageName === undefined) {
+      // Uploaded before package, certificate and update address were read: read them once now
+      if (meta.certSha256 === undefined || meta.packageName === undefined || meta.updatesUrl === undefined) {
         const data = await readFile(this.path);
-        meta.packageName = apkVersion(data).packageName;
+        const read = apkVersion(data);
+        meta.packageName = read.packageName;
+        meta.updatesUrl = read.updatesUrl;
         meta.certSha256 = apkCertSha256(data);
         await writeFile(join(this.#dir, META), JSON.stringify(meta));
       }
@@ -135,16 +166,24 @@ export class AndroidAppService {
         versionCode: meta.versionCode ?? null,
         packageName: meta.packageName ?? null,
         certSha256: meta.certSha256 ?? null,
+        updatesUrl: meta.updatesUrl ?? null,
+        updatesOriginMismatch: updatesOriginMismatch(meta.updatesUrl, this.#publicUrl),
       };
     } catch {
       return { available: false, size: null, uploadedAt: null, sha256: null, version: null, versionCode: null };
     }
   }
 
-  /** Stores a new APK; false if the data is not an APK (ZIP archive). */
-  async save(data: Uint8Array): Promise<AndroidAppDto | null> {
+  /**
+   * Stores a new APK. Refuses data that is not an APK (ZIP archive), another package than
+   * Trackalizer's and an APK signed with the public template debug key.
+   */
+  async save(data: Uint8Array): Promise<AndroidAppDto | { error: "invalid_apk" | "apk_wrong_package" | "apk_debug_signed" }> {
     // An APK is a ZIP file: local file header "PK\x03\x04"
-    if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b || data[2] !== 0x03 || data[3] !== 0x04) return null;
+    if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b || data[2] !== 0x03 || data[3] !== 0x04) return { error: "invalid_apk" };
+    const read = { ...apkVersion(data), certSha256: apkCertSha256(data) };
+    const error = apkUploadError(read);
+    if (error) return { error };
     await mkdir(this.#dir, { recursive: true });
     const tmp = join(this.#dir, `.upload-${randomUUID()}`);
     try {
@@ -156,8 +195,7 @@ export class AndroidAppService {
     const meta: Meta = {
       uploadedAt: new Date().toISOString(),
       sha256: createHash("sha256").update(data).digest("hex"),
-      ...apkVersion(data),
-      certSha256: apkCertSha256(data),
+      ...read,
     };
     await writeFile(join(this.#dir, META), JSON.stringify(meta));
     return this.info();

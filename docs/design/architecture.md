@@ -46,10 +46,27 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
   session cookie in `expo-secure-store` and sends it as header, with the scheme as
   `expo-origin`. The server maps that to `origin` itself (`withAppOrigin` in `auth.ts`, so Expo
   is not a server dependency) and trusts `trackalizer://`; the origin check (CSRF) applies to
-  requests with a session cookie.
+  requests with a session cookie. Signing in to another server origin than the stored one first
+  empties the stored cookie and session cache (`keepsSignInData` in `lib/serverSwitch.ts`), so a
+  cookie never goes to another server. Sign-out also clears the React Query cache and cancels the
+  scheduled calendar notifications.
+- The API client escapes ids in paths and drops any response whose final URL (after redirects)
+  has another origin than the server.
 - User agent `Trackalizer-App/<version> (Android)`, so the device list names the app.
 - App lock with `expo-local-authentication` on start and after 2 minutes in the background
-  (fingerprint/face, device PIN as fallback); without a screen lock the app stays open.
+  (fingerprint/face, device PIN as fallback; measured with the monotonic `performance.now()`);
+  without a screen lock the app stays open. Outside the foreground the content is covered, and
+  while a lock is available `expo-screen-capture` sets FLAG_SECURE (no screenshots, blank
+  recent-apps preview).
+- "Send to" → Trackalizer: the share handler in the root layout keeps the image in memory
+  (`lib/sharedPhoto.ts`) and opens `/share`; deep links never reach the share screen and
+  `redirectSystemPath` (`app/+native-intent.tsx`) sends links to `/share` or with a `uri`
+  parameter to the start page.
+- `android.allowBackup` is off, and `blockedPermissions` in `app.json` removes permissions that
+  libraries merge in but the app does not use (push, install referrer, launcher badges, Wi-Fi
+  state). `USE_FINGERPRINT` stays: with `minSdkVersion` 26, Android 8 needs it for biometrics.
+- Plain TypeScript parts of the app have Vitest tests (`pnpm test`); tests live outside
+  `src/app`, which Expo Router reads as routes.
 - **Passkeys in the app** (`react-native-passkey`, Android Credential Manager): the app asks the
   server for options, Android shows the passkeys of the server's domain, the server checks the
   signature (`signInWithPasskey` in `apps/mobile/src/lib/auth.ts`). Android allows this only for
@@ -61,14 +78,22 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
 - Texts in `apps/mobile/src/i18n` (German/English by device language), same error codes as the
   web app.
 - Release signing via the config plugin `plugins/with-release-signing.js`; key and passwords
-  only in `~/.gradle/gradle.properties` (see `deploy/README.md`).
+  only in `~/.gradle/gradle.properties` (see `deploy/README.md`). Without them a release build
+  fails (opt-in for a local test build: `-PtrackalizerAllowDebugSigning`). The APK upload accepts
+  only the package `app.trackalizer` and refuses an APK signed with the public debug key of the
+  Expo template; that key never reaches `assetlinks.json` or the passkey origins.
 - **Updates, two kinds:**
   - *Code updates* (JavaScript, expo-updates): the Docker build runs
     `apps/mobile/scripts/export-update.mjs`, the image carries the export (`UPDATES_PATH`), and
     the server answers `GET /api/updates/manifest` (Expo Updates protocol v1, multipart manifest,
     assets under `/api/updates/assets/…`, public: only open-source code). The app checks on every
     start and applies a downloaded update on the next start or via "Restart". A crashing update
-    falls back to the code in the APK.
+    falls back to the code in the APK. Updates are not signed: the update address (built into the
+    APK) is trusted. The login screen asks for confirmation when the entered server has another
+    origin than that address (no check with updates off), and the APK upload reads
+    `updates.url` from `assets/app.config` and flags (`updatesOriginMismatch`, shown under
+    System → App) an origin other than `PUBLIC_URL` (`updatesOriginMismatch` in
+    `packages/shared/src/android.ts`).
   - *APK updates* (native changes): uploaded under System → App; the server reads `version` and
     `versionCode` from the APK's embedded `assets/app.config`. The app compares the versionCode
     with its own, downloads the APK with its session and opens the Android installer
@@ -118,7 +143,16 @@ income statements in `depots.md`. Shared by several areas:
   full-text search (`query`), correspondent and document type by part of their name,
   `created__gte`/`created__lt`, names of correspondents, types and tags resolved; one document
   with its whole OCR text (`content`) – Paperless has already run OCR, so no PDF parsing is
-  needed. MCP `get_paperless_documents`.
+  needed. MCP `get_paperless_documents`. The address is origin plus optional path (no query,
+  fragment or user info); requests go through `safeFetch` (below): admins may use addresses in
+  the local network, other accounts public addresses only (`paperless_address_not_allowed`, 422).
+- **Outbound requests to addresses users enter** (`safeFetch` in `apps/server/src/network.ts`):
+  http/https only; the host is resolved once, every address checked (`isPublicAddress`: no
+  loopback, private, link-local, CGNAT, unspecified, multicast or other special-purpose networks,
+  IPv4 inside IPv6 unwrapped; link-local is refused even where the local network is allowed) and
+  the connection pinned to the checked address (undici `Agent` with its own `lookup`); redirects
+  are followed by hand (at most 3, each checked again) and the body is capped while it is read
+  (`limitBody`). `isLocalAddress` stays the inbound check (`X-Forwarded-For`, MCP access).
 
 ## Auth and secret
 
@@ -130,6 +164,11 @@ income statements in `depots.md`. Shared by several areas:
   Polar client, `GET /api/users` (accounts with role, state, last sign-in; also in MCP
   `get_system_status`). `GET /api/signup` → `{ open, origin }`: whether the login page offers
   sign-up, and the `PUBLIC_URL` origin, so the page warns when opened under another address.
+- **Request body limits** (`hono/body-limit`, `apps/server/src/app.ts`, before any handler reads
+  the body): 1 MB for the public endpoints `/api/auth/*`, `/api/oauth/*` and `/api/mcp`, 15 MB
+  for everything else (the largest JSON body is a 10 MB base64 PDF); the APK upload (200 MB) and
+  the MyFitnessPal import (30 MB) set their own limits on the route. Larger bodies get 413
+  `file_too_large`.
 - **Two-factor sign-in** (Better Auth two-factor plugin, `two_factor` table, issuer
   "Trackalizer"): optional per account under Profile → Security; a password sign-in then answers
   `twoFactorRedirect` and needs an authenticator code (TOTP) or a backup code
@@ -249,13 +288,15 @@ income statements in `depots.md`. Shared by several areas:
   `mcp_not_local` (403), `unauthorized` (401 with `WWW-Authenticate`), `mcp_blocked` (429 with
   `Retry-After`).
 - **Log and block** (`mcp_log`, `apps/server/src/mcpLog.ts`): every request – time, token (name
-  kept after deletion), user, IP, user agent, JSON-RPC method, tool with arguments (JSON, cut to
-  300 characters), outcome (`ok`, `error`, `unauthorized` = unknown token, `no_token`, `expired`
+  kept after deletion), user, IP, user agent, JSON-RPC method and tool (cut to 100 characters), arguments (JSON, cut to
+  300 characters; the body is only read once the token is accepted, so refused requests show the
+  HTTP method only), outcome (`ok`, `error`, `unauthorized` = unknown token, `no_token`, `expired`
   = an OAuth access token to be renewed, `not_local`, `disabled`, `blocked`),
   HTTP status, duration; kept 90 days (`MCP_LOG_DAYS`). An address that is neither local nor
   allowlisted and sends 10 unknown tokens (not missing or expired ones) within 60 minutes is refused for 60 minutes after the
-  last one (`MCP_BLOCK_*`, computed from the log, so it survives restarts; blocked requests are
-  logged once a minute). `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
+  last one (`MCP_BLOCK_*`, computed from the log, so it survives restarts). Requests refused as
+  `blocked`, `disabled`, `not_local` or `no_token` are logged once a minute per address and
+  outcome; every `unauthorized` one is kept, the block counts them. `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
   (admins; `?refused=1`; plus the addresses blocked now).
 - **Tools:** every feature gets read tools (convention in `CLAUDE.md`); they call the regular API
   routes internally as the token's user (`InternalBindings.internalUser`, set only by the MCP

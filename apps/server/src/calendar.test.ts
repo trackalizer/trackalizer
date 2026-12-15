@@ -1,12 +1,17 @@
 import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
 import type { CalendarDto, CalendarFeedDto, ContactDto, EventDto, OccurrenceDto, ReminderDto, WasteNextDto, WasteProviderDto } from "@trackalizer/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 import { parseIcs, writeIcs } from "./ics.ts";
+
+// Host names of the fake calendars resolve to a documentation address (no DNS in tests)
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -239,6 +244,41 @@ describe("Contacts and calendar", () => {
     await send("PUT", `/api/calendar/calendars/${local!.id}`, { name: "", color: "blue", visible: false });
     expect(await starts()).toEqual([]);
     expect((await send("DELETE", `/api/calendar/calendars/${local!.id}`)).status).toBe(409);
+  });
+
+  it("subscribes to local addresses only for admins, in any spelling", async () => {
+    const seen: string[] = [];
+    const server = createServer((req, res) => {
+      seen.push(req.url ?? "");
+      res.setHeader("content-type", "text/calendar");
+      res.end(SUBSCRIBED);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      const db = createDb(":memory:");
+      runMigrations(db);
+      const { app } = createApp(db, env);
+      const auth = (path: string, body: unknown, cookie?: string) =>
+        app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+      const cookieOf = (r: Response) => r.headers.get("set-cookie")!.split(";")[0]!;
+      const admin = cookieOf(await auth("/api/auth/sign-up/email", { email: "admin@example.com", password: "a-very-secure-password", name: "Admin" }));
+      await auth("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" }, admin);
+      const user = cookieOf(await auth("/api/auth/sign-in/email", { email: "user@example.com", password: "another-secure-password" }));
+      const subscribe = async (cookie: string, url: string) =>
+        (await (await auth("/api/calendar/calendars", { kind: "subscription", name: "Intern", color: "blue", url, timeZone: TZ }, cookie)).json()) as CalendarDto;
+
+      for (const host of ["0.0.0.0", "0", "[::ffff:127.0.0.1]", "[::ffff:7f00:1]", "127.0.0.1"]) {
+        const url = `http://${host}:${port}/`;
+        expect(await subscribe(user, url), url).toMatchObject({ events: 0, syncError: "calendar_address_not_allowed" });
+      }
+      expect(seen).toEqual([]);
+      // Admins may subscribe in the home network
+      expect(await subscribe(admin, `http://127.0.0.1:${port}/intern.ics`)).toMatchObject({ events: 3, syncError: null });
+      expect(seen).toEqual(["/intern.ics"]);
+    } finally {
+      server.close();
+    }
   });
 
   it("subscribes to ICS addresses and waste dates (read-only) and offers a feed", async () => {

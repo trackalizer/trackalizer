@@ -3,10 +3,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
 import type { JobRunDto, PortfolioDashboardDto, PortfolioDto } from "@trackalizer/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 import { dueDay, type PriceFetchStatus, type PriceService } from "./prices.ts";
+
+/** The server's day as the routes see it (null = the real one), so dates in the fixtures stay ahead. */
+const clock = vi.hoisted(() => ({ day: null as string | null }));
+vi.mock("./routes/goals.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./routes/goals.ts")>();
+  return { ...actual, serverToday: () => clock.day ?? actual.serverToday() };
+});
+afterEach(() => {
+  clock.day = null;
+});
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -124,6 +134,8 @@ describe("price fetching", () => {
   });
 
   it("fetches dividends of held securities from DivvyDiary, in EUR at the ECB rate", async () => {
+    // The run's Sunday: the announced payment (2026-12-15) is still ahead
+    clock.day = "2026-11-15";
     await prices.sync(sunday);
     const status = await json<PriceFetchStatus>(send("GET", "/api/budget/portfolios/price-fetch"));
     expect(status.dividendsEnabled).toBe(true);

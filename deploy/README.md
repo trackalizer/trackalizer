@@ -159,8 +159,10 @@ The app is built locally; nothing is uploaded to Expo. Requirements outside the 
 JDK 17 and the Android SDK command-line tools (with accepted licences), for example in
 `~/.local/jdk-17` and `~/Android/Sdk`.
 
-Signing key (once; keep the keystore and passwords safe – updates must be signed with the same
-key, otherwise the app has to be uninstalled first):
+Signing key (once, and mandatory; keep the keystore and passwords safe – updates must be signed
+with the same key, otherwise the app has to be uninstalled first). Without these properties the
+release build stops with an error, and the server refuses an APK signed with the public debug
+key of the Expo template, since anyone could sign an update with that key:
 
 ```bash
 keytool -genkeypair -keystore ~/Android/trackalizer-release.keystore -alias trackalizer \
@@ -168,7 +170,8 @@ keytool -genkeypair -keystore ~/Android/trackalizer-release.keystore -alias trac
 ```
 
 and in `~/.gradle/gradle.properties`: `TRACKALIZER_STORE_FILE`, `TRACKALIZER_STORE_PASSWORD`,
-`TRACKALIZER_KEY_ALIAS`, `TRACKALIZER_KEY_PASSWORD`.
+`TRACKALIZER_KEY_ALIAS`, `TRACKALIZER_KEY_PASSWORD`. A release build signed with the debug key
+for local tests only needs `-PtrackalizerAllowDebugSigning`; such an APK cannot be uploaded.
 
 Build:
 

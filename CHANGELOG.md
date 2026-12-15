@@ -27,6 +27,38 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **File permissions:** the database, its WAL files and the backups are now readable for their
   owner only, and the container makes `/data` and an existing database private on start. A run
   also removes snapshot files left next to the database by an interrupted backup.
+- **Android app signing:** a release build of the app now requires your own signing key and stops
+  with an error without it. Uploading an APK under System → App only accepts the Trackalizer
+  package (`app.trackalizer`) and refuses an APK signed with the public debug key of the Expo
+  template; such a key is never linked to the domain for passkeys or app links.
+- **Android app and code updates:** the app asks for confirmation before signing in to another
+  server than the one it loads code updates from, and System → App warns when an uploaded APK was
+  built for another server address. The user guide and `SECURITY.md` describe whom the app trusts
+  for its code.
+- **Android app hardening:** links can no longer open the share screen with an address of their
+  own; signing in to another server discards the stored sign-in of the previous one; sign-out
+  also clears cached data and scheduled reminders; while the app lock is available, screenshots
+  are blocked and the recent-apps preview stays blank; the app is excluded from Android backups
+  and no longer requests permissions it does not use.
+- **Request size limits:** the server now refuses request bodies above 15 MB (1 MB for sign-in,
+  OAuth and the MCP endpoint) with 413 before reading them. The APK upload (200 MB) and the
+  MyFitnessPal import (30 MB) keep their limits. The MCP log shows only the HTTP method for
+  refused requests.
+- **MCP log:** requests refused before the token check (MCP off, not from the local network,
+  no token, blocked address) are logged once a minute per address, and JSON-RPC method and tool
+  names are cut to 100 characters.
+- **MyFitnessPal import:** an export may unpack to at most 100 MB of CSV files (50 MB per
+  file); larger archives are refused as unrecognised.
+- **Paperless:** only admins may connect to a Paperless instance in the local network; other
+  accounts can use public addresses only. The address is stored as origin and optional path
+  (no query, fragment or user info), and link-local addresses are refused for everyone.
+- **Calendar subscriptions:** the check that keeps accounts without admin rights out of the local
+  network now covers every spelling of a local address and holds for the connection itself;
+  redirects are followed (at most 3) and checked again. Link-local addresses are refused for
+  everyone.
+- **Stock, inventory and vehicles:** the day a client sends along (`?today=`) is only used when it
+  is within one day of the server's date; otherwise the server's date applies. The shared
+  stock refresh behind the shopping list can no longer be moved to another day.
 
 ### Fixed
 
@@ -42,6 +74,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   `ports` lines from `deploy/docker-compose.image.yml`. `USER_UID`/`USER_GID` must not be `0`.
 - Backups written by earlier versions keep their permissions. Make the backup folder private
   (e.g. `chmod 700` on it, or `chmod 600` on the existing `trackalizer-*.db.gz` files).
+- Android app: this release has app version 0.7.0 (native changes). Build a new APK and upload it
+  under System → App; installed apps then offer the update.
+- Android app: building a release APK now needs the four `TRACKALIZER_*` signing properties
+  (see `deploy/README.md`, section "Android app"). If the uploaded APK was signed with the debug
+  key, build it with your own key and upload it again; passkeys in the app work only after that.
 - Backups are now first written next to the database before they are copied to `/backups`, so
   `/data` needs free space of about the database size.
 

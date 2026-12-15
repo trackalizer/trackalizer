@@ -3,9 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
 import type { BookingFuelCandidateDto, BudgetAccountDto, BudgetBookingDto, CalendarDto, FuelBookingCandidateDto, OccurrenceDto, VehicleDetailDto, VehicleDto } from "@trackalizer/shared";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+
+/** The server's day as the routes see it (null = the real one); tests move it with their `?today=`. */
+const clock = vi.hoisted(() => ({ day: null as string | null }));
+vi.mock("./routes/goals.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./routes/goals.ts")>();
+  return { ...actual, serverToday: () => clock.day ?? actual.serverToday() };
+});
+afterEach(() => {
+  clock.day = null;
+});
 
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
@@ -115,6 +125,7 @@ describe("vehicles", () => {
   });
 
   it("keeps a tax logbook: closed chain, revisions with reasons, cancelled instead of deleted", async () => {
+    clock.day = "2026-11-12";
     const { send, json } = await setup();
     const car = await json<VehicleDetailDto>(send("POST", "/api/vehicles", { name: "Firmenwagen", plate: "KA-CD 9" }));
     // Tax mode needs the logbook's start
@@ -176,6 +187,7 @@ describe("vehicles", () => {
   });
 
   it("shows reminders in the calendar and follows a done one with the next", async () => {
+    clock.day = "2026-11-12";
     const { get, send, json } = await setup();
     const car = await json<VehicleDetailDto>(send("POST", "/api/vehicles", { name: "Golf" }));
     await send("POST", `/api/vehicles/${car.id}/readings${T}`, { date: "2026-11-01", km: 50_000 });

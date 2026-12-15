@@ -23,12 +23,20 @@ Die App gibt es nicht im Play Store. Dein Server bietet sie selbst zum Download 
 
 Steht unter **Profil → Android-App** noch keine App, muss ein Admin sie zuerst bauen und unter
 **Systemeinstellungen → Android-App** hochladen. Wie man die APK baut, steht im Repository in
-`deploy/README.md`, Abschnitt „Android app“.
+`deploy/README.md`, Abschnitt „Android app“. Die APK muss mit einem eigenen Release-Schlüssel
+signiert sein: Ohne ihn bricht der Build ab, und der Server nimmt keine APK an, die mit dem
+öffentlichen Debug-Schlüssel signiert ist.
 
 ## Sperre
 
 Die App sperrt sich beim Öffnen und nach zwei Minuten im Hintergrund. Du entsperrst sie mit
-Fingerabdruck, Gesichtserkennung oder der Displaysperre des Handys.
+Fingerabdruck, Gesichtserkennung oder der Displaysperre des Handys. Solange die Sperre aktiv ist,
+lassen sich keine Screenshots machen, und in der Übersicht der zuletzt genutzten Apps bleibt die
+Vorschau leer.
+
+**Abmelden** unter **Mehr** löscht auch die zwischengespeicherten Daten und die geplanten
+Erinnerungen auf dem Handy. Meldest du dich an einem anderen Server an, verwirft die App die
+gespeicherte Anmeldung des bisherigen zuerst.
 
 ## Navigation
 
@@ -70,3 +78,11 @@ ansteht.
 
 Welche App-Version und welches Code-Update laufen, steht unten unter **Mehr**. Das ist bei
 Fehlermeldungen hilfreich.
+
+Die App lädt neuen Code von dem Server, für den die APK gebaut wurde (`TRACKALIZER_URL` beim
+Bauen). Wer diese Adresse, ihre HTTPS-Verbindung (etwa den Reverse Proxy) oder das Docker-Image
+des Servers kontrolliert, kann damit Code in der App ausführen und deine Anmeldung lesen.
+Installiere die App deshalb nur von deinem eigenen Server. Meldest du dich an einem anderen
+Server an als dem, von dem die App ihre Updates lädt, warnt sie vorher; ebenso warnt
+**Systemeinstellungen → Android-App** nach dem Hochladen einer APK, die für eine andere Adresse
+gebaut wurde.
