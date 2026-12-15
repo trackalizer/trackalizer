@@ -18,6 +18,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Content Security Policy:** the server now sends a Content-Security-Policy with the web app
+  (own origin only, no framing). A reverse proxy that frames the app or injects scripts needs
+  adjusting.
 - **Sign-in:** after signing in, the web app only follows a `next` address that stays on the own
   site; anything else leads to the start page.
 - **Bank CSV import:** a column mapping sent with an import no longer carries text patterns; only

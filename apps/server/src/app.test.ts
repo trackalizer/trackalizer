@@ -106,6 +106,14 @@ describe("api", () => {
     expect(await res.json()).toEqual({ status: "ok" });
   });
 
+  it("sends a content security policy with the web app", async () => {
+    const res = await app.request("/");
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+  });
+
   it("accepts the Android app as origin, not other schemes", async () => {
     await signUp(app, "me@example.com");
     const signIn = (origin: string) =>

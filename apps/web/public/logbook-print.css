@@ -1,0 +1,10 @@
+/* Print view of the vehicle logbook (opened by the web app; a file, so the CSP needs no inline style) */
+body{font:11px system-ui,sans-serif;margin:16px}
+h1{font-size:16px;margin:0 0 4px}
+p{margin:0 0 8px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top}
+th{background:#eee}
+tr.x td{color:#888;text-decoration:line-through}
+p.gaps{margin-top:8px;color:#b45309}
+@page{size:landscape;margin:12mm}

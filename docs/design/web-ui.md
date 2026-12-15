@@ -6,7 +6,11 @@
   `apps/web/src/index.css`), system font, numbers with `tabular-nums`.
 - **Light / dark / system:** toggle in the profile menu (and on the login page), default system,
   stored in the browser. Implemented with the `dark` class on `<html>` (`@custom-variant dark`);
-  a script in `index.html` sets it before the first paint.
+  `public/theme.js`, loaded by `index.html`, sets it before the first paint. The server sends a
+  Content-Security-Policy (`app.ts`): scripts, styles, fetches only from the own origin, images
+  also `data:` and `blob:`, no framing (`frame-ancestors 'none'`), forms only to itself – so the
+  app has no inline script or style in markup (React's `style` props are fine); the logbook print
+  view links `public/logbook-print.css` and is printed from the opening window.
 - Recurring building blocks as Tailwind utilities: `card`, `input`, `label`, `btn-primary`,
   `btn-secondary`, `btn-danger`. Tailwind v4 only allows `@apply` on utilities, not on custom classes.
 - **Icons:** Material Symbols (outlined, weight 400) from the npm package

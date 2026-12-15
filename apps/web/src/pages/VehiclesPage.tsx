@@ -723,14 +723,17 @@ function printLogbook(t: Messages, locale: string, v: VehicleDetailDto, trips: T
     .map((r, i) => `<tr class="${[...trips].sort((a, b) => a.startKm - b.startKm)[i]!.cancelledAt ? "x" : ""}">${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`)
     .join("");
   const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${esc(`${k.fileName} ${v.name} ${year}`)}</title>
-<style>body{font:11px system-ui,sans-serif;margin:16px}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top}th{background:#eee}tr.x td{color:#888;text-decoration:line-through}@page{size:landscape;margin:12mm}</style>
+<link rel="stylesheet" href="${window.location.origin}/logbook-print.css">
 </head><body><h1>${esc(`${k.printTitle} ${year}`)}</h1><p>${esc([v.name, v.plate, v.model].filter(Boolean).join(" · "))}</p><p>${totals}</p>
 <table><thead><tr>${logbookHeader(t).map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-${v.tripGaps.length ? `<p style="margin-top:8px;color:#b45309">${esc(k.gapsTitle)}: ${v.tripGaps.map((g) => `${g.fromKm}–${g.toKm} km`).join(", ")}</p>` : ""}
-<script>window.onload=()=>window.print()</script></body></html>`;
+${v.tripGaps.length ? `<p class="gaps">${esc(k.gapsTitle)}: ${v.tripGaps.map((g) => `${g.fromKm}–${g.toKm} km`).join(", ")}</p>` : ""}
+</body></html>`;
   const w = window.open("", "_blank");
   if (!w) return;
   w.document.write(html);
+  // The new window inherits the app's content security policy: no inline style or script there, so
+  // print from here once the stylesheet has loaded (a listener set before write() would be dropped)
+  w.addEventListener("load", () => w.print());
   w.document.close();
 }
 

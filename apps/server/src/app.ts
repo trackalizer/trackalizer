@@ -116,6 +116,22 @@ function originCheck(env: Env): MiddlewareHandler<AppEnv> {
 
 const bodyLimitExceptUploads: MiddlewareHandler = (c, next) => (LARGE_UPLOADS.has(c.req.path) ? next() : defaultBodyLimit(c, next));
 
+/**
+ * What the web app may load: everything from its own origin; images also as data: (QR code) and
+ * blob: (photo previews); no plugins, no framing, forms only to itself.
+ */
+const CONTENT_SECURITY_POLICY = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'"],
+  styleSrc: ["'self'"],
+  imgSrc: ["'self'", "data:", "blob:"],
+  connectSrc: ["'self'"],
+  objectSrc: ["'none'"],
+  baseUri: ["'self'"],
+  frameAncestors: ["'none'"],
+  formAction: ["'self'"],
+};
+
 export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const authSecret = resolveAuthSecret(db, env.AUTH_SECRET, env.DATABASE_PATH);
   // Origins a passkey sign-in may come from: the web address and, once an APK is uploaded, the
@@ -219,7 +235,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     }),
   );
 
-  const app = new Hono().use(logger()).use(secureHeaders()).route("/api", api);
+  const app = new Hono().use(logger()).use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY })).route("/api", api);
   // OAuth discovery for MCP clients that sign in (claude.ai, ChatGPT)
   app.route("/.well-known", oauthDiscovery(oauth));
 
