@@ -341,6 +341,10 @@ describe("nutrition api", () => {
     // … but neither change nor delete it
     expect((await asOther("PUT", `/api/foods/${bread.id}`, { name: "X", nutrients })).status).toBe(404);
     expect((await asOther("DELETE", `/api/foods/${bread.id}`)).status).toBe(404);
+    expect((await asOther("PUT", `/api/foods/${bread.id}/package`, { packageAmount: 500 })).status).toBe(404);
+    // A cached Open Food Facts product belongs to nobody: every account may set its package size
+    const oats = await otherGet<FoodDto[]>("/api/foods/off?q=haferflocken&lang=de");
+    expect((await asOther("PUT", `/api/foods/${oats[0]!.id}/package`, { packageAmount: 500 })).status).toBe(200);
 
     // Dishes: visible and loggable with an own factor, not changeable
     const dishes = await otherGet<DishDto[]>("/api/dishes");

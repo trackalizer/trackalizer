@@ -76,6 +76,8 @@ export function errorText(t: Messages, err: unknown, fallback = t.errors.generic
         return t.errors.apkDebugSigned;
       case "file_too_large":
         return t.errors.fileTooLarge;
+      case "price_fetch_too_soon":
+        return t.errors.priceFetchTooSoon;
       case "mfp_unrecognized":
         return t.imports.unrecognized;
       case "ai_not_configured":

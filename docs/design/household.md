@@ -61,8 +61,8 @@ Running accounts per person, the shared shopping list, scanned receipts, product
 - **Products** (`product`, `routes/products.ts`): things bought that are not food (washing-up
   liquid, toilet paper) – one row per concrete article (name, brand, package in g, ml or
   pieces), owned by the account. Foods get a **package** too (`food.packageAmount` in the food's
-  unit; from Open Food Facts `product_quantity`, else entered; `PUT /api/foods/:id/package` also
-  for cached products).
+  unit; from Open Food Facts `product_quantity`, else entered; `PUT /api/foods/:id/package` for
+  the account's own foods and for cached products, 404 for other accounts' foods).
 - **Prices** (`priceStats` in `receipts.ts`): bought amount = packs × package, or kg × 1000 for
   weighed lines. The price of a food or product is the average per 100 g/ml (per piece) over its
   purchases of the last 90 days (total price / total amount), else its last purchase; without a

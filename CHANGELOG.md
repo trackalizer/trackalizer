@@ -18,6 +18,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Instance settings:** only admins see the MCP address allowlist and the Polar client ID; a
+  price fetch on demand runs at most once in five minutes; the package size of another account's
+  own food can no longer be changed (cached Open Food Facts products stay open to everyone).
 - **Security prices:** prices entered by hand, read from a DKB export or written through MCP now
   belong to the account that entered them and value only its own depots; the automatically fetched
   prices stay shared. Existing prices go to every account holding the security on update. Your own

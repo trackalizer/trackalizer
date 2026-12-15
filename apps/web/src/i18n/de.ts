@@ -2454,6 +2454,7 @@ export const de = {
     apkWrongPackage: "Das ist nicht die Trackalizer-App (Paket app.trackalizer)",
     apkDebugSigned: "Die APK ist mit dem öffentlichen Debug-Schlüssel signiert. Baue sie mit deinem eigenen Release-Schlüssel (siehe Anleitung zur Android-App).",
     fileTooLarge: "Die Datei ist zu groß",
+    priceFetchTooSoon: "Die Kurse wurden gerade erst abgerufen – bitte in ein paar Minuten erneut versuchen.",
     generic: "Etwas ist schiefgelaufen",
     unauthorized: "Nicht angemeldet",
     notFound: "Nicht gefunden",

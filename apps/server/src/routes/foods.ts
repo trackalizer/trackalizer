@@ -277,7 +277,8 @@ export function foodRoutes(off: OpenFoodFacts) {
         const row = db
           .update(food)
           .set({ packageAmount: c.req.valid("json").packageAmount })
-          .where(and(eq(food.id, c.req.param("id")), visibleTo(userId)))
+          // Own foods of other accounts are visible but not theirs to change; cached products are nobody's
+          .where(and(eq(food.id, c.req.param("id")), or(eq(food.userId, userId), isNull(food.userId))))
           .returning()
           .get();
         return row ? c.json(foodDtos(db, userId, [row])[0]) : c.json({ error: "not_found" }, 404);

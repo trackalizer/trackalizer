@@ -14,6 +14,11 @@ const PROFILE_PAGE = "/profile/connections/polar";
 const errorStatus = (code: string) => (code === "polar_not_connected" || code === "polar_not_configured" ? 409 : 502);
 
 export function polarRoutes(polar: PolarService) {
+  // The client id is part of the instance setting (admins); the others only see whether one is set
+  const statusFor = (user: { id: string; role?: string | null }) => {
+    const status = polar.status(user.id);
+    return user.role === "admin" ? status : { ...status, clientId: null };
+  };
   return (
     new Hono<AppEnv>()
       // Polar sends the browser back here after sign-in; answers with a redirect to the profile.
@@ -32,10 +37,10 @@ export function polarRoutes(polar: PolarService) {
         return c.redirect(`${PROFILE_PAGE}?connected=1`);
       })
       .use(requireUser)
-      .get("/", (c) => c.json(polar.status(c.get("user")!.id)))
+      .get("/", (c) => c.json(statusFor(c.get("user")!)))
       .put("/client", requireAdmin, zodValidator("json", polarClientSchema), (c) => {
         polar.saveClient(c.req.valid("json"));
-        return c.json(polar.status(c.get("user")!.id));
+        return c.json(statusFor(c.get("user")!));
       })
       // Starts the sign-in at Polar (browser navigation, not fetch).
       .get("/connect", (c) => {

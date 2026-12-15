@@ -198,7 +198,9 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   takes the ISIN most of its bookings name; one-off orders without shares get them from the
   nearest priced order of the security (estimate, fee unknown).
 - **Security prices from exchanges** (built, `apps/server/src/prices.ts`): on weekday evenings
-  after 23:15 Berlin time (L&S trades until 23:00; a missed evening is caught up after a restart)
+  after 23:15 Berlin time (L&S trades until 23:00; a missed evening is caught up after a restart;
+  a run on demand, `POST /api/budget/portfolios/price-fetch`, at most once in 5 minutes per instance,
+  else 429 `price_fetch_too_soon`)
   the server fetches, for every ISIN a depot holds or held, the daily mid prices from **Lang &
   Schwarz** (`ls-tc.de/_rpc/json/.lstc/instrument/search/main?q=<ISIN>` → instrument id, then
   `instrument/chart/dataForInstrument?instrumentId=…&marketId=1&quotetype=mid&series=history`; EUR,

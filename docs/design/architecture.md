@@ -311,7 +311,8 @@ income statements in `depots.md`. Shared by several areas:
   link-local. The client address is `clientAddress` (see Auth: the TCP peer, or the last
   `X-Forwarded-For` entry from a proxy; unknown counts as not local).
   An **allowlist** of fixed IPs/CIDR networks (e.g. the own static IP; `BlockList` from
-  `node:net`) counts as local. Tokens of disabled accounts are refused. Errors `mcp_disabled`,
+  `node:net`) counts as local; `GET /api/mcp/settings` shows it to admins only (an empty list to
+  the others, who still see the mode and whether their own address may connect). Tokens of disabled accounts are refused. Errors `mcp_disabled`,
   `mcp_not_local` (403), `unauthorized` (401 with `WWW-Authenticate`), `mcp_blocked` (429 with
   `Retry-After`).
 - **Log and block** (`mcp_log`, `apps/server/src/mcpLog.ts`): every request – time, token (name

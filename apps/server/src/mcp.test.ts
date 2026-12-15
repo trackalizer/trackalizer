@@ -225,6 +225,17 @@ describe("mcp", () => {
     expect((await rpc(token, "tools/list", {})).status).toBe(401);
   });
 
+  it("shows the MCP address allowlist to admins only", async () => {
+    const saved = await app.request("/api/mcp/settings", session("PUT", { access: "local", allowlist: ["203.0.113.7"] }));
+    expect(((await saved.json()) as { allowlist: string[] }).allowlist).toEqual(["203.0.113.7"]);
+    await app.request("/api/auth/admin/create-user", session("POST", { email: "plain@example.com", password: "another-secure-password", name: "Plain" }));
+    const login = await app.request("/api/auth/sign-in/email", session("POST", { email: "plain@example.com", password: "another-secure-password" }));
+    const plain = { headers: { origin, cookie: login.headers.get("set-cookie")!.split(";")[0]! } };
+    const seen = (await (await app.request("/api/mcp/settings", plain)).json()) as Record<string, unknown>;
+    expect(seen).toMatchObject({ access: "local", allowlist: [] });
+    expect(seen).toHaveProperty("clientLocal");
+  });
+
   it("lets only an admin's token change or delete budget categories", async () => {
     await app.request("/api/auth/admin/create-user", session("POST", { email: "plain@example.com", password: "another-secure-password", name: "Plain" }));
     const login = await app.request("/api/auth/sign-in/email", session("POST", { email: "plain@example.com", password: "another-secure-password" }));

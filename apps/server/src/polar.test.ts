@@ -127,6 +127,17 @@ describe("polar", () => {
     expect(await get<PolarStatusDto>("/api/polar")).toMatchObject({ clientId: "client-2", configured: true });
   });
 
+  it("shows the Polar client id to admins only", async () => {
+    const { app, send, get, headers } = await setup();
+    await send("PUT", "/api/polar/client", { clientId: "client-1", clientSecret: "secret-1" });
+    const origin = { "content-type": "application/json", origin: "https://track.example.org" };
+    await app.request("/api/auth/admin/create-user", { method: "POST", headers: { ...headers, ...origin }, body: JSON.stringify({ email: "plain@example.com", password: "another-secure-password", name: "Plain" }) });
+    const login = await app.request("/api/auth/sign-in/email", { method: "POST", headers: origin, body: JSON.stringify({ email: "plain@example.com", password: "another-secure-password" }) });
+    const plain = (await (await app.request("/api/polar", { headers: { cookie: login.headers.get("set-cookie")!.split(";")[0]! } })).json()) as PolarStatusDto;
+    expect(plain).toMatchObject({ configured: true, clientId: null, connected: false });
+    expect((await get<PolarStatusDto>("/api/polar")).clientId).toBe("client-1");
+  });
+
   it("connects via OAuth, registers the user and syncs values and exercises", async () => {
     const { calls, get, send, connect } = await setup();
     const callback = await connect();

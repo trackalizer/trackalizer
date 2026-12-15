@@ -23,7 +23,8 @@ Measurements (weighings, body values, daily activity), Polar, Health Connect and
   the phone (`apps/server/src/polar.ts`).
   - Each instance registers its own client at admin.polaraccesslink.com (Polar Flow login) with
     the callback `<PUBLIC_URL>/api/polar/callback`; client ID and secret (encrypted) under
-    System → Connections → Polar (`app_setting` "polar").
+    System → Connections → Polar (`app_setting` "polar"); `GET /api/polar` gives the client ID
+    to admins only.
   - Per user: Profile → Connections → Polar → "Connect" → Polar sign-in → token exchange
     (polarremote.com, Basic auth) → `POST /v3/users` (409 = already registered). The token
     (does not expire) is kept encrypted in the user's data source "Polar" (`data_source.config`);

@@ -49,7 +49,12 @@ const settingsDto = (settings: McpSettings, ip: string | null): McpSettingsDto =
 /** Instance setting: who may reach the MCP endpoint (System → Connections → MCP; changing it: admins). */
 export const mcpSettingRoutes = new Hono<AppEnv>()
   .use(requireUser)
-  .get("/", (c) => c.json(settingsDto(loadMcpSettings(c.get("db")), clientAddress(c))))
+  .get("/", (c) => {
+    const settings = loadMcpSettings(c.get("db"));
+    const dto = settingsDto(settings, clientAddress(c));
+    // The allowlist is the admins' business; others only learn whether their own address may connect
+    return c.json(c.get("user")!.role === "admin" ? dto : { ...dto, allowlist: [] });
+  })
   .put("/", requireAdmin, zodValidator("json", mcpSettingsSchema), (c) => {
     setSetting(c.get("db"), "mcp", c.req.valid("json"));
     return c.json(settingsDto(c.req.valid("json"), clientAddress(c)));

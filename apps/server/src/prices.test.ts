@@ -97,6 +97,13 @@ describe("price fetching", () => {
     await send("POST", `/api/budget/portfolios/${depot.id}/import`, { data: file(...ROWS), dryRun: false });
   });
 
+  it("starts a price fetch on demand at most once in five minutes", async () => {
+    expect((await send("POST", "/api/budget/portfolios/price-fetch")).status).toBe(200);
+    const again = await send("POST", "/api/budget/portfolios/price-fetch");
+    expect(again.status).toBe(429);
+    expect(await again.json()).toEqual({ error: "price_fetch_too_soon" });
+  });
+
   it("knows the weekday whose prices are due", () => {
     expect(dueDay(sunday)).toBe("2026-11-13");
     expect(dueDay(new Date("2026-11-16T20:00:00Z"))).toBe("2026-11-13"); // Monday 21:00 in Berlin
