@@ -15,6 +15,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
   mount) no longer freezes the server or keeps it from starting. The backup run fails with a
   clear message instead, and the backup list shows that the storage does not answer.
+- **Docker build:** a locally built image no longer picks up development databases, `.env` files,
+  Android keystores or APKs from anywhere in the source tree.
 
 ### Upgrade notes
 
