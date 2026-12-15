@@ -117,6 +117,14 @@ function originCheck(env: Env): MiddlewareHandler<AppEnv> {
 const bodyLimitExceptUploads: MiddlewareHandler = (c, next) => (LARGE_UPLOADS.has(c.req.path) ? next() : defaultBodyLimit(c, next));
 
 /**
+ * The request log without query strings (search texts, OAuth codes) and without the calendar feed's
+ * secret token in its path.
+ */
+export function logLine(message: string, ...rest: string[]) {
+  console.log(message.replace(/(\/api\/calendar\/feed\/)[^\s.?]+/, "$1…").replace(/\?\S*/, ""), ...rest);
+}
+
+/**
  * What the web app may load: everything from its own origin; images also as data: (QR code) and
  * blob: (photo previews); no plugins, no framing, forms only to itself.
  */
@@ -235,7 +243,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     }),
   );
 
-  const app = new Hono().use(logger()).use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY })).route("/api", api);
+  const app = new Hono().use(logger(logLine)).use(secureHeaders({ contentSecurityPolicy: CONTENT_SECURITY_POLICY })).route("/api", api);
   // OAuth discovery for MCP clients that sign in (claude.ai, ChatGPT)
   app.route("/.well-known", oauthDiscovery(oauth));
 

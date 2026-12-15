@@ -331,7 +331,13 @@ const FEED_TEXT = {
 /** The user whose feed token this is, or null. */
 export function feedUser(db: Db, token: string): string | null {
   if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return null;
-  const rows = db.select({ userId: userSetting.userId, value: userSetting.value }).from(userSetting).where(eq(userSetting.key, FEED_KEY)).all();
+  // A disabled account's feed stops, like its sessions and tokens
+  const rows = db
+    .select({ userId: userSetting.userId, value: userSetting.value })
+    .from(userSetting)
+    .innerJoin(user, eq(user.id, userSetting.userId))
+    .where(and(eq(userSetting.key, FEED_KEY), eq(user.banned, false)))
+    .all();
   return rows.find((r) => (r.value as { token?: string }).token === token)?.userId ?? null;
 }
 

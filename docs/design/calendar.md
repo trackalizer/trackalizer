@@ -78,7 +78,9 @@ Contacts, own events and repetitions, birthdays, public holidays, subscribed cal
   token per user (`user_setting` `calendarFeed`, create/renew/remove under Calendar → Manage),
   all calendars with `inFeed`, repeating events as RRULE, contact dates as yearly all-day
   events, holidays as single all-day events from last year to three years ahead, reminders as
-  VALARM. Its titles for birthdays and holidays are the one place the server words text.
+  VALARM. Its titles for birthdays and holidays are the one place the server words text. A
+  disabled (banned) account's feed answers 404; the request log shows the path with the token
+  replaced by "…" (`logLine` in `app.ts`, which also drops every query string).
 
 ## UI (web `/calendar`, `/contacts`)
 

@@ -18,6 +18,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Request log and calendar feed:** the request log no longer shows query strings or the calendar
+  feed's secret address; the feed of a disabled account stops answering.
 - **Content Security Policy:** the server now sends a Content-Security-Policy with the web app
   (own origin only, no framing). A reverse proxy that frames the app or injects scripts needs
   adjusting.

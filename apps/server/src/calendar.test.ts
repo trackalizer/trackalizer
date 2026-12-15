@@ -86,7 +86,7 @@ async function setup() {
   const get = async <T>(path: string) => (await (await app.request(path, { headers })).json()) as T;
   const send = (method: string, path: string, body?: unknown) =>
     app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  return { app, get, send };
+  return { app, get, send, headers };
 }
 
 describe("ICS", () => {
@@ -324,6 +324,40 @@ describe("Contacts and calendar", () => {
     } finally {
       server.close();
     }
+  });
+
+  it("keeps the feed token and query strings out of the request log", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => void lines.push(args.join(" ")));
+    try {
+      const { app, send } = await setup();
+      const { url } = (await (await send("POST", "/api/calendar/feed")).json()) as CalendarFeedDto;
+      const token = new URL(url!).pathname.split("/").pop()!.replace(/\.ics$/, "");
+      lines.length = 0;
+      expect((await app.request(`${new URL(url!).pathname}?lang=de`)).status).toBe(200);
+      await app.request("/api/paperless/documents?q=invented-search-text");
+      const log = lines.join("\n");
+      expect(log).toContain("/api/calendar/feed/");
+      expect(log).not.toContain(token);
+      expect(log).not.toContain("invented-search-text");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("stops the feed of a disabled account", async () => {
+    const { app, send, headers } = await setup();
+    const origin = { "content-type": "application/json", origin: "https://track.example.org" };
+    const admin = (path: string, body: unknown) => app.request(path, { method: "POST", headers: { ...headers, ...origin }, body: JSON.stringify(body) });
+    await admin("/api/auth/admin/create-user", { email: "member@example.com", password: "another-secure-password", name: "Member" });
+    const login = await app.request("/api/auth/sign-in/email", { method: "POST", headers: origin, body: JSON.stringify({ email: "member@example.com", password: "another-secure-password" }) });
+    const member = { cookie: login.headers.get("set-cookie")!.split(";")[0]!, ...origin };
+    const { url } = (await (await app.request("/api/calendar/feed", { method: "POST", headers: member })).json()) as CalendarFeedDto;
+    const path = new URL(url!).pathname;
+    expect((await app.request(path)).status).toBe(200);
+    const users = (await (await send("GET", "/api/users")).json()) as { id: string; email: string }[];
+    expect((await admin("/api/auth/admin/ban-user", { userId: users.find((u) => u.email === "member@example.com")!.id })).status).toBe(200);
+    expect((await app.request(path)).status).toBe(404);
   });
 
   it("subscribes to ICS addresses and waste dates (read-only) and offers a feed", async () => {
