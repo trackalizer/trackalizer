@@ -14,7 +14,8 @@ services:
       - "${TRACKALIZER_BIND:-0.0.0.0}:${TRACKALIZER_PORT:-3010}:3000"
     # The entrypoint starts as root only to hand /data to USER_UID, then drops every capability:
     # CHOWN, DAC_READ_SEARCH and FOWNER for the files in /data, SETUID, SETGID and SETPCAP to switch
-    # the user and clear the capability bounding set.
+    # the user and clear the capability bounding set. KILL stays with the init process (tini, root)
+    # so it may pass `docker stop`'s SIGTERM on to Trackalizer, which runs as another user.
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -26,6 +27,7 @@ services:
       - SETUID
       - SETGID
       - SETPCAP
+      - KILL
     environment:
       TZ: ${TZ:-Europe/Berlin}
       USER_UID: ${USER_UID:-}

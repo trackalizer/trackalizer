@@ -74,7 +74,9 @@ The container starts as root only to hand its files in `/data` to `USER_UID`/`US
 then runs as that user, so the files on the host belong to this user. `USER_UID` and `USER_GID`
 must be positive numbers; Trackalizer does not run as root. The Compose files drop all
 capabilities except the few the start needs, and Trackalizer itself runs without any
-(`no-new-privileges`, empty capability set).
+(`no-new-privileges`, empty capability set). The image's init process (tini, PID 1) keeps
+`KILL`: without it, `docker stop` cannot reach Trackalizer and the container is cut off instead
+of shutting down cleanly.
 
 ## Backup
 

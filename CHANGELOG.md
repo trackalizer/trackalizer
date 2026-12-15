@@ -116,6 +116,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Docker image:** a small init process (tini) now runs as PID 1. It passes `docker stop` on to
+  Trackalizer and cleans up the helper processes of the start script, which used to stay behind
+  as three zombie processes per container start.
 - **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
   mount) no longer freezes the server or keeps it from starting. The backup run fails with a
   clear message instead, and the backup list shows that the storage does not answer.
@@ -126,6 +129,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 - If you copied a Compose file, take over the new `security_opt`, `cap_drop`, `cap_add` and
   `ports` lines from `deploy/docker-compose.image.yml`. `USER_UID`/`USER_GID` must not be `0`.
+- If your Compose file drops capabilities (`cap_drop: ALL`), add `KILL` to `cap_add` as in
+  `deploy/docker-compose.image.yml`. Without it, `docker stop` cannot reach Trackalizer and the
+  container ends without a clean shutdown.
 - Backups written by earlier versions keep their permissions. Make the backup folder private
   (e.g. `chmod 700` on it, or `chmod 600` on the existing `trackalizer-*.db.gz` files).
 - Android app: this release has app version 0.7.0 (native changes). Build a new APK and upload it

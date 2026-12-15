@@ -49,6 +49,8 @@ COPY apps/mobile apps/mobile
 RUN node apps/mobile/scripts/export-update.mjs /app/mobile-update
 
 # Alpine keeps the image small; setpriv (util-linux) is what the entrypoint drops privileges with.
+# tini runs as PID 1: it passes signals on to Trackalizer and reaps processes left behind (the
+# watchdogs of busybox `timeout` in the entrypoint), which node as PID 1 never does.
 # The package managers of the base image (npm, npx, corepack, yarn) are removed: nothing runs them
 # at runtime, and their bundled dependencies only add findings to vulnerability scans. apk upgrade
 # brings in Alpine's security fixes (zlib, OpenSSL, busybox …) published after the base image.
@@ -56,7 +58,7 @@ FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf0
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && apk upgrade --no-cache \
- && apk add --no-cache setpriv
+ && apk add --no-cache setpriv tini
 # UV_THREADPOOL_SIZE: libuv's threadpool (default 4) also serves password hashing and DNS lookups;
 # a hanging backup share can occupy up to three threads (see apps/server/src/backup.ts).
 ENV NODE_ENV=production \
@@ -80,5 +82,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD node -e "fetch('http://localhost:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 WORKDIR /app/apps/server
-ENTRYPOINT ["docker-entrypoint.sh"]
+# -s: also reaps when it is not PID 1 (`init: true` / `docker run --init` put docker-init first)
+ENTRYPOINT ["/sbin/tini", "-s", "--", "docker-entrypoint.sh"]
 CMD ["node", "src/index.ts"]
