@@ -44,6 +44,22 @@ describe("budget", () => {
     get = async <T>(path: string) => (await (await send("GET", path)).json()) as T;
   });
 
+  it("lets only admins change or delete the shared categories; everyone may add one", async () => {
+    const account = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro" }));
+    const booking = await json<BudgetBookingDto>(send("POST", "/api/budget/bookings", { accountId: account.id, date: "2026-11-02", amount: -800, counterparty: "Bäcker Beck" }));
+    const mine = await json<BudgetCategoryDto>(other("POST", "/api/budget/categories", { name: "Bäckerei", parentId: null }));
+    expect(mine.name).toBe("Bäckerei");
+    expect((await send("PATCH", `/api/budget/bookings/${booking.id}`, { categoryId: mine.id })).status).toBe(200);
+    // Another account (no admin) can neither delete nor change it, not even its own
+    expect((await other("DELETE", `/api/budget/categories/${mine.id}`)).status).toBe(403);
+    expect((await other("PUT", `/api/budget/categories/${mine.id}`, { name: "Weg", neutral: true })).status).toBe(403);
+    const kept = await get<BudgetBookingDto[]>("/api/budget/bookings?month=2026-11");
+    expect(kept.map((b) => b.categoryId)).toEqual([mine.id]);
+    // The admin may
+    expect((await send("PUT", `/api/budget/categories/${mine.id}`, { name: "Bäcker" })).status).toBe(200);
+    expect((await send("DELETE", `/api/budget/categories/${mine.id}`)).status).toBe(204);
+  });
+
   it("lets only admins set household budgets; personal ones stay open to everyone", async () => {
     const [category] = await get<BudgetCategoryDto[]>("/api/budget/categories");
     const limit = (household: boolean) => ({ categoryId: category!.id, household, fromMonth: "2026-11", amount: 1 });

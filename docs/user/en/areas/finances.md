@@ -83,8 +83,9 @@ A click opens the booking:
 
 Categories have two levels, such as **Mobility › Fuel & charging**. A set is built in (housing,
 food, mobility, health, shopping, leisure, insurance, finance, income, other, with subcategories).
-You add new ones, rename (a built-in one can go back to its original name) and delete. Deleting
-removes the category from everyone's bookings.
+Everyone adds new ones. Renaming (a built-in one can go back to its original name), leaving out
+of the evaluation and deleting are for admins only, because the categories belong to everyone.
+Deleting removes the category from everyone's bookings.
 
 **Leave out of the evaluation** is for money that is neither income nor expense, such as a loan.
 Such categories and their subcategories count in no sum.

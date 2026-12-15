@@ -623,7 +623,9 @@ export const budgetRoutes = new Hono<AppEnv>()
     const r = db.insert(budgetCategory).values({ name: input.name, parentId: input.parentId, position: siblings }).returning().get();
     return c.json(categoryDto(r), 201);
   })
+  // Categories are shared by all accounts: only admins change or delete them, everyone adds
   .put("/categories/:id", zodValidator("json", budgetCategoryUpdateSchema), (c) => {
+    if (c.get("user")!.role !== "admin") return c.json({ error: "forbidden" }, 403);
     const db = c.get("db");
     const row = db.select().from(budgetCategory).where(eq(budgetCategory.id, c.req.param("id"))).get();
     if (!row) return c.json({ error: "not_found" }, 404);
@@ -640,6 +642,7 @@ export const budgetRoutes = new Hono<AppEnv>()
     return c.json(categoryDto(r));
   })
   .delete("/categories/:id", (c) => {
+    if (c.get("user")!.role !== "admin") return c.json({ error: "forbidden" }, 403);
     // Bookings of everyone in it (and its subcategories) become uncategorised; rules into it go.
     const deleted = c.get("db").delete(budgetCategory).where(eq(budgetCategory.id, c.req.param("id"))).returning({ id: budgetCategory.id }).all();
     return deleted.length ? c.body(null, 204) : c.json({ error: "not_found" }, 404);

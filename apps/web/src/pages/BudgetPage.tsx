@@ -47,6 +47,7 @@ import type { Messages } from "../i18n/de.ts";
 import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
+import { authClient } from "../lib/auth.ts";
 import { dayDate } from "../lib/calendar.ts";
 import { today } from "../lib/nutrition.ts";
 
@@ -1757,6 +1758,8 @@ export function BudgetCategoriesPage() {
   const rename = useMutation({ mutationFn: (x: { id: string; name: string | null }) => api.renameBudgetCategory(x.id, x.name), onSuccess: invalidate });
   const remove = useMutation({ mutationFn: api.deleteBudgetCategory, onSuccess: invalidate });
   const neutral = useMutation({ mutationFn: (c: BudgetCategoryDto) => api.setBudgetCategoryNeutral(c, !c.neutral), onSuccess: invalidate });
+  // Categories are shared by all accounts: everyone adds, only admins change or delete them
+  const isAdmin = authClient.useSession().data?.user.role === "admin";
 
   const ask = async (title: string, value = "") => {
     const name = await prompt(title, { label: b.name, initial: value, maxLength: 60 });
@@ -1769,7 +1772,7 @@ export function BudgetCategoriesPage() {
           <Icon name="add" className="size-4" />
         </button>
       )}
-      {(!c.parentId || !categories.byId.get(c.parentId)?.neutral) && (
+      {isAdmin && (!c.parentId || !categories.byId.get(c.parentId)?.neutral) && (
         <button
           className={`rounded p-1 hover:text-stone-900 dark:hover:text-stone-100 ${c.neutral ? "text-amber-600" : "text-stone-400"}`}
           title={c.neutral ? b.neutralOff : b.neutralOn}
@@ -1780,17 +1783,21 @@ export function BudgetCategoriesPage() {
           <Icon name="block" className="size-4" />
         </button>
       )}
-      <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={b.rename} aria-label={b.rename} onClick={async () => { const name = await ask(b.rename, categories.name(c)); if (name) rename.mutate({ id: c.id, name }); }}>
-        <Icon name="edit" className="size-4" />
-      </button>
-      {c.preset && c.name && (
+      {isAdmin && (
+        <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={b.rename} aria-label={b.rename} onClick={async () => { const name = await ask(b.rename, categories.name(c)); if (name) rename.mutate({ id: c.id, name }); }}>
+          <Icon name="edit" className="size-4" />
+        </button>
+      )}
+      {isAdmin && c.preset && c.name && (
         <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={b.resetName} aria-label={b.resetName} onClick={() => rename.mutate({ id: c.id, name: null })}>
           <Icon name="history" className="size-4" />
         </button>
       )}
-      <button className="rounded p-1 text-stone-400 hover:text-red-600" title={t.common.delete} aria-label={t.common.delete} onClick={async () => (await confirm(b.confirmDeleteCategory(categories.name(c)))) && remove.mutate(c.id)}>
-        <Icon name="delete" className="size-4" />
-      </button>
+      {isAdmin && (
+        <button className="rounded p-1 text-stone-400 hover:text-red-600" title={t.common.delete} aria-label={t.common.delete} onClick={async () => (await confirm(b.confirmDeleteCategory(categories.name(c)))) && remove.mutate(c.id)}>
+          <Icon name="delete" className="size-4" />
+        </button>
+      )}
     </span>
   );
   return (

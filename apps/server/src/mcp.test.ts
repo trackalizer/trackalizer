@@ -225,6 +225,19 @@ describe("mcp", () => {
     expect((await rpc(token, "tools/list", {})).status).toBe(401);
   });
 
+  it("lets only an admin's token change or delete budget categories", async () => {
+    await app.request("/api/auth/admin/create-user", session("POST", { email: "plain@example.com", password: "another-secure-password", name: "Plain" }));
+    const login = await app.request("/api/auth/sign-in/email", session("POST", { email: "plain@example.com", password: "another-secure-password" }));
+    const plain = { "content-type": "application/json", origin, cookie: login.headers.get("set-cookie")!.split(";")[0]! };
+    const created = await app.request("/api/tokens", { method: "POST", headers: plain, body: JSON.stringify({ name: "AI", scope: "write" }) });
+    const { token } = (await created.json()) as CreatedApiTokenDto;
+    const added = await call(token, "save_budget_category", { name: "Bäckerei", parentId: "preset-food" });
+    expect(added.isError).toBe(false);
+    const id = (added.data as { id: string }).id;
+    expect(await call(token, "save_budget_category", { id, name: "Weg" })).toEqual({ data: { error: "forbidden" }, isError: true });
+    expect(await call(token, "delete_budget_category", { id })).toEqual({ data: { error: "forbidden" }, isError: true });
+  });
+
   it("offers write tools only to write tokens", async () => {
     const read = await createToken("read");
     const write = await createToken("write");

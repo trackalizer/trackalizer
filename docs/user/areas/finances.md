@@ -85,8 +85,9 @@ Ein Klick öffnet die Buchung:
 
 Kategorien haben zwei Ebenen, etwa **Mobilität › Tanken & Laden**. Eine Auswahl ist vorgegeben
 (Wohnen, Essen, Mobilität, Gesundheit, Einkäufe, Freizeit, Versicherungen, Finanzen, Einnahmen,
-Sonstiges mit Unterkategorien). Du legst neue an, benennst um (eine vorgegebene kann zu ihrem
-ursprünglichen Namen zurück) und löschst. Beim Löschen verlieren die Buchungen aller diese Kategorie.
+Sonstiges mit Unterkategorien). Neue legt jeder an. Umbenennen (eine vorgegebene kann zu ihrem
+ursprünglichen Namen zurück), aus der Auswertung nehmen und löschen können nur Admins, weil die
+Kategorien allen gehören. Beim Löschen verlieren die Buchungen aller diese Kategorie.
 
 **Aus der Auswertung nehmen** ist für Geld, das weder Einnahme noch Ausgabe ist, etwa ein Darlehen.
 Solche Kategorien und ihre Unterkategorien zählen in keiner Summe.

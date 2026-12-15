@@ -15,7 +15,9 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   direction; optional account – at least one text or amount; category or transfer; position, new
   rules first) and `budget_category`
   (**shared by the household**, two levels; built-in ones are seeded by migration 0028 with ids
-  `preset-<key>` and `preset` set, `name` null until renamed – the UI translates the preset).
+  `preset-<key>` and `preset` set, `name` null until renamed – the UI translates the preset;
+  every account adds categories, only admins change or delete them – PUT/DELETE answer 403
+  `forbidden` otherwise, also through the MCP tools, and the web hides those actions).
   The balance is opening balance + all bookings. **CSV import** (`POST
   /api/budget/accounts/:id/import`, base64, ≤ 5 MB, dry run first): UTF-8, else Windows-1252;
   `parseCsv` guesses the delimiter; `CSV_PRESETS` (Sparkasse CSV-CAMT, Volksbank/Atruvia, DKB
