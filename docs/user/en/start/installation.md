@@ -62,9 +62,10 @@ stack's variables if you use Portainer or a similar manager.
 |---|---|---|
 | `PUBLIC_URL` | `https://track.example.com` | The address you open in the browser. **Required**, otherwise sign-in and passkeys fail. |
 | `TRACKALIZER_PORT` | `3010` | Port on the host (default `3010`) |
+| `TRACKALIZER_BIND` | `127.0.0.1` | Host address the port is reachable on (default `0.0.0.0`, all) |
 | `TRACKALIZER_DATA_PATH` | `/opt/trackalizer` | Host folder for the data (default: a Docker volume) |
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Folder or network share for backups (default: a Docker volume) |
-| `USER_UID` / `USER_GID` | `1000` | Owner of the files on the host (default `1000`) |
+| `USER_UID` / `USER_GID` | `1000` | Owner of the files on the host (default `1000`, not `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
 | `AUTH_SECRET` | | Optional. Otherwise generated on the first start and stored in the database. |
 | `TRACKALIZER_VERSION` | `0.1` | Image version (default `0.1`) |
@@ -85,7 +86,9 @@ Traefik:
    certificate and HTTPS enforced.
 2. Set `PUBLIC_URL` to exactly that address (`https://…`, no trailing slash) and restart the
    container.
-3. Expose only the proxy, not the container's port.
+3. Expose only the proxy, not the container's port. If the proxy runs on the same machine, set
+   `TRACKALIZER_BIND=127.0.0.1`: then the port cannot be reached from other machines at all
+   (Docker bypasses firewalls such as ufw).
 4. Uploading the Android app sends about 40 MB in one request. Allow requests that large in the
    proxy (nginx: `client_max_body_size 200m;`).
 5. The proxy should pass the client address in `X-Forwarded-For`, so the sign-in history shows the

@@ -23,6 +23,7 @@ session secret) lives in `/data`, backups in `/backups`.
    |---|---|---|
    | `PUBLIC_URL` | `https://track.example.com` | URL you open in the browser – **required** for logins and passkeys |
    | `TRACKALIZER_PORT` | `3010` | Port on the host (default `3010`) |
+   | `TRACKALIZER_BIND` | `127.0.0.1` | Host address the port is published on (default `0.0.0.0`, all) |
    | `TRACKALIZER_DATA_PATH` | `/opt/trackalizer` | Host folder for the data (default: named volume `<stack>_trackalizer-data`) |
    | `TRACKALIZER_BACKUP_PATH` | `/nfs/backups/trackalizer` | Host folder or share for backups (default: named volume `<stack>_trackalizer-backups`) |
    | `USER_UID` / `USER_GID` | `1000` | Owner of the data files (default `1000`) |
@@ -67,7 +68,10 @@ Deleting the stack and creating it again from the repository also gives a clean 
 - **Host directory:** `TRACKALIZER_DATA_PATH=/opt/trackalizer`. The folder is created if missing.
 
 The container starts as root only to hand its files in `/data` to `USER_UID`/`USER_GID` and
-then runs as that user, so the files on the host belong to this user.
+then runs as that user, so the files on the host belong to this user. `USER_UID` and `USER_GID`
+must be positive numbers; Trackalizer does not run as root. The Compose files drop all
+capabilities except the few the start needs, and Trackalizer itself runs without any
+(`no-new-privileges`, empty capability set).
 
 ## Backup
 
@@ -114,7 +118,9 @@ start.
    *Force SSL* and *HTTP/2* on.
 2. Set `PUBLIC_URL` to exactly that URL (`https://…`, no trailing slash) and redeploy.
    Passkeys only work over HTTPS (or `localhost`) and are bound to this host name.
-3. Do not forward the container port itself, only the proxy.
+3. Do not forward the container port itself, only the proxy. If the proxy runs on the same host,
+   set `TRACKALIZER_BIND=127.0.0.1` so the port is not reachable from other machines at all
+   (Docker's port rules bypass host firewalls such as ufw).
 4. Uploading the Android app sends about 40 MB in one request. Nginx Proxy Manager allows that
    by default; other proxies may need a larger body limit (nginx: `client_max_body_size 200m;`).
    The proxy must pass `X-Forwarded-For` (NPM does), so the sign-in history shows client IPs.

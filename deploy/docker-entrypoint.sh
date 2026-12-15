@@ -26,6 +26,16 @@ restrict_data() {
 if [ "$(id -u)" = "0" ]; then
     uid="${USER_UID:-1000}"
     gid="${USER_GID:-1000}"
+    # Trackalizer never runs as root: only positive numbers are accepted
+    for setting in "USER_UID=$uid" "USER_GID=$gid"; do
+        value="${setting#*=}"
+        case "$value" in
+            "" | *[!0-9]*) ;;    # empty or not only digits
+            *[1-9]*) continue ;; # digits, not all zero
+        esac
+        echo "Error: ${setting%%=*} must be a positive number (not root), got '$value'" >&2
+        exit 1
+    done
     mkdir -p /data
     if [ "$(stat -c %u:%g /data)" != "$uid:$gid" ]; then
         chown "$uid:$gid" /data  # the folder only, not what is inside
@@ -51,7 +61,9 @@ if [ "$(id -u)" = "0" ]; then
     else
         echo "Note: /backups does not answer or is missing – starting anyway; backups fail until it is reachable" >&2
     fi
-    exec setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"
+    # No capabilities left that a later program could regain, and no way to gain new privileges
+    exec setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+        --bounding-set=-all --inh-caps=-all --no-new-privs -- "$@"
 fi
 restrict_data
 exec "$@"

@@ -8,8 +8,24 @@ services:
     # the default) or latest.
     image: ghcr.io/trackalizer/trackalizer:${TRACKALIZER_VERSION:-0.1}
     restart: unless-stopped
+    # TRACKALIZER_BIND=127.0.0.1 publishes the port only on the host itself – recommended when the
+    # reverse proxy runs on the same host (Docker's port rules bypass host firewalls such as ufw).
     ports:
-      - "${TRACKALIZER_PORT:-3010}:3000"
+      - "${TRACKALIZER_BIND:-0.0.0.0}:${TRACKALIZER_PORT:-3010}:3000"
+    # The entrypoint starts as root only to hand /data to USER_UID, then drops every capability:
+    # CHOWN, DAC_READ_SEARCH and FOWNER for the files in /data, SETUID, SETGID and SETPCAP to switch
+    # the user and clear the capability bounding set.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - FOWNER
+      - SETUID
+      - SETGID
+      - SETPCAP
     environment:
       TZ: ${TZ:-Europe/Berlin}
       USER_UID: ${USER_UID:-}

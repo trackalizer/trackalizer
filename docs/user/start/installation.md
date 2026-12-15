@@ -62,9 +62,10 @@ den Variablen des Stacks, wenn du Portainer oder einen ähnlichen Manager nutzt.
 |---|---|---|
 | `PUBLIC_URL` | `https://track.example.com` | Die Adresse, die du im Browser öffnest. **Pflicht**, sonst klappen Anmeldung und Passkeys nicht. |
 | `TRACKALIZER_PORT` | `3010` | Port auf dem Host (Standard `3010`) |
+| `TRACKALIZER_BIND` | `127.0.0.1` | Adresse auf dem Host, unter der der Port erreichbar ist (Standard `0.0.0.0`, alle) |
 | `TRACKALIZER_DATA_PATH` | `/opt/trackalizer` | Ordner auf dem Host für die Daten (Standard: ein Docker-Volume) |
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Ordner oder Netzlaufwerk für die Sicherungen (Standard: ein Docker-Volume) |
-| `USER_UID` / `USER_GID` | `1000` | Besitzer der Dateien auf dem Host (Standard `1000`) |
+| `USER_UID` / `USER_GID` | `1000` | Besitzer der Dateien auf dem Host (Standard `1000`, nicht `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Weitere Adressen, unter denen du Trackalizer öffnest, durch Kommas getrennt |
 | `AUTH_SECRET` | | Optional. Wird sonst beim ersten Start erzeugt und in der Datenbank gespeichert. |
 | `TRACKALIZER_VERSION` | `0.1` | Version des Images (Standard `0.1`) |
@@ -85,7 +86,9 @@ oder Traefik:
    SSL-Zertifikat und erzwungenem HTTPS.
 2. `PUBLIC_URL` auf genau diese Adresse setzen (`https://…`, ohne Schrägstrich am Ende) und den
    Container neu starten.
-3. Nur den Proxy nach außen freigeben, nicht den Port des Containers.
+3. Nur den Proxy nach außen freigeben, nicht den Port des Containers. Läuft der Proxy auf
+   demselben Rechner, setze `TRACKALIZER_BIND=127.0.0.1`: Dann ist der Port von anderen Rechnern
+   aus gar nicht erreichbar (Docker umgeht Firewalls wie ufw).
 4. Das Hochladen der Android-App schickt etwa 40 MB in einer Anfrage. Erlaube dem Proxy so große
    Anfragen (nginx: `client_max_body_size 200m;`).
 5. Der Proxy soll die Adresse des Clients in `X-Forwarded-For` mitgeben, damit der Anmeldeverlauf

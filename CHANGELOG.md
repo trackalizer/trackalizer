@@ -20,12 +20,18 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Docker:** the Compose files set `no-new-privileges` and drop all capabilities except the few
+  the start needs; Trackalizer itself runs without any. The new `TRACKALIZER_BIND` chooses the host
+  address of the port (default `0.0.0.0` as before; `127.0.0.1` is recommended when the reverse
+  proxy runs on the same host). `USER_UID=0` or `USER_GID=0` now stops the start with a message.
 - **File permissions:** the database, its WAL files and the backups are now readable for their
   owner only, and the container makes `/data` and an existing database private on start. A run
   also removes snapshot files left next to the database by an interrupted backup.
 
 ### Upgrade notes
 
+- If you copied a Compose file, take over the new `security_opt`, `cap_drop`, `cap_add` and
+  `ports` lines from `deploy/docker-compose.image.yml`. `USER_UID`/`USER_GID` must not be `0`.
 - Backups written by earlier versions keep their permissions. Make the backup folder private
   (e.g. `chmod 700` on it, or `chmod 600` on the existing `trackalizer-*.db.gz` files).
 - Backups are now first written next to the database before they are copied to `/backups`, so
