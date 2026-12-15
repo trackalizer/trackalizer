@@ -16,6 +16,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   OAuth and the MCP endpoint) with 413 before reading them. The APK upload (200 MB) and the
   MyFitnessPal import (30 MB) keep their limits. The MCP log shows only the HTTP method for
   refused requests.
+- **MCP log:** requests refused before the token check (MCP off, not from the local network,
+  no token, blocked address) are logged once a minute per address, and JSON-RPC method and tool
+  names are cut to 100 characters.
 
 ### Fixed
 

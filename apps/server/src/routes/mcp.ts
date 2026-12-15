@@ -4,7 +4,7 @@ import { createApiTokenSchema, mcpSettingsSchema, updateApiTokenSchema, type Mcp
 import { Hono } from "hono";
 import { createMcpServer, type InternalGet, type InternalInit } from "../mcp.ts";
 import { requireAdmin, requireUser } from "../middleware.ts";
-import { adminMcpLog, blockedUntil, describeRequest, ownMcpLog, recentlyLoggedBlock, writeMcpLog } from "../mcpLog.ts";
+import { adminMcpLog, blockedUntil, describeRequest, ownMcpLog, recentlyLogged, writeMcpLog } from "../mcpLog.ts";
 import { clientAddress, isAllowedAddress, isLocalAddress, isTrustedAddress } from "../network.ts";
 import { getSetting, setSetting } from "../settings.ts";
 import type { OAuthUrls } from "../oauth.ts";
@@ -96,18 +96,22 @@ export function mcpEndpoint(db: Db, urls: OAuthUrls, get: (path: string, auth: T
         userId: auth?.user.id ?? null,
       });
 
+    // Refusals before the token check are logged once a minute per address and outcome
+    const logRefused = (outcome: McpLogOutcome, status: number) => {
+      if (!recentlyLogged(db, ip, outcome)) log(outcome, status);
+    };
     if (access === "off") {
-      log("disabled", 403);
+      logRefused("disabled", 403);
       return c.json({ error: "mcp_disabled" }, 403);
     }
     if (access === "local" && !isTrustedAddress(ip, allowlist)) {
-      log("not_local", 403);
+      logRefused("not_local", 403);
       return c.json({ error: "mcp_not_local" }, 403);
     }
     // Too many unknown tokens from this address: refused for a while (logged once a minute)
     const until = blockedUntil(db, ip, allowlist);
     if (until) {
-      if (!recentlyLoggedBlock(db, ip)) log("blocked", 429);
+      logRefused("blocked", 429);
       c.header("Retry-After", String(Math.ceil((until.getTime() - Date.now()) / 1000)));
       return c.json({ error: "mcp_blocked" }, 429);
     }
@@ -117,7 +121,8 @@ export function mcpEndpoint(db: Db, urls: OAuthUrls, get: (path: string, auth: T
     const auth = token ? verifyToken(db, token, ip) : null;
     if (!auth || auth === "expired") {
       // Only unknown tokens count towards blocking; no token or an expired one is a client signing in or renewing
-      log(!token ? "no_token" : auth === "expired" ? "expired" : "unauthorized", 401);
+      if (!token) logRefused("no_token", 401);
+      else log(auth === "expired" ? "expired" : "unauthorized", 401);
       c.header("WWW-Authenticate", token ? `${challenge}, error="invalid_token"` : challenge);
       return c.json({ error: "unauthorized" }, 401);
     }

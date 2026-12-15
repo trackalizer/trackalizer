@@ -254,14 +254,15 @@ income statements in `depots.md`. Shared by several areas:
   `mcp_not_local` (403), `unauthorized` (401 with `WWW-Authenticate`), `mcp_blocked` (429 with
   `Retry-After`).
 - **Log and block** (`mcp_log`, `apps/server/src/mcpLog.ts`): every request – time, token (name
-  kept after deletion), user, IP, user agent, JSON-RPC method, tool with arguments (JSON, cut to
+  kept after deletion), user, IP, user agent, JSON-RPC method and tool (cut to 100 characters), arguments (JSON, cut to
   300 characters; the body is only read once the token is accepted, so refused requests show the
   HTTP method only), outcome (`ok`, `error`, `unauthorized` = unknown token, `no_token`, `expired`
   = an OAuth access token to be renewed, `not_local`, `disabled`, `blocked`),
   HTTP status, duration; kept 90 days (`MCP_LOG_DAYS`). An address that is neither local nor
   allowlisted and sends 10 unknown tokens (not missing or expired ones) within 60 minutes is refused for 60 minutes after the
-  last one (`MCP_BLOCK_*`, computed from the log, so it survives restarts; blocked requests are
-  logged once a minute). `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
+  last one (`MCP_BLOCK_*`, computed from the log, so it survives restarts). Requests refused as
+  `blocked`, `disabled`, `not_local` or `no_token` are logged once a minute per address and
+  outcome; every `unauthorized` one is kept, the block counts them. `GET /api/tokens/log` (own tokens), `GET /api/mcp/settings/log`
   (admins; `?refused=1`; plus the addresses blocked now).
 - **Tools:** every feature gets read tools (convention in `CLAUDE.md`); they call the regular API
   routes internally as the token's user (`InternalBindings.internalUser`, set only by the MCP

@@ -26,6 +26,8 @@ export interface McpLogInput {
 
 /** Arguments of a tool call as shown in the log: JSON, cut to this length. */
 const MAX_ARGS = 300;
+/** JSON-RPC method and tool name as stored in the log: cut to this length. */
+const MAX_NAME = 100;
 const MINUTE = 60_000;
 
 /** JSON-RPC method, tool and shortened arguments of an MCP request body (first call of a batch). */
@@ -33,14 +35,17 @@ export function describeRequest(httpMethod: string, body: unknown): { method: st
   const first = Array.isArray(body) ? body[0] : body;
   const call = first && typeof first === "object" ? (first as { method?: unknown; params?: { name?: unknown; arguments?: unknown } }) : null;
   if (!call || typeof call.method !== "string") return { method: httpMethod, tool: null, args: null };
-  const method = Array.isArray(body) && body.length > 1 ? `${call.method} (+${body.length - 1})` : call.method;
+  const name = cut(call.method, MAX_NAME);
+  const method = Array.isArray(body) && body.length > 1 ? `${name} (+${body.length - 1})` : name;
   if (call.method !== "tools/call") return { method, tool: null, args: null };
-  const tool = typeof call.params?.name === "string" ? call.params.name : null;
+  const tool = typeof call.params?.name === "string" ? cut(call.params.name, MAX_NAME) : null;
   // No arguments (or an empty object) are stored as null, so the log shows no "{}"
   const raw = call.params?.arguments === undefined ? null : JSON.stringify(call.params.arguments);
   const args = raw === "{}" ? null : raw;
-  return { method, tool, args: args && args.length > MAX_ARGS ? `${args.slice(0, MAX_ARGS - 1)}…` : args };
+  return { method, tool, args: args && cut(args, MAX_ARGS) };
 }
+
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** Writes one entry and drops entries older than MCP_LOG_DAYS. */
 export function writeMcpLog(db: Db, entry: McpLogInput, now = new Date()): void {
@@ -75,12 +80,16 @@ export function blockedUntil(db: Db, ip: string | null, allowlist: readonly stri
   return new Date(failures[0]!.at.getTime() + MCP_BLOCK_MINUTES * MINUTE);
 }
 
-/** Whether a blocked request from this address was logged in the last minute (one entry per minute is enough). */
-export function recentlyLoggedBlock(db: Db, ip: string | null, now = new Date()): boolean {
+/**
+ * Whether a refused request with this outcome from this address was logged in the last minute:
+ * one entry per minute is enough for `blocked`, `disabled`, `not_local` and `no_token`.
+ * (`unauthorized` is always logged: blockedUntil counts those entries.)
+ */
+export function recentlyLogged(db: Db, ip: string | null, outcome: McpLogOutcome, now = new Date()): boolean {
   return !!db
     .select({ id: mcpLog.id })
     .from(mcpLog)
-    .where(and(eq(mcpLog.ipAddress, ip ?? ""), eq(mcpLog.outcome, "blocked"), gte(mcpLog.createdAt, new Date(now.getTime() - MINUTE))))
+    .where(and(eq(mcpLog.ipAddress, ip ?? ""), eq(mcpLog.outcome, outcome), gte(mcpLog.createdAt, new Date(now.getTime() - MINUTE))))
     .get();
 }
 
