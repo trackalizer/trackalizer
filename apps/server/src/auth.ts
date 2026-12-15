@@ -42,6 +42,33 @@ const sameCode = (given: unknown, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+const MIN_PASSWORD_LENGTH = 12;
+
+/**
+ * Whether an admin endpoint takes the account out of the active admins: demoted, disabled or
+ * deleted. Roles may come as one name or a list.
+ */
+function leavesAdmins(path: string, body: Record<string, unknown> | undefined): boolean {
+  const isAdmin = (role: unknown) => (Array.isArray(role) ? role.includes("admin") : typeof role === "string" && role.split(",").includes("admin"));
+  if (path === "/admin/remove-user" || path === "/admin/ban-user") return true;
+  if (path === "/admin/set-role") return !isAdmin(body?.role);
+  if (path === "/admin/update-user") {
+    const data = body?.data as Record<string, unknown> | undefined;
+    return (!!data && "role" in data && !isAdmin(data.role)) || data?.banned === true;
+  }
+  return false;
+}
+
+/** True when `userId` is the last account with role admin that is not disabled. */
+function isLastAdmin(db: Db, userId: string): boolean {
+  const admins = db
+    .select({ id: schema.user.id, role: schema.user.role, banned: schema.user.banned })
+    .from(schema.user)
+    .all()
+    .filter((u) => !u.banned && (u.role ?? "").split(",").includes("admin"));
+  return admins.length === 1 && admins[0]!.id === userId;
+}
+
 /** Admin plugin endpoints Trackalizer does not offer (signing in as another user). */
 const BLOCKED_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
 
@@ -121,7 +148,7 @@ export function createAuth(
     ...(options.rateLimit === undefined ? {} : { rateLimit: { enabled: options.rateLimit } }),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 12,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
     },
     plugins: [
       passkey({
@@ -149,6 +176,18 @@ export function createAuth(
             throw new APIError("FORBIDDEN", { message: "Setup code required", code: "SETUP_CODE_INVALID" });
           }
           if (body) delete body.setupCode;
+        }
+        // Better Auth applies the minimum length to sign-up and set-password, not to create-user
+        if (ctx.path === "/admin/create-user") {
+          const password = (ctx.body as { password?: unknown } | undefined)?.password;
+          if (typeof password === "string" && password.length < MIN_PASSWORD_LENGTH) {
+            throw new APIError("BAD_REQUEST", { message: "Password too short", code: "PASSWORD_TOO_SHORT" });
+          }
+        }
+        // The instance keeps at least one active admin (else only a database edit helps)
+        const body = ctx.body as Record<string, unknown> | undefined;
+        if (typeof body?.userId === "string" && leavesAdmins(ctx.path, body) && isLastAdmin(db, body.userId)) {
+          throw new APIError("BAD_REQUEST", { message: "The last admin cannot be removed", code: "LAST_ADMIN" });
         }
         // A changed password always ends the account's other sessions
         if (ctx.path === "/change-password") {

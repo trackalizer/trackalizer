@@ -2474,6 +2474,7 @@ export const de = {
     passwordTooShort: "Das Passwort ist zu kurz (mindestens 12 Zeichen)",
     signupDisabled: "Die Registrierung ist deaktiviert",
     setupCodeInvalid: "Der Setup-Code stimmt nicht",
+    lastAdmin: "Die Instanz braucht mindestens einen aktiven Admin",
     banned: "Dieses Konto ist gesperrt – wende dich an den Admin.",
     invalidCode: "Der Code stimmt nicht.",
     twoFactorLocked: "Zu viele falsche Codes – bitte später noch einmal versuchen.",

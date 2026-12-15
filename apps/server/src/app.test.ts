@@ -505,6 +505,35 @@ describe("api", () => {
     expect(await (await app.request("/api/tokens", { headers: current })).json()).toEqual([]);
   });
 
+  it("keeps the password minimum for created accounts and at least one admin", async () => {
+    const origin = "http://localhost:3000";
+    const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
+    const signedUp = await signUp(app, "admin@example.com");
+    const adminId = ((await signedUp.clone().json()) as { user: { id: string } }).user.id;
+    const admin = { cookie: cookieOf(signedUp), "content-type": "application/json", origin };
+    const post = (path: string, body: unknown, headers: Record<string, string> = admin) =>
+      app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+    const answer = async (res: Response) => [res.status, ((await res.json()) as { code?: string }).code];
+
+    expect(await answer(await post("/api/auth/admin/create-user", { email: "short@example.com", password: "elevenchars", name: "Short" }))).toEqual([
+      400,
+      "PASSWORD_TOO_SHORT",
+    ]);
+    // The only admin cannot demote, disable or delete themselves
+    for (const [path, body] of [
+      ["/api/auth/admin/set-role", { userId: adminId, role: "user" }],
+      ["/api/auth/admin/update-user", { userId: adminId, data: { role: "user" } }],
+      ["/api/auth/admin/ban-user", { userId: adminId }],
+      ["/api/auth/admin/remove-user", { userId: adminId }],
+    ] as const) {
+      expect(await answer(await post(path, body)), path).toEqual([400, "LAST_ADMIN"]);
+    }
+    // With a second admin the first one may step down
+    const created = await post("/api/auth/admin/create-user", { email: "second@example.com", password: "another-secure-password", name: "Second", role: "admin" });
+    expect(created.status).toBe(200);
+    expect((await post("/api/auth/admin/set-role", { userId: adminId, role: "user" })).status).toBe(200);
+  });
+
   it("makes the first account admin; admins manage further accounts and the system", async () => {
     const origin = "http://localhost:3000";
     const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;

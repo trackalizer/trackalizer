@@ -2481,6 +2481,7 @@ export const en: Messages = {
     passwordTooShort: "The password is too short (at least 12 characters)",
     signupDisabled: "Sign-up is disabled",
     setupCodeInvalid: "The setup code is wrong",
+    lastAdmin: "The instance needs at least one active admin",
     banned: "This account is disabled – contact the admin.",
     invalidCode: "The code is wrong.",
     twoFactorLocked: "Too many wrong codes – please try again later.",
