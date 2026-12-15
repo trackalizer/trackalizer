@@ -10,13 +10,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
-  mount) no longer freezes the server or keeps it from starting. The backup run fails with a
-  clear message instead, and the backup list shows that the storage does not answer.
-- **Docker build:** a locally built image no longer picks up development databases, `.env` files,
-  Android keystores or APKs from anywhere in the source tree.
+- **Image provenance:** every published Docker image carries a signed build provenance
+  attestation; check it with
+  `gh attestation verify oci://ghcr.io/trackalizer/trackalizer:<version> -R trackalizer/trackalizer`.
 
 ### Changed
 
@@ -27,6 +25,14 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **File permissions:** the database, its WAL files and the backups are now readable for their
   owner only, and the container makes `/data` and an existing database private on start. A run
   also removes snapshot files left next to the database by an interrupted backup.
+
+### Fixed
+
+- **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
+  mount) no longer freezes the server or keeps it from starting. The backup run fails with a
+  clear message instead, and the backup list shows that the storage does not answer.
+- **Docker build:** a locally built image no longer picks up development databases, `.env` files,
+  Android keystores or APKs from anywhere in the source tree.
 
 ### Upgrade notes
 

@@ -38,6 +38,13 @@ docker compose up -d
 
 Mit `TRACKALIZER_VERSION` in der `.env` wählst du die Version: Standard ist `0.1`, damit bekommst
 du alle Updates der Reihe 0.1. Eine feste Version wie `0.1.0` bleibt stehen, bis du sie änderst.
+Das empfehlen wir: Du aktualisierst dann bewusst und kannst vorher prüfen, dass das Image
+wirklich aus diesem Repository gebaut wurde. Jedes Image trägt eine signierte Herkunftsangabe,
+die die [GitHub CLI](https://cli.github.com/) prüft:
+
+```bash
+gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.1.0 -R trackalizer/trackalizer
+```
 
 ::: details Image selbst bauen
 Statt des fertigen Images kannst du es aus dem Repository bauen, etwa um eigene Änderungen

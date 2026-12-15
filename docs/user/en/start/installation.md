@@ -37,7 +37,14 @@ Then open the address from `PUBLIC_URL` and create your account (see
 [First steps](./first-steps)).
 
 `TRACKALIZER_VERSION` in the `.env` picks the version: the default `0.1` gets every update of the
-0.1 line. A fixed version such as `0.1.0` stays until you change it.
+0.1 line. A fixed version such as `0.1.0` stays until you change it. We recommend that: you then
+update deliberately and can first check that the image was really built from this repository.
+Every image carries a signed provenance attestation that the [GitHub CLI](https://cli.github.com/)
+verifies:
+
+```bash
+gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.1.0 -R trackalizer/trackalizer
+```
 
 ::: details Building the image yourself
 Instead of the ready-made image you can build it from the repository, for example to run your own

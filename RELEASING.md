@@ -26,17 +26,23 @@ mirrored to GitHub, which builds the Docker image and holds the public releases.
    `package.json` to `X.Y.Z`. Commit as `Release X.Y.Z`.
 2. Push `dev`, wait for green CI (Forgejo or GitHub), fast-forward `main` (this redeploys the
    own instance – check it).
-3. Tag the commit on `main` and push the tag:
+3. Tag the commit on `main` with a signed tag and push it:
 
    ```bash
-   git tag -a vX.Y.Z -m "Trackalizer X.Y.Z" origin/main
+   git tag -s vX.Y.Z -m "Trackalizer X.Y.Z" origin/main
    git push origin vX.Y.Z
    ```
 
-   The mirror carries the tag to GitHub, where `.github/workflows/docker.yml` builds
-   `ghcr.io/trackalizer/trackalizer` with the tags `X.Y.Z`, `X.Y` and `latest`.
-4. When the image workflow is green, pull the image once and start it with an empty data volume
-   (`deploy/docker-compose.image.yml` with `TRACKALIZER_VERSION=X.Y.Z`).
+   `-s` signs with the key in `user.signingkey` (GPG or, with `gpg.format ssh`, an SSH key);
+   check with `git tag -v vX.Y.Z`. The mirror carries the tag to GitHub, where
+   `.github/workflows/docker.yml` builds `ghcr.io/trackalizer/trackalizer` with the tags `X.Y.Z`,
+   `X.Y` and `latest` and attaches a signed build provenance attestation to the image.
+4. When the image workflow is green, verify the attestation, then pull the image once and start
+   it with an empty data volume (`deploy/docker-compose.image.yml` with `TRACKALIZER_VERSION=X.Y.Z`):
+
+   ```bash
+   gh attestation verify oci://ghcr.io/trackalizer/trackalizer:X.Y.Z -R trackalizer/trackalizer
+   ```
 5. Create the GitHub release from the changelog section; mark `0.x` releases as pre-release:
 
    ```bash
@@ -65,3 +71,23 @@ address is built in.
   scanning and push protection on, code scanning (CodeQL default setup) on, immutable releases on,
   Actions limited to GitHub-owned and verified actions plus `docker/*` and `pnpm/action-setup@*`;
   pull requests, wiki, projects and discussions off. Then look through the first CodeQL alerts.
+- GitHub repository settings → Actions → General: **Require actions to be pinned to a full-length
+  commit SHA**. The workflows (also in `.forgejo/workflows`) name every action as
+  `owner/repo@<commit SHA> # vX.Y.Z`; Renovate updates SHA and comment together. Look the SHA up
+  (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`), never copy it from elsewhere.
+- GitHub rulesets (Settings → Rules → Rulesets):
+  - Tags `v*`: restrict creations, updates and deletions; bypass only for the account the Forgejo
+    push mirror uses. A published release tag is never moved; a broken release gets a new version.
+  - Branch `main`: block force pushes and deletions.
+
+## Integrity of a release
+
+- Release tags are signed (`git tag -s`) and cannot be moved or deleted on GitHub (tag ruleset).
+- Every action in the workflows is pinned to a commit SHA, so a moved action tag changes nothing.
+- The image build job alone may write packages and attestations; release builds do not use the
+  shared Actions cache.
+- Each pushed image gets a build provenance attestation (Sigstore-signed, stored with GitHub).
+  Users verify an image with
+  `gh attestation verify oci://ghcr.io/trackalizer/trackalizer:X.Y.Z -R trackalizer/trackalizer`.
+- The ghcr tags `X.Y` and `latest` move with every release; the docs recommend pinning
+  `TRACKALIZER_VERSION` to a full version.
