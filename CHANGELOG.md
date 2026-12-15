@@ -59,7 +59,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   everyone.
 - **Sign-in:** sign-in limits, sessions and the sign-in history use the client address the
   server determines itself: `X-Forwarded-For` only counts from a reverse proxy on a local address
-  or one listed in the new optional `TRUSTED_PROXIES` setting (IPs or CIDR networks).
+  or, once the new optional `TRUSTED_PROXIES` setting (IPs or CIDR networks) is set, only from
+  the proxies listed there. A forwarded address that is not a plain IP leaves the client
+  unknown, so MCP access "local network only" refuses it.
 - **Outside data:** answers from calendar subscriptions, Paperless, waste platforms, price
   sources and Open Food Facts are size-limited while they are read. A calendar subscription keeps
   at most 20,000 events, and calendars with many changed occurrences are read much faster.

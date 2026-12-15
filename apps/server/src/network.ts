@@ -9,8 +9,9 @@ function peerAddress(c: Context): string | null {
   return env?.incoming?.socket?.remoteAddress ?? null;
 }
 
-/** The proxies of `TRUSTED_PROXIES` (IP addresses or CIDR networks, checked by the env schema). */
-export function proxyList(entries: string[]): BlockList {
+/** The proxies of `TRUSTED_PROXIES` (IP addresses or CIDR networks, checked by the env schema); null when unset. */
+export function proxyList(entries: string[]): BlockList | null {
+  if (!entries.length) return null;
   const list = new BlockList();
   for (const entry of entries) {
     const [ip, prefix] = entry.split("/") as [string, string | undefined];
@@ -21,23 +22,24 @@ export function proxyList(entries: string[]): BlockList {
   return list;
 }
 
-const listed = (list: BlockList | undefined, ip: string) => !!list?.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
+const listed = (list: BlockList, ip: string) => isIP(ip) > 0 && list.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
 
 /**
- * The client's address. `X-Forwarded-For` is only trusted when the request comes from a local
- * address (the reverse proxy in the same network or Docker network) or a proxy listed in
- * `TRUSTED_PROXIES`; then its last entry – the one the proxy added – is the client. Earlier
- * entries can be forged by the client.
+ * The client's address. `X-Forwarded-For` is only trusted from a proxy: the peers listed in
+ * `TRUSTED_PROXIES`, or without that setting any local address (the reverse proxy in the same
+ * network or Docker network). Its last entry – the one the proxy added – is the client; earlier
+ * entries can be forged by the client. An entry that is not a valid address, and with
+ * `TRUSTED_PROXIES` a missing header, leave the client unknown (null), never the proxy itself.
  */
 export function clientAddress(c: Context): string | null {
   const peer = normalize(peerAddress(c));
   const forwarded = c.req.header("x-forwarded-for");
-  const proxies = (c.var as { trustedProxies?: BlockList }).trustedProxies;
-  if (forwarded && (peer === null || isLocalAddress(peer) || listed(proxies, peer))) {
-    const last = normalize(forwarded.split(",").at(-1)?.trim() ?? null);
-    if (last && isIP(last)) return last;
-  }
-  return peer;
+  const proxies = (c.var as { trustedProxies?: BlockList | null }).trustedProxies;
+  const fromProxy = peer === null || (proxies ? listed(proxies, peer) : isLocalAddress(peer));
+  if (!fromProxy) return peer;
+  if (forwarded === undefined) return proxies ? null : peer;
+  const last = normalize(forwarded.split(",").at(-1)?.trim() ?? null);
+  return last && isIP(last) ? last : null;
 }
 
 /**

@@ -8,8 +8,8 @@ export interface AppEnv {
   Variables: {
     db: Db;
     user: Session["user"] | null;
-    /** `TRUSTED_PROXIES`, read by `clientAddress`. */
-    trustedProxies: BlockList;
+    /** `TRUSTED_PROXIES` (null when unset), read by `clientAddress`. */
+    trustedProxies: BlockList | null;
   };
 }
 

@@ -74,7 +74,7 @@ stack's variables if you use Portainer or a similar manager.
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Folder or network share for backups (default: a Docker volume) |
 | `USER_UID` / `USER_GID` | `1000` | Owner of the files on the host (default `1000`, not `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Further addresses you open Trackalizer at, comma separated |
-| `TRUSTED_PROXIES` | `203.0.113.10` | Optional – reverse proxies outside the local network whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated) |
+| `TRUSTED_PROXIES` | `203.0.113.10` | Optional – the reverse proxies whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated); without it every local address counts as a proxy |
 | `AUTH_SECRET` | | Optional. Otherwise generated on the first start and stored in the database. |
 | `TRACKALIZER_VERSION` | `0.1` | Image version (default `0.1`) |
 | `TZ` | `Europe/Berlin` | Time zone, for example for the backup time |
@@ -100,7 +100,9 @@ Traefik:
 4. Uploading the Android app sends about 40 MB in one request. Allow requests that large in the
    proxy (nginx: `client_max_body_size 200m;`).
 5. The proxy should pass the client address in `X-Forwarded-For`, so the sign-in history shows the
-   right IP addresses.
+   right IP addresses and MCP access "local network only" works. If the proxy has a fixed address,
+   enter it in `TRUSTED_PROXIES`: then only its header counts, and a request from it without one
+   is not treated as local.
 6. For passkeys in the Android app, the path `/.well-known/assetlinks.json` has to reach
    Trackalizer, and the domain has to be reachable from the internet.
 

@@ -185,7 +185,9 @@ income statements in `depots.md`. Shared by several areas:
   Profile → Devices & sign-ins together with the active sessions (Better Auth `listSessions`,
   `revokeSession`). The client address is the server's own (`clientAddress` in
   `network.ts`: the connection's peer; the last `X-Forwarded-For` entry only when the peer is a
-  local address or in `TRUSTED_PROXIES`). Before Better Auth sees a request, `X-Forwarded-For` is
+  proxy – listed in `TRUSTED_PROXIES`, or without it any local address; an entry that is not a
+  plain IP, and with `TRUSTED_PROXIES` a missing header, give an unknown address, which is never
+  local). Before Better Auth sees a request, `X-Forwarded-For` is
   replaced by that address (`clientHeaders`), so its rate limit, sessions and the sign-in log use it.
 - `AUTH_SECRET` is optional. If missing, the server generates one on first start and stores it
   in `app_setting` – so a backup is complete (sessions and encrypted credentials).

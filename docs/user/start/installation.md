@@ -74,7 +74,7 @@ den Variablen des Stacks, wenn du Portainer oder einen ähnlichen Manager nutzt.
 | `TRACKALIZER_BACKUP_PATH` | `/mnt/backups/trackalizer` | Ordner oder Netzlaufwerk für die Sicherungen (Standard: ein Docker-Volume) |
 | `USER_UID` / `USER_GID` | `1000` | Besitzer der Dateien auf dem Host (Standard `1000`, nicht `0`) |
 | `TRUSTED_ORIGINS` | `http://192.168.1.5:3010` | Weitere Adressen, unter denen du Trackalizer öffnest, durch Kommas getrennt |
-| `TRUSTED_PROXIES` | `203.0.113.10` | Optional – Reverse Proxys außerhalb des lokalen Netzes, deren `X-Forwarded-For` zählt (IPs oder CIDR-Netze, durch Kommas getrennt) |
+| `TRUSTED_PROXIES` | `203.0.113.10` | Optional – die Reverse Proxys, deren `X-Forwarded-For` zählt (IPs oder CIDR-Netze, durch Kommas getrennt); ohne gilt jede lokale Adresse als Proxy |
 | `AUTH_SECRET` | | Optional. Wird sonst beim ersten Start erzeugt und in der Datenbank gespeichert. |
 | `TRACKALIZER_VERSION` | `0.1` | Version des Images (Standard `0.1`) |
 | `TZ` | `Europe/Berlin` | Zeitzone, etwa für die Uhrzeit der Sicherung |
@@ -100,7 +100,9 @@ oder Traefik:
 4. Das Hochladen der Android-App schickt etwa 40 MB in einer Anfrage. Erlaube dem Proxy so große
    Anfragen (nginx: `client_max_body_size 200m;`).
 5. Der Proxy soll die Adresse des Clients in `X-Forwarded-For` mitgeben, damit der Anmeldeverlauf
-   die richtigen IP-Adressen zeigt.
+   die richtigen IP-Adressen zeigt und der MCP-Zugriff „nur lokales Netz“ funktioniert. Hat der
+   Proxy eine feste Adresse, trag sie in `TRUSTED_PROXIES` ein: Dann zählt nur sein Header, und
+   eine Anfrage von ihm ohne Header gilt nicht als lokal.
 6. Für Passkeys in der Android-App muss der Pfad `/.well-known/assetlinks.json` bis zu
    Trackalizer durchgereicht werden, und die Domain muss aus dem Internet erreichbar sein.
 
