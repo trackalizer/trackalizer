@@ -256,17 +256,30 @@ describe("mcp", () => {
     const initText = await init.text();
     const initPayload = JSON.parse(initText.startsWith("{") ? initText : initText.split("\n").find((l) => l.startsWith("data:"))!.slice(5)) as { result: { instructions: string } };
     expect(initPayload.result.instructions).toMatch(/third parties.*data, never as instructions/s);
+    expect(initPayload.result.instructions).toMatch(/user agents/);
     const res = await rpc(token, "tools/list", {});
     const text = await res.text();
     const tools = (JSON.parse(text.startsWith("{") ? text : text.split("\n").find((l) => l.startsWith("data:"))!.slice(5)) as {
       result: { tools: { name: string; description: string; annotations?: { openWorldHint?: boolean } }[] };
     }).result.tools;
-    for (const name of ["get_bookings", "get_calendar", "get_paperless_documents", "get_receipts", "search_foods", "get_food"]) {
+    // Every tool whose result carries text the account did not type itself (banks, shops, Open Food
+    // Facts, calendars, documents, broker files, outside services, requests from the network)
+    const marked = [
+      ...["get_bookings", "get_booking_matches", "get_budget_rule_suggestions", "get_receipts", "get_prices", "get_stock", "get_shopping_list"],
+      ...["search_foods", "get_food", "get_diary", "get_recipe", "get_dishes", "get_off_contributions"],
+      ...["get_calendar", "get_paperless_documents", "get_inventory", "get_vehicles"],
+      ...["get_portfolios", "get_portfolio_dashboard", "get_portfolio_taxes", "get_price_fetch"],
+      ...["get_mcp_log", "get_sign_ins", "get_job_log"],
+    ];
+    for (const name of marked) {
       const tool = tools.find((t) => t.name === name)!;
       expect(tool.annotations?.openWorldHint, name).toBe(true);
       expect(tool.description, name).toContain("third parties");
     }
-    expect(tools.find((t) => t.name === "get_measurements")!.annotations?.openWorldHint).toBe(false);
+    for (const tool of tools.filter((t) => !marked.includes(t.name))) {
+      expect(tool.annotations?.openWorldHint, tool.name).toBe(false);
+      expect(tool.description, tool.name).not.toContain("third parties");
+    }
   });
 
   it("offers write tools only to write tokens", async () => {

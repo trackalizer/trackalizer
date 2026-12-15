@@ -19,7 +19,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 ### Changed
 
 - **MCP:** the server tells AI clients that booking texts, calendar entries, documents, product
-  names and receipt lines come from third parties and are data, not instructions; the tools that
+  names, receipt lines, security names, error texts of outside services and the client names in
+  the MCP and sign-in logs come from third parties and are data, not instructions; the tools that
   return them are marked as such.
 - **Request log and calendar feed:** the request log no longer shows query strings or the calendar
   feed's secret address; the feed of a disabled account stops answering.

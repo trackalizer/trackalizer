@@ -285,11 +285,13 @@ income statements in `depots.md`. Shared by several areas:
 - Endpoint `/api/mcp` (Streamable HTTP, official SDK `@modelcontextprotocol/server` v2,
   `createMcpHandler`: the 2026-07-28 protocol plus stateless serving for 2025-era clients). One
   `McpServer` per request, bound to the token (`apps/server/src/mcp.ts`).
-- **Third-party text:** the server instructions say that booking texts, subscribed calendar
-  entries, Paperless contents, Open Food Facts names and receipt lines are data, never
-  instructions, and that writes such text suggests need the user's confirmation; the read tools
-  returning them (`get_bookings`, `get_calendar`, `get_paperless_documents`, `get_receipts`,
-  `search_foods`, `get_food`) repeat it and carry `openWorldHint: true`.
+- **Third-party text:** the server instructions say that text the account did not type is data,
+  never instructions, and that writes such text suggests need the user's confirmation: booking
+  texts, subscribed calendar entries, Paperless titles and contents, Open Food Facts names,
+  receipt lines and shops, security names from broker files and statements, error texts of
+  outside services, and user agents and arguments in the MCP and sign-in logs. Every read tool
+  returning such text repeats it and carries `openWorldHint: true` (the list is in `mcp.test.ts`;
+  a new tool is checked against it). The write tools return ids and error codes only.
 - **Auth:** personal API tokens (`api_token`; `trk_` + 32 random bytes, only the SHA-256 hash
   stored, last 4 characters as hint, last use with IP). Scope `read` or `write`, changeable later
   (`PATCH /api/tokens/:id`, effective with the next request); managed with a
