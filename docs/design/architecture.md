@@ -217,7 +217,8 @@ income statements in `depots.md`. Shared by several areas:
 ## Credentials and AI
 
 - **Secrets** (API keys, the Polar and Paperless tokens) are encrypted with AES-256-GCM, key
-  derived from the auth secret via HKDF (`apps/server/src/secrets.ts`, format `v1:iv:tag:data`).
+  derived from the auth secret via HKDF (`apps/server/src/secrets.ts`, format `v1:iv:tag:data`; decrypting needs a 12-byte IV and
+  the full 16-byte tag, anything else counts as undecryptable).
   They are never sent back to the browser – only whether one exists and its last characters.
   If the auth secret changes, stored secrets become unreadable and have to be entered again.
 - **Paperless-ngx** (`apps/server/src/paperless.ts`, routes `/api/paperless`): per user address
