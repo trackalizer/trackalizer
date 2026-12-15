@@ -67,7 +67,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   no token, blocked address) are logged once a minute per address, and JSON-RPC method and tool
   names are cut to 100 characters.
 - **MyFitnessPal import:** an export may unpack to at most 100 MB of CSV files (50 MB per
-  file); larger archives are refused as unrecognised.
+  file) and hold at most 300,000 rows and 6 million cells in all its CSV files together; larger
+  exports are refused as unrecognised.
 - **Paperless:** only admins may connect to a Paperless instance in the local network; other
   accounts can use public addresses only. The address is stored as origin and optional path
   (no query, fragment or user info), and link-local addresses are refused for everyone. Moving

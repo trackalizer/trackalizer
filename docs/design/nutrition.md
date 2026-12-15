@@ -106,8 +106,9 @@ the days before, and the day's budget = week target − eaten before − the lat
   export (Premium, "Export data": a ZIP with CSVs; it may refuse long ranges – two years work)
   under Profile → Connections → MyFitnessPal (`apps/server/src/mfp.ts`, `POST /api/import/mfp`).
   - Limits: upload 30 MB; from the ZIP at most 20 CSVs, each read once, at most 50 MB per file
-    and 100 MB together unpacked (`zip.ts` stops inflating at the limit); larger exports are
-    refused as unrecognised.
+    and 100 MB together unpacked (`zip.ts` stops inflating at the limit); all CSVs of one export
+    (or the single CSV) together at most 300,000 rows and 6 million cells (`parseCsv` stops at
+    the limit). Larger exports are refused as unrecognised.
   - Files are recognised by their headers (German or English), not by name. Nutrition: per day
     and meal only the **totals** (no single foods) → one quick entry "MyFitnessPal" per meal
     (own meal names → snacks); salt = sodium × 2.5. Measurements: weight (kg, or lb converted).

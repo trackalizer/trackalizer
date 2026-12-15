@@ -161,6 +161,26 @@ describe("MyFitnessPal import", () => {
     expect(process.memoryUsage().rss - rss).toBeLessThan(150 * 1024 * 1024);
   }, 15_000);
 
+  it("refuses exports with more rows or cells than an export has", () => {
+    const manyRows = "Datum,Gewicht\n" + "a\n".repeat(400_000);
+    const manyCells = "Datum,Gewicht\n" + ",".repeat(7_000_000) + "\n";
+    for (const text of [manyRows, manyCells]) {
+      expect(readMfpExport(new Uint8Array(Buffer.from(text)))).toBeNull();
+      expect(readMfpExport(zip({ "Gewicht.csv": text }))).toBeNull();
+    }
+    // The limits hold for all files of one export together
+    const half = "Datum,Gewicht\n" + "a\n".repeat(200_000);
+    expect(readMfpExport(zip({ "a.csv": half, "b.csv": half }))).toBeNull();
+  });
+
+  it("stops early on an archive entry of tens of MB of short rows", () => {
+    const bytes = zip({ "Gewicht.csv": "Datum,Gewicht\n" + "a\n".repeat(20_000_000) });
+    expect(bytes.length).toBeLessThan(1024 * 1024);
+    const started = Date.now();
+    expect(readMfpExport(bytes)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(3000);
+  }, 30_000);
+
   it("reads a header cell full of parentheses quickly", () => {
     const started = Date.now();
     expect(readMfpExport(new Uint8Array(Buffer.from(`Date,${"(".repeat(200_000)}\n2026-11-01,1\n`)))).toBeNull();
@@ -232,4 +252,19 @@ describe("MyFitnessPal import", () => {
     expect(await bad.json()).toEqual({ error: "mfp_unrecognized" });
     expect((await upload(EXPORT, "&timeZone=Mars/Base")).status).toBe(400);
   });
+
+  it("accepts a 20 MB export", async () => {
+    const { upload } = await setup();
+    const day = (i: number) => new Date(Date.UTC(2020, 0, 1) + (i % 2000) * 86_400_000).toISOString().slice(0, 10);
+    const header = NUTRITION.slice(0, NUTRITION.indexOf("\n") + 1);
+    const lines = [header];
+    let size = header.length;
+    for (let i = 0; size < 20 * 1024 * 1024; i++) {
+      const line = `${day(i)},Snacks,${100 + (i % 50)}.5,1.5,0.5,0.0,0.0,0.0,0.0,10.0,0.0,20.0,1.0,5.0,2.0,0.0,0.0,0.0,0.0,\n`;
+      lines.push(line);
+      size += line.length;
+    }
+    const res = await upload(new Uint8Array(Buffer.from(lines.join(""))), "&dryRun=true");
+    expect(res.status).toBe(200);
+  }, 60_000);
 });

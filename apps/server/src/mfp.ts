@@ -20,6 +20,9 @@ export const MAX_MFP_BYTES = 30 * 1024 * 1024;
 const MAX_MFP_INFLATED_BYTES = 100 * 1024 * 1024;
 /** CSV files read from one export (MyFitnessPal writes three). */
 const MAX_MFP_CSV_FILES = 20;
+/** Rows and cells of all CSVs of one export together (real exports: a few ten thousand rows). */
+const MAX_MFP_ROWS = 300_000;
+const MAX_MFP_CELLS = 6_000_000;
 /** Header cells are cut to this length before they are matched. */
 const MAX_HEADER_CELL = 100;
 
@@ -47,8 +50,20 @@ export interface MfpData {
   unknownFiles: string[];
 }
 
-/** CSV (RFC 4180: quoted fields, doubled quotes, line breaks in quotes). */
-export function parseCsv(text: string): string[][] {
+/** What parseCsv may still build: rows and cells, counted down while parsing. */
+export interface CsvBudget {
+  rows: number;
+  cells: number;
+}
+
+/**
+ * CSV (RFC 4180: quoted fields, doubled quotes, line breaks in quotes). With a budget it stops and
+ * returns null as soon as the text has more rows or cells than the budget has left.
+ */
+export function parseCsv(text: string): string[][];
+export function parseCsv(text: string, budget: CsvBudget): string[][] | null;
+export function parseCsv(text: string, budget?: CsvBudget): string[][] | null {
+  const left = budget ?? { rows: Infinity, cells: Infinity };
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -65,10 +80,12 @@ export function parseCsv(text: string): string[][] {
       } else field += ch;
     } else if (ch === '"') quoted = true;
     else if (ch === ",") {
+      if (--left.cells < 0) return null;
       row.push(field);
       field = "";
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && s[i + 1] === "\n") i++;
+      if (--left.cells < 0 || --left.rows < 0) return null;
       row.push(field);
       if (row.some((f) => f !== "")) rows.push(row);
       row = [];
@@ -169,8 +186,11 @@ export function readMfpExport(bytes: Uint8Array): MfpData | null {
   const data: MfpData = { meals: [], weights: [], steps: [], exercises: [], unknownFiles: [] };
   let recognised = false;
   const stepsByDay = new Map<string, number>();
+  const budget: CsvBudget = { rows: MAX_MFP_ROWS, cells: MAX_MFP_CELLS };
   for (const file of files) {
-    const [header, ...rows] = parseCsv(file.text);
+    const parsed = parseCsv(file.text, budget);
+    if (!parsed) return null;
+    const [header, ...rows] = parsed;
     const col = header ? columnIndex(header) : {};
     const get = (row: string[], key: Column) => (col[key] === undefined ? undefined : row[col[key]!]);
     if (col.date === undefined) {
