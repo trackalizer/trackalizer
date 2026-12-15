@@ -7,13 +7,16 @@ import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
+import { safeNextPath } from "@trackalizer/shared";
 import { SOURCE_URL } from "../lib/source.ts";
 
 export function LoginPage() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
   // Back to where sign-in was needed (e.g. the OAuth consent page), else the start page
-  const { next } = useSearch({ from: "/login" });
+  // (checked again here: the router merges the unchecked search of the root route into this one)
+  const raw = useSearch({ from: "/login" }).next;
+  const next = typeof raw === "string" ? safeNextPath(raw, window.location.origin) : null;
   const done = () => (next ? navigate({ href: next }) : navigate({ to: "/" }));
   const { t } = useI18n();
   const [chosenMode, setMode] = useState<"signin" | "signup">("signin");

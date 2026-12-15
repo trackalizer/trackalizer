@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeUserAgent } from "./security.ts";
+import { describeUserAgent, safeNextPath } from "./security.ts";
 
 describe("describeUserAgent", () => {
   it("recognises common browsers, systems and the app", () => {
@@ -21,5 +21,19 @@ describe("describeUserAgent", () => {
     ).toEqual({ client: "Safari", app: false, os: "iOS", mobile: true });
     expect(describeUserAgent("Trackalizer-App/0.1.0 (Android)")).toEqual({ client: null, app: true, os: "Android", mobile: true });
     expect(describeUserAgent(null)).toEqual({ client: null, app: false, os: null, mobile: false });
+  });
+});
+
+describe("safeNextPath", () => {
+  const origin = "https://track.example.org";
+  it("accepts only paths of this site", () => {
+    expect(safeNextPath("/\\evil.example/x", origin)).toBeNull();
+    expect(safeNextPath("/\t/evil.example", origin)).toBeNull();
+    expect(safeNextPath("/\n/evil.example", origin)).toBeNull();
+    expect(safeNextPath("//evil.example", origin)).toBeNull();
+    expect(safeNextPath("https://evil.example/", origin)).toBeNull();
+    expect(safeNextPath("oauth/authorize", origin)).toBeNull();
+    expect(safeNextPath("/oauth/authorize?client_id=x", origin)).toBe("/oauth/authorize?client_id=x");
+    expect(safeNextPath("/finance/bookings?month=2026-11#top", origin)).toBe("/finance/bookings?month=2026-11#top");
   });
 });

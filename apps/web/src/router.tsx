@@ -1,3 +1,4 @@
+import { safeNextPath } from "@trackalizer/shared";
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { AppLayout } from "./pages/AppLayout.tsx";
 import { InsightsPage } from "./pages/InsightsPage.tsx";
@@ -59,8 +60,11 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   component: LoginPage,
-  validateSearch: (s: Record<string, unknown>): { next?: string } =>
-    typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//") ? { next: s.next } : {},
+  validateSearch: (s: Record<string, unknown>): { next?: string } => {
+    const next = typeof s.next === "string" ? safeNextPath(s.next, window.location.origin) : null;
+    // `next: undefined` (not left out) also replaces an unchecked value from the root route's search
+    return { next: next ?? undefined };
+  },
 });
 /** OAuth consent for MCP clients (claude.ai, ChatGPT): outside the app layout, signs in on its own. */
 const oauthAuthorizeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/oauth/authorize", component: OAuthAuthorizePage });

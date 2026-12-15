@@ -74,3 +74,22 @@ export interface UserAdminDto {
   /** Last successful sign-in (password or passkey), null if never */
   lastSignInAt: string | null;
 }
+
+/** The WHATWG URL parser of browsers and Node (the shared package compiles without DOM or Node types). */
+declare const URL: new (input: string, base?: string) => { origin: string; pathname: string; search: string; hash: string };
+
+/**
+ * Where to go after signing in (`?next=`): a path of this site (`origin`), rebuilt from the parsed
+ * URL; null for anything else, also for backslashes and control characters, which browsers treat
+ * as separators or drop.
+ */
+export function safeNextPath(next: string, origin: string): string | null {
+  if (!next.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(next)) return null;
+  let url: InstanceType<typeof URL>;
+  try {
+    url = new URL(next, origin);
+  } catch {
+    return null;
+  }
+  return url.origin === new URL(origin).origin ? url.pathname + url.search + url.hash : null;
+}
