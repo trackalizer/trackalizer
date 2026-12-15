@@ -748,7 +748,7 @@ export function createMcpServer(db: Db, auth: TokenAuth, get: InternalGet, versi
     "save_security_prices",
     {
       description:
-        "Saves prices of securities (instance-wide, by ISIN and day; the same ISIN and day from MCP is replaced – they rank behind prices by hand and from the DKB export, before the fetched ones, and are the reference the fetched prices are checked against) – e.g. read from the user's Scalable Capital connector (get_security_quote) – so the depots in get_portfolios are valued with them. A price applies from its day until a newer price or transaction. Give the price per share in EUR as the source states it; do not estimate.",
+        "Saves prices of securities for the token's account (they value only its depots; by ISIN and day; the same ISIN and day from MCP is replaced – they rank behind prices by hand and from the DKB export, before the fetched ones, and are the reference the fetched prices are checked against) – e.g. read from the user's Scalable Capital connector (get_security_quote) – so the depots in get_portfolios are valued with them. A price applies from its day until a newer price or transaction. Give the price per share in EUR as the source states it; do not estimate.",
       inputSchema: z.object({
         prices: z
           .array(

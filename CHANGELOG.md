@@ -18,6 +18,10 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Security prices:** prices entered by hand, read from a DKB export or written through MCP now
+  belong to the account that entered them and value only its own depots; the automatically fetched
+  prices stay shared. Existing prices go to every account holding the security on update. Your own
+  prices of a day can be removed with `DELETE /api/budget/portfolios/prices?isin=…&date=…`.
 - **Docker:** the base images of the Dockerfile are pinned by digest and updated by pull request,
   so a build always uses a known base image.
 - **Docker:** the Compose files set `no-new-privileges` and drop all capabilities except the few

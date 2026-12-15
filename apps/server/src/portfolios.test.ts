@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, runMigrations } from "@trackalizer/db";
+import { createDb, runMigrations, securityPrice } from "@trackalizer/db";
 import type { BudgetAccountDto, BudgetBookingDto, BudgetNetWorthDto, PortfolioDashboardDto, PortfolioDto, PortfolioImportResult, PortfolioTaxesDto, PortfolioTxDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
@@ -77,6 +77,43 @@ describe("portfolios", () => {
     expect(await json<PortfolioImportResult>(send("POST", `/api/budget/portfolios/${depot.id}/import`, { data }))).toMatchObject({ bookings: 0 });
     const txs = await json<PortfolioTxDto[]>(send("GET", `/api/budget/portfolios/${depot.id}/transactions`));
     expect(txs.find((t) => t.isin === "DE000TUAG000" && t.type === "corporate")!.bookingId).toBe(after.find((b) => b.amount === -15050)!.id);
+  });
+
+  it("keeps prices entered by hand or through MCP to the account that wrote them", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const { app } = createApp(db, env);
+    const auth = (path: string, body: unknown) =>
+      app.request(path, { method: "POST", headers: { "content-type": "application/json", origin: "https://track.example.org" }, body: JSON.stringify(body) });
+    const client = (res: Response) => {
+      const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json", origin: "https://track.example.org" };
+      return async (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    };
+    const a = client(await auth("/api/auth/sign-up/email", { email: "me@example.com", password: "a-very-secure-password", name: "Me", setupCode: "test-setup-code-0001" }));
+    await a("POST", "/api/auth/admin/create-user", { email: "other@example.com", password: "another-secure-password", name: "Other" });
+    const b = client(await auth("/api/auth/sign-in/email", { email: "other@example.com", password: "another-secure-password" }));
+    const cash = await json<BudgetAccountDto>(a("POST", "/api/budget/accounts", { name: "Verrechnung", kind: "broker" }));
+    const depot = await json<PortfolioDto>(a("POST", "/api/budget/portfolios", { name: "Scalable", broker: "scalable", cashAccountId: cash.id }));
+    await a("POST", `/api/budget/portfolios/${depot.id}/import`, { data: file(DEPOSIT, BUY), dryRun: false });
+    const value = async () => (await json<PortfolioDto[]>(a("GET", "/api/budget/portfolios")))[0]!.holdings[0]!.value;
+    const day = "2026-08-31";
+    // A fetched price is shared by everyone
+    db.insert(securityPrice).values({ isin: "LU2903252349", date: day, price: 11_000_000, source: "lstc" }).run();
+    expect(await value()).toBe(440000);
+
+    // Another account's prices for the same security do not touch this depot
+    expect((await b("PUT", "/api/budget/portfolios/prices", { isin: "LU2903252349", date: day, price: 1 })).status).toBe(204);
+    expect((await b("POST", "/api/budget/portfolios/prices", { source: "mcp", prices: [{ isin: "LU2903252349", date: day, price: 1 }] })).status).toBe(200);
+    expect(await value()).toBe(440000);
+    // The own price entered by hand wins over the fetched one
+    expect((await a("PUT", "/api/budget/portfolios/prices", { isin: "LU2903252349", date: day, price: 12_000_000 })).status).toBe(204);
+    expect(await value()).toBe(480000);
+    // Deleting removes only the caller's own price of that day
+    expect((await b("DELETE", `/api/budget/portfolios/prices?isin=LU2903252349&date=${day}`)).status).toBe(204);
+    expect(await value()).toBe(480000);
+    expect((await a("DELETE", `/api/budget/portfolios/prices?isin=LU2903252349&date=${day}`)).status).toBe(204);
+    expect(await value()).toBe(440000);
+    expect((await a("DELETE", `/api/budget/portfolios/prices?isin=LU2903252349&date=${day}`)).status).toBe(404);
   });
 
   it("imports a Scalable export into the depot and its settlement account", async () => {

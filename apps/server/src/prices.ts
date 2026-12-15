@@ -4,7 +4,7 @@ import { allPrices, announcedDividends, depotTransactions } from "./portfolios.t
 import { anchorFetchedPrices, holdings, MICRO, priceChecks, splitRatios, unadjustedPrice, type PriceCheckDto, type SecurityDataSettings } from "@trackalizer/shared";
 import { limitBody } from "./network.ts";
 import { getSetting, setSetting } from "./settings.ts";
-import { and, eq, gte, max } from "drizzle-orm";
+import { and, eq, gte, isNull, max } from "drizzle-orm";
 
 /** Upper limit for an answer of a price or dividend source. */
 const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
@@ -318,7 +318,7 @@ export class PriceService {
       for (const r of rows) {
         tx.insert(securityPrice)
           .values({ isin, ...r })
-          .onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source], set: { price: r.price } })
+          .onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source], targetWhere: isNull(securityPrice.userId), set: { price: r.price } })
           .run();
       }
     });
@@ -359,9 +359,10 @@ export class PriceService {
     return saved;
   }
 
-  status(now = new Date()): PriceFetchStatus {
+  /** The fetch status, its checks against the prices of `me` (the shared ones and the account's own). */
+  status(me: string, now = new Date()): PriceFetchStatus {
     const ranges = wantedRanges(this.#db, berlin(now).day);
-    const prices = allPrices(this.#db, [...ranges.keys()]);
+    const prices = allPrices(this.#db, me, [...ranges.keys()]);
     const today = berlin(now).day;
     const dividends = announcedDividends(this.#db, [...ranges.keys()], addDays(today, -DIVIDEND_DAYS));
     return {

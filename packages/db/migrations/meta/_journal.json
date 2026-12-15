@@ -407,6 +407,13 @@
       "when": 1797335975855,
       "tag": "0057_oauth_previous_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797337979271,
+      "tag": "0058_security_price_user",
+      "breakpoints": true
     }
   ]
 }

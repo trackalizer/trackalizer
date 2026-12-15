@@ -39,7 +39,7 @@ import {
   bankCode,
   type TaxDepotDto,
 } from "@trackalizer/shared";
-import { and, asc, desc, eq, gte, inArray, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import type { PaperlessService } from "./paperless.ts";
 import { getSetting } from "./settings.ts";
 
@@ -52,14 +52,25 @@ export const ownPortfolio = (db: Db, me: string, id: string) => db.select().from
 
 type PriceRow = { date: string; price: number; source: string };
 
-/** All prices per ISIN from the price table, every source. */
-export function allPrices(db: Db, isins: string[]): Map<string, PriceRow[]> {
+/**
+ * Stores a price of the account (by hand, MCP, DKB export): one per security, day and source, the
+ * same one again replaces it. Fetched prices are shared and stored by the price service.
+ */
+export function saveOwnPrice(db: Pick<Db, "insert">, me: string, p: { isin: string; date: string; price: number; source: string }) {
+  db.insert(securityPrice)
+    .values({ ...p, userId: me })
+    .onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source, securityPrice.userId], targetWhere: isNotNull(securityPrice.userId), set: { price: p.price } })
+    .run();
+}
+
+/** All prices per ISIN from the price table, every source: the shared ones and those of `owner`. */
+export function allPrices(db: Db, owner: string, isins: string[]): Map<string, PriceRow[]> {
   const out = new Map<string, PriceRow[]>();
   if (!isins.length) return out;
   for (const p of db
     .select({ isin: securityPrice.isin, date: securityPrice.date, price: securityPrice.price, source: securityPrice.source })
     .from(securityPrice)
-    .where(inArray(securityPrice.isin, isins))
+    .where(and(inArray(securityPrice.isin, isins), or(isNull(securityPrice.userId), eq(securityPrice.userId, owner))))
     .all()) {
     let list = out.get(p.isin);
     if (!list) out.set(p.isin, (list = []));
@@ -72,14 +83,14 @@ export function allPrices(db: Db, isins: string[]): Map<string, PriceRow[]> {
  * Prices per ISIN from the price table: fetched ones aligned to the broker's (adjusted histories),
  * then the best source of each day, oldest first.
  */
-export function priceLists(db: Db, isins: string[]): Map<string, PriceRow[]> {
-  return new Map([...allPrices(db, isins)].map(([isin, rows]) => [isin, bestPrices(anchorFetchedPrices(rows).rows)]));
+export function priceLists(db: Db, owner: string, isins: string[]): Map<string, PriceRow[]> {
+  return new Map([...allPrices(db, owner, isins)].map(([isin, rows]) => [isin, bestPrices(anchorFetchedPrices(rows).rows)]));
 }
 
 /** The latest day per ISIN a fetched price could be compared with the broker's. */
-export function latestPriceChecks(db: Db, isins: string[]): Map<string, PriceCheckDto> {
+export function latestPriceChecks(db: Db, owner: string, isins: string[]): Map<string, PriceCheckDto> {
   const out = new Map<string, PriceCheckDto>();
-  for (const [isin, rows] of allPrices(db, isins)) {
+  for (const [isin, rows] of allPrices(db, owner, isins)) {
     const checks = priceChecks(rows);
     if (checks.length) out.set(isin, checks[checks.length - 1]!);
   }
@@ -167,8 +178,10 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
   if (!rows.length) return [];
   const txs = depotTransactions(db, rows);
   const isins = [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))];
-  const prices = priceLists(db, isins);
-  const checks = latestPriceChecks(db, isins);
+  // All rows are depots of one account (the caller's)
+  const owner = rows[0]!.userId;
+  const prices = priceLists(db, owner, isins);
+  const checks = latestPriceChecks(db, owner, isins);
   const cashIds = rows.flatMap((r) => (r.cashAccountId ? [r.cashAccountId] : []));
   const accounts = new Map(
     cashIds.length
@@ -226,7 +239,7 @@ export function portfolioValues(db: Db, me: string, days: string[]): Map<string,
   const txs = depotTransactions(db, ownPortfolios(db, me));
   const out = new Map(days.map((d) => [d, 0]));
   if (!txs.length) return out;
-  const prices = priceLists(db, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
+  const prices = priceLists(db, me, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
   const byPortfolio = new Map<string, typeof txs>();
   for (const t of txs) byPortfolio.set(t.portfolioId, [...(byPortfolio.get(t.portfolioId) ?? []), t]);
   for (const day of days) {
@@ -250,7 +263,8 @@ export function removeTxBookings(db: Db, txs: Pick<TxRow, "bookingId">[]) {
  */
 export function portfolioDashboard(db: Db, rows: PortfolioRow[], today: string): PortfolioDashboardDto {
   const txs = depotTransactions(db, rows);
-  const prices = priceLists(db, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
+  const owner = rows[0]?.userId ?? "";
+  const prices = priceLists(db, owner, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
   const byDepot = new Map(rows.map((r) => [r.id, txs.filter((t) => t.portfolioId === r.id)]));
   // A depot counts from its first known transaction; what it held before then counts as paid in that day
   const dayBefore = (date: string) => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
@@ -338,7 +352,7 @@ export function portfolioDashboard(db: Db, rows: PortfolioRow[], today: string):
     }
   }
   const value = now.value;
-  const checks = latestPriceChecks(db, [...merged.keys()]);
+  const checks = latestPriceChecks(db, owner, [...merged.keys()]);
   const all = [...merged.values()].map(({ open, ...p }) => ({ ...p, priceCheck: open ? (checks.get(p.isin) ?? null) : null, open, gain: p.value - p.cost, gainPct: p.cost > 0 ? (p.value - p.cost) / p.cost : null, weight: value > 0 && open ? p.value / value : 0 }));
   const positions = all.filter((p) => p.open).map(({ open: _, ...p }) => p).sort((a, b) => b.value - a.value);
   const closed = all.filter((p) => !p.open).map(({ open: _, ...p }) => p).sort((a, b) => a.name.localeCompare(b.name));
@@ -520,7 +534,7 @@ function advanceOf(own: PortfolioTxDto[], prices: Map<string, { date: string; pr
  */
 export function portfolioTaxes(db: Db, me: string, rows: PortfolioRow[], year: number, today: string): PortfolioTaxesDto {
   const txs = depotTransactions(db, rows);
-  const prices = priceLists(db, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
+  const prices = priceLists(db, me, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
   const current = Number(today.slice(0, 4));
   const firstYear = txs.length ? Number(txs[0]!.date.slice(0, 4)) : current;
   const years = Array.from({ length: Math.max(1, current - firstYear + 1) }, (_, i) => current - i);

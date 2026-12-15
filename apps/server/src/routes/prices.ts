@@ -13,7 +13,7 @@ export const priceFetchRoutes = (prices: PriceService) =>
     .get("/", (c) => {
       const db = c.get("db");
       const own = new Set(depotTransactions(db, ownPortfolios(db, c.get("user")!.id)).flatMap((t) => (t.isin ? [t.isin] : [])));
-      const status = prices.status();
+      const status = prices.status(c.get("user")!.id);
       return c.json({ ...status, securities: status.securities.filter((s) => own.has(s.isin)) });
     })
     .post("/", async (c) => {

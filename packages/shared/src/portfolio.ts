@@ -37,6 +37,8 @@ export type PortfolioInput = z.input<typeof portfolioInputSchema>;
 
 export const securityPriceInputSchema = z.object({ isin: isinSchema, date: daySchema, price: z.number().int().positive() });
 export type SecurityPriceInput = z.input<typeof securityPriceInputSchema>;
+/** Deletes the caller's own prices of a security on a day. */
+export const securityPriceDeleteSchema = z.object({ isin: isinSchema, date: daySchema });
 
 /**
  * Where a price came from, best first: entered by hand, a DKB depot export, written through MCP

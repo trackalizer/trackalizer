@@ -298,9 +298,10 @@ export const portfolioTx = sqliteTable(
 );
 
 /**
- * A price of a security on a day (instance-wide), in millionths of EUR, one per source: "manual"
- * (by hand), "dkb" (DKB export), "mcp" (Claude from the Scalable connector), "lstc" (fetched from
- * Lang & Schwarz), "tradegate" (fetched, fallback). The depots use the best source of a day.
+ * A price of a security on a day, in millionths of EUR, one per source: "manual" (by hand), "dkb"
+ * (DKB export), "mcp" (Claude from the Scalable connector), "lstc" (fetched from Lang & Schwarz),
+ * "tradegate" (fetched, fallback). The depots use the best source of a day. Fetched prices are
+ * shared (`userId` null); the others belong to the account that wrote them and value only its depots.
  */
 export const securityPrice = sqliteTable(
   "security_price",
@@ -309,9 +310,14 @@ export const securityPrice = sqliteTable(
     date: text().notNull(),
     price: integer().notNull(),
     source: text().notNull().default("manual"),
+    userId: text().references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp(),
   },
-  (t) => [uniqueIndex("security_price_source_day_idx").on(t.isin, t.date, t.source)],
+  // SQLite counts NULLs as distinct in a unique index: one index for the shared rows, one per account
+  (t) => [
+    uniqueIndex("security_price_source_day_idx").on(t.isin, t.date, t.source).where(sql`${t.userId} is null`),
+    uniqueIndex("security_price_user_source_day_idx").on(t.isin, t.date, t.source, t.userId).where(sql`${t.userId} is not null`),
+  ],
 );
 
 /**

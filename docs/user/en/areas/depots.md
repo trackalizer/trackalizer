@@ -41,6 +41,8 @@ The portfolio value needs prices. They come from several sources; per day the be
 before DKB export before Scalable before the exchanges.
 
 - **By hand:** in the **Portfolios** view click a position's price, **Enter price**.
+  Prices by hand, from the DKB export and through Claude count for your own portfolios only; the
+  fetched ones are shared by all accounts.
 - **Automatically:** on weekdays after 23:15 the server fetches the daily prices of every security a
   portfolio holds or held from Lang & Schwarz (else Tradegate). The exchanges see the ISINs. An
   admin switches this off under **System settings → Connections → Prices & dividends**.

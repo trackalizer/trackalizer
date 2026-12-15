@@ -109,9 +109,13 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   `portfolio_tx` (date, type buy/sell/dividend/fee/deposit/withdrawal/corporate/transfer/snapshot, ISIN, name, shares and price in
   millionths, amount as the broker states it, fee, tax, `importKey` unique per depot, `bookingId`),
   `portfolio_import` (removable with its transactions and bookings) and `security_price` (ISIN ×
-  day, millionths of EUR, instance-wide; source manual, dkb or mcp – by hand, from the DKB
-  export, or through MCP `save_security_prices`, e.g. read by Claude from the user's Scalable
-  connector). Holdings are always computed
+  day × source, millionths of EUR; the fetched sources lstc and tradegate are shared with `userId`
+  null, the sources manual, dkb and mcp – by hand, from the DKB export, or through MCP
+  `save_security_prices`, e.g. read by Claude from the user's Scalable connector – belong to the
+  account that wrote them (`userId`, a partial unique index each) and value only its depots;
+  `DELETE /api/budget/portfolios/prices?isin&date` removes the caller's own prices of that day).
+  Migration 0058 gave the existing own prices to every account holding the ISIN, the rest to the
+  oldest admin. Holdings are always computed
   (`positions`/`holdings`): average cost; security transfers that cancel out per ISIN (a move
   between custodians) are ignored; a day's corporate actions form one event – ISINs going out pass
   their cost on to those coming in (weighted by stated value), one ISIN out and in (split) keeps

@@ -13,6 +13,7 @@ import {
   sameAccountNumber,
   subscriptionPayments,
   portfolioInputSchema,
+  securityPriceDeleteSchema,
   securityPriceInputSchema,
   securityPricesInputSchema,
   type ParsedPortfolioTx,
@@ -24,7 +25,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireUser } from "../middleware.ts";
-import { depotTransactions, ownPortfolio, ownPortfolios, portfolioDashboard, portfolioDtos, portfolioTaxes, removeTxBookings } from "../portfolios.ts";
+import { depotTransactions, ownPortfolio, ownPortfolios, portfolioDashboard, portfolioDtos, portfolioTaxes, removeTxBookings, saveOwnPrice } from "../portfolios.ts";
 import { serverToday } from "./goals.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -106,28 +107,30 @@ export const portfolioRoutes = new Hono<AppEnv>()
     if (!rows) return c.json({ error: "not_found" }, 404);
     return c.json(depotTransactions(db, rows).reverse());
   })
-  // Prices by hand: one per security and day (they win over all other sources)
+  // Prices by hand: one per security and day (they win over all other sources), the caller's own
   .put("/prices", zodValidator("json", securityPriceInputSchema), (c) => {
     const input = c.req.valid("json");
-    c.get("db")
-      .insert(securityPrice)
-      .values({ ...input, source: "manual" })
-      .onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source], set: { price: input.price, source: "manual" } })
-      .run();
+    saveOwnPrice(c.get("db"), c.get("user")!.id, { ...input, source: "manual" });
     return c.body(null, 204);
   })
   // Several prices at once (MCP save_security_prices); the same security and day is replaced
   .post("/prices", zodValidator("json", securityPricesInputSchema), (c) => {
     const { source, prices } = c.req.valid("json");
+    const me = c.get("user")!.id;
     c.get("db").transaction((tx) => {
-      for (const p of prices) {
-        tx.insert(securityPrice)
-          .values({ ...p, source })
-          .onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source], set: { price: p.price, source } })
-          .run();
-      }
+      for (const p of prices) saveOwnPrice(tx, me, { ...p, source });
     });
     return c.json({ saved: prices.length });
+  })
+  // The caller's own prices of a security on a day (by hand, MCP, DKB export); fetched ones stay
+  .delete("/prices", zodValidator("query", securityPriceDeleteSchema), (c) => {
+    const { isin, date } = c.req.valid("query");
+    const res = c
+      .get("db")
+      .delete(securityPrice)
+      .where(and(eq(securityPrice.userId, c.get("user")!.id), eq(securityPrice.isin, isin), eq(securityPrice.date, date)))
+      .run();
+    return res.changes ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
   })
   // Taxes of a year (default: the current one) for all depots (not archived) or one
   .get("/taxes", zodValidator("query", portfolioTaxesQuerySchema), (c) => {
@@ -309,7 +312,7 @@ export const portfolioRoutes = new Hono<AppEnv>()
     if (dkb) {
       // The statement's valuation prices are prices of that day; its depot number identifies the depot
       for (const t of dkb.transactions) {
-        if (t.price) db.insert(securityPrice).values({ isin: t.isin!, date: t.date, price: t.price, source: "dkb" }).onConflictDoUpdate({ target: [securityPrice.isin, securityPrice.date, securityPrice.source], set: { price: t.price, source: "dkb" } }).run();
+        if (t.price) saveOwnPrice(db, me, { isin: t.isin!, date: t.date, price: t.price, source: "dkb" });
       }
       if (!own.accountNumber && dkb.accountNumber) db.update(portfolio).set({ accountNumber: dkb.accountNumber }).where(eq(portfolio.id, own.id)).run();
     }
