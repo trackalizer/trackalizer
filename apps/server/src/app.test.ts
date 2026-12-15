@@ -353,6 +353,7 @@ describe("api", () => {
     expect(((await (await app.request("/api/android", { headers: { cookie } })).json()) as AndroidAppDto).available).toBe(false);
   });
 
+  // Pushes ~60 MB through the app: on a CI runner busy with another job it outlasts the 5 s default
   it("refuses oversized bodies before reading them, but keeps the large uploads", async () => {
     const big = (bytes: number) => JSON.stringify({ email: "a@example.com", padding: "x".repeat(bytes) });
     const post = (path: string, body: string, headers: Record<string, string> = {}, method = "POST") =>
@@ -377,7 +378,7 @@ describe("api", () => {
     expect(upload.status).toBe(200);
     const mfp = await app.request("/api/import/mfp?dryRun=true", { method: "POST", headers: { cookie }, body: new Uint8Array(20 * 1024 * 1024) });
     expect(mfp.status).toBe(400);
-  });
+  }, 20_000);
 
   it("rejects unauthenticated access to measurements", async () => {
     const res = await app.request("/api/measurements");

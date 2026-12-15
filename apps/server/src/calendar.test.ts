@@ -285,8 +285,8 @@ describe("Contacts and calendar", () => {
     lines.push("END:VCALENDAR");
     const started = Date.now();
     const events = parseIcs(lines.join("\r\n"), TZ);
-    // About 0.4 s alone, up to 1 s next to the other test runs; quadratic would take a minute
-    expect(Date.now() - started).toBeLessThan(3000);
+    // About 0.4 s alone, 3.5 s on a CI runner busy with another job; quadratic would take a minute
+    expect(Date.now() - started).toBeLessThan(10_000);
     expect(events.length).toBeLessThanOrEqual(20_000);
     expect(events[0]).toMatchObject({ uid: "s@x" });
   });
