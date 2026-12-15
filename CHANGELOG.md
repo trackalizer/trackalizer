@@ -18,6 +18,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Docker:** the base images of the Dockerfile are pinned by digest and updated by pull request,
+  so a build always uses a known base image.
 - **Docker:** the Compose files set `no-new-privileges` and drop all capabilities except the few
   the start needs; Trackalizer itself runs without any. The new `TRACKALIZER_BIND` chooses the host
   address of the port (default `0.0.0.0` as before; `127.0.0.1` is recommended when the reverse

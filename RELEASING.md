@@ -91,3 +91,19 @@ address is built in.
   `gh attestation verify oci://ghcr.io/trackalizer/trackalizer:X.Y.Z -R trackalizer/trackalizer`.
 - The ghcr tags `X.Y` and `latest` move with every release; the docs recommend pinning
   `TRACKALIZER_VERSION` to a full version.
+- CI checkouts do not keep the job token (`persist-credentials: false`), so dependency code run by
+  tests and builds cannot push with it.
+
+## Base images and dependency updates
+
+- The Dockerfile pins its base images by digest (`node:24-…@sha256:…`), as does the Renovate
+  workflow its image. Renovate opens pull requests for new digests (group "docker digests"); the
+  Node major is changed by hand together with `.nvmrc`.
+- The published image is only built for release tags, so a base image update reaches users with
+  the next release. When such an update fixes a security issue that affects Trackalizer (Node,
+  OpenSSL, musl, busybox …), make a patch release for it.
+- Renovate reads its configuration from `main`: changes to `renovate.json` take effect once `main`
+  is fast-forwarded.
+- Forgejo settings (changed by the owner): the Renovate bot account only has access to this
+  repository; `main` is a protected branch that only the owner may push to (a push to `main`
+  deploys), and Renovate pull requests target `dev`.

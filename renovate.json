@@ -32,13 +32,33 @@
   },
   "packageRules": [
     {
-      "description": "Docker base images use floating tags that pick up patches on rebuild; the Node major (.nvmrc) is chosen by hand.",
+      "description": "The Node major (.nvmrc and the Dockerfile) is chosen by hand; the Compose files only name Trackalizer's own image.",
       "matchManagers": [
-        "dockerfile",
         "docker-compose",
         "nvm"
       ],
       "enabled": false
+    },
+    {
+      "description": "Base images in the Dockerfile are pinned by digest: Renovate updates the digests (rebuilds with OS and Node fixes), not the Node major.",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "A new digest of the same image tag (Dockerfile base images, the Renovate image) comes without the release age: official images are rebuilt more often than once a week.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null,
+      "groupName": "docker digests"
     },
     {
       "description": "Majors are migrations: Renovate lists them in the Dependency Dashboard and opens a PR only once it is ticked there.",

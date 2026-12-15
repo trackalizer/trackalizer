@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-bookworm-slim AS base
+# Base images are pinned by digest; Renovate updates the digests by pull request (renovate.json).
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@10.34.9
 WORKDIR /app
@@ -19,7 +20,7 @@ COPY packages/shared/package.json packages/shared/
 # (vitest, drizzle-kit, react-dom …) as optional peers that pnpm installs along – the server never
 # loads them, so they are removed – as are better-sqlite3's sources and its binaries for other
 # systems (only the musl ones are used).
-FROM node:24-alpine AS prod-deps
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod-deps
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@10.34.9 && apk add --no-cache python3 make g++
 WORKDIR /app
@@ -51,7 +52,7 @@ RUN node apps/mobile/scripts/export-update.mjs /app/mobile-update
 # The package managers of the base image (npm, npx, corepack, yarn) are removed: nothing runs them
 # at runtime, and their bundled dependencies only add findings to vulnerability scans. apk upgrade
 # brings in Alpine's security fixes (zlib, OpenSSL, busybox …) published after the base image.
-FROM node:24-alpine AS runtime
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && apk upgrade --no-cache \
