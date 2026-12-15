@@ -232,7 +232,8 @@ redirect, the query kept.
   access). Below: the requests made with the own tokens (time, outcome, tool and arguments, IP, client).
 - **OAuth consent** (`/oauth/authorize`, outside the app layout): sends to the login page first
   (`/login?next=…`, only paths of this site: `safeNextPath` in shared parses it against the own
-  origin, refuses backslashes and control characters and goes to the parsed path, query and hash;
+  origin, refuses backslashes, control characters and a parsed path that starts with `//`, and
+  goes to the parsed path, query and hash;
   the login page checks it again, since the router merges the root route's unchecked search in), then shows which app asks, where the browser goes
   back to, whether it already has access, the rights (read, or read and write; preset from the
   requested scope) and a warning when MCP is not set to "Internet"; Allow / Deny return to the

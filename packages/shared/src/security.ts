@@ -81,7 +81,8 @@ declare const URL: new (input: string, base?: string) => { origin: string; pathn
 /**
  * Where to go after signing in (`?next=`): a path of this site (`origin`), rebuilt from the parsed
  * URL; null for anything else, also for backslashes and control characters, which browsers treat
- * as separators or drop.
+ * as separators or drop, and for a rebuilt path that starts with "//" (removed dot segments can
+ * leave one, and a browser reads it as another host).
  */
 export function safeNextPath(next: string, origin: string): string | null {
   if (!next.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(next)) return null;
@@ -91,5 +92,6 @@ export function safeNextPath(next: string, origin: string): string | null {
   } catch {
     return null;
   }
-  return url.origin === new URL(origin).origin ? url.pathname + url.search + url.hash : null;
+  if (url.origin !== new URL(origin).origin || url.pathname.startsWith("//")) return null;
+  return url.pathname + url.search + url.hash;
 }

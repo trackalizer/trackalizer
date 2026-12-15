@@ -35,5 +35,29 @@ describe("safeNextPath", () => {
     expect(safeNextPath("oauth/authorize", origin)).toBeNull();
     expect(safeNextPath("/oauth/authorize?client_id=x", origin)).toBe("/oauth/authorize?client_id=x");
     expect(safeNextPath("/finance/bookings?month=2026-11#top", origin)).toBe("/finance/bookings?month=2026-11#top");
+    expect(safeNextPath("/budget?x=1#y", origin)).toBe("/budget?x=1#y");
+    expect(safeNextPath("/oauth/authorize?client_id=c1&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb", origin)).toBe(
+      "/oauth/authorize?client_id=c1&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcb",
+    );
+  });
+
+  it("never returns an address that leaves the site after dot segments are removed", () => {
+    const inputs = [
+      "/..//evil.example",
+      "/x/..//evil.example",
+      "/%2e//evil.example",
+      "/%2E%2E//evil.example",
+      "/./\\/evil.example",
+      "/.//evil.example",
+      "/a/../..//evil.example/x?y#z",
+      "/%5cevil.example",
+      "/%5c%5cevil.example",
+    ];
+    for (const next of inputs) {
+      const result = safeNextPath(next, origin);
+      expect(result === null || !result.startsWith("//"), next).toBe(true);
+      // Whatever comes back is a fixed point: filtering it again changes nothing
+      if (result !== null) expect(safeNextPath(result, origin), next).toBe(result);
+    }
   });
 });
