@@ -12,6 +12,8 @@ import {
   nthWeekdayOfMonth,
   occurrenceEnd,
   recurrenceSchema,
+  isValidTimeZone,
+  timeZoneCacheSize,
   wasteIcon,
   weekdayIndex,
   zonedInstant,
@@ -35,6 +37,20 @@ describe("calendar", () => {
     expect(zonedInstant("2026-03-29T03:30", "Europe/Berlin").toISOString()).toBe("2026-03-29T01:30:00.000Z");
     expect(zonedInstant("2026-11-10", "UTC").toISOString()).toBe("2026-11-10T00:00:00.000Z");
     expect(localDateTime(new Date("2026-07-01T07:00:00Z"), "Europe/Berlin")).toBe("2026-07-01T09:00");
+  });
+
+  it("keeps a bounded number of zone formatters, whatever the spelling", () => {
+    const zone = "America/Argentina/Buenos_Aires";
+    const expected = zonedInstant("2026-11-10T09:00", zone).toISOString();
+    for (let i = 0; i < 20_000; i++) {
+      // A different upper/lower case mix of the same zone each time
+      const spelling = [...zone].map((c, k) => ((i >> k) & 1 ? c.toUpperCase() : c.toLowerCase())).join("");
+      expect(zonedInstant("2026-11-10T09:00", spelling).toISOString()).toBe(expected);
+    }
+    expect(timeZoneCacheSize()).toBeLessThanOrEqual(64);
+    expect(isValidTimeZone("Mars/Base")).toBe(false);
+    expect(() => zonedInstant("2026-11-10T09:00", "Mars/Base")).toThrow(RangeError);
+    expect(timeZoneCacheSize()).toBeLessThanOrEqual(64);
   });
 
   it("expands single and daily events", () => {

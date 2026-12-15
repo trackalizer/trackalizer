@@ -103,12 +103,33 @@ function isValidDateTime(value: string): boolean {
 }
 
 export function isValidTimeZone(tz: string): boolean {
+  return canonicalZone(tz) !== null;
+}
+
+/**
+ * Canonical zone name by lower-case spelling. Intl ignores letter case, so each zone costs one
+ * entry however it is written; bounded (a few hundred zones and aliases exist), oldest dropped.
+ */
+const zoneNames = new Map<string, string>();
+const MAX_ZONE_NAMES = 1024;
+
+/**
+ * The canonical name of a time zone in any spelling ("europe/berlin" → "Europe/Berlin"), or null
+ * when Intl does not know it (not cached). Resolving a new name builds a formatter that is not kept.
+ */
+function canonicalZone(tz: string): string | null {
+  const key = tz.toLowerCase();
+  const known = zoneNames.get(key);
+  if (known) return known;
+  let canonical: string;
   try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return true;
+    canonical = new Intl.DateTimeFormat("en", { timeZone: tz }).resolvedOptions().timeZone;
   } catch {
-    return false;
+    return null;
   }
+  if (zoneNames.size >= MAX_ZONE_NAMES) zoneNames.delete(zoneNames.keys().next().value!);
+  zoneNames.set(key, canonical);
+  return canonical;
 }
 
 /** Minutes since midnight of a local value (0 for all-day). */
@@ -130,15 +151,26 @@ export function addLocalMinutes(value: string, minutes: number): string {
   return `${day}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
-/** One formatter per time zone: building one costs far more than using it. */
+/**
+ * One formatter per canonical time zone: building one costs far more than using it. Bounded
+ * (there are a few hundred real zones); the oldest is dropped when it is full.
+ */
 const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+const MAX_ZONE_FORMATS = 64;
+
+/** Number of time zone formatters kept (for tests). */
+export function timeZoneCacheSize(): number {
+  return zoneFormats.size;
+}
 
 /** Offset of a time zone at an instant, in minutes east of UTC. */
 function zoneOffset(at: number, timeZone: string): number {
-  let format = zoneFormats.get(timeZone);
+  const zone = canonicalZone(timeZone);
+  if (!zone) throw new RangeError(`Invalid time zone specified: ${timeZone}`);
+  let format = zoneFormats.get(zone);
   if (!format) {
     format = new Intl.DateTimeFormat("en-US", {
-      timeZone,
+      timeZone: zone,
       hourCycle: "h23",
       year: "numeric",
       month: "2-digit",
@@ -147,7 +179,8 @@ function zoneOffset(at: number, timeZone: string): number {
       minute: "2-digit",
       second: "2-digit",
     });
-    zoneFormats.set(timeZone, format);
+    if (zoneFormats.size >= MAX_ZONE_FORMATS) zoneFormats.delete(zoneFormats.keys().next().value!);
+    zoneFormats.set(zone, format);
   }
   const parts = format.formatToParts(new Date(at));
   const get = (type: string) => +parts.find((p) => p.type === type)!.value;
