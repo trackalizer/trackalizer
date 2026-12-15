@@ -29,7 +29,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Sign-in:** after signing in, the web app only follows a `next` address that stays on the own
   site; anything else leads to the start page.
 - **Bank CSV import:** a column mapping sent with an import no longer carries text patterns; only
-  the built-in bank presets pull counterparty and purpose out of one text column.
+  the built-in bank presets pull counterparty and purpose out of one text column, and only from
+  cells of up to 2,000 characters, so an oversized cell cannot stall the import.
 - **Instance settings:** only admins see the MCP address allowlist and the Polar client ID; a
   price fetch on demand runs at most once in five minutes; the package size of another account's
   own food can no longer be changed (cached Open Food Facts products stay open to everyone).

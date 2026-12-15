@@ -127,6 +127,22 @@ describe("bank presets", () => {
     expect(r.unreadable).toBe(2);
   });
 
+  it("comdirect: a very long booking text is read in linear time", () => {
+    const long = "Empfänger: ".repeat(Math.ceil(1_000_000 / 11));
+    const started = Date.now();
+    const r = parse(
+      [
+        '"Buchungstag";"Wertstellung (Valuta)";"Vorgang";"Buchungstext";"Umsatz in EUR";',
+        `"03.11.2026";"03.11.2026";"Lastschrift / Belastung";"${long}";"-1,00";`,
+        '"04.11.2026";"04.11.2026";"Lastschrift / Belastung";"Empfänger: Bäckerei Beispiel Kto/IBAN: DE3 Buchungstext: Brötchen";"-2,50";',
+      ].join("\n"),
+    );
+    // Milliseconds when the patterns skip such a cell; minutes when they scan it from every start
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(r.bookings).toHaveLength(2);
+    expect(r.bookings[1]).toMatchObject({ counterparty: "Bäckerei Beispiel", purpose: "Brötchen", amount: -250 });
+  });
+
   it("PayPal: completed EUR rows, bank funding as transfer", () => {
     const r = parse(
       [

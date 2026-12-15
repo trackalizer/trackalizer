@@ -759,6 +759,9 @@ export interface CsvParseResult {
   openingBalance: number | null;
 }
 
+/** Longest cell the preset patterns run on; a longer one keeps the plain column values. */
+const MAX_EXTRACT_TEXT = 2_000;
+
 /** Applies a mapping to the rows below `headerRow`. */
 export function mapRows(rows: string[][], headerRow: number, m: CsvPresetMapping): CsvParseResult {
   const headers = rows[headerRow] ?? [];
@@ -810,8 +813,9 @@ export function mapRows(rows: string[][], headerRow: number, m: CsvPresetMapping
     if (m.invert) amount = -amount;
     let counterparty = (amount > 0 && m.counterpartyIn?.length ? first(r, m.counterpartyIn) : "") || first(r, m.counterparty);
     let purpose = first(r, m.purpose);
-    if (m.extract) {
-      const text = get(r, m.extract.column);
+    const text = m.extract ? get(r, m.extract.column) : "";
+    // The patterns rescan a text from every start; real booking texts have a few hundred characters
+    if (text.length <= MAX_EXTRACT_TEXT) {
       const c = counterpartyRe?.exec(text)?.[1];
       if (c) {
         counterparty = c.trim();

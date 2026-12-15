@@ -26,8 +26,8 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   amount or debit/credit columns, decimal comma/dot, counterparty columns – a separate one for
   incoming money –, purpose columns, IBAN, invert, keep/skip rows such as pending ones or other
   currencies, transfer markers; `CsvPresetMapping` adds regexes to pull counterparty and purpose
-  out of one text – fixed in code, a mapping in a request carries none, and one equal to a preset's
-  is read as that preset). No preset → the answer `unknown` with the first rows; the user maps the
+  out of one text – fixed in code, a mapping in a request carries none, one equal to a preset's
+  is read as that preset, and they only run on cells of up to 2,000 characters). No preset → the answer `unknown` with the first rows; the user maps the
   columns once (saved on the account). The `importKey` (date, amount, normalised counterparty and purpose, plus a running
   number for identical rows of one file) makes overlapping exports add only new bookings (unique
   per account). A balance column (Volksbank "Saldo nach Buchung", ING "Saldo", or mapped) gives
