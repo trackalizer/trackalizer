@@ -42,7 +42,8 @@ Contacts, own events and repetitions, birthdays, public holidays, subscribed cal
   file (school holidays, clubs, other towns' waste calendars). The server fetches it every 12
   hours (and on "fetch now"), at most 5 MB (counted while reading, after decompression; more →
   `calendar_too_large`) and at most 20,000 events with 2,000 excluded dates each
-  (`MAX_ICS_EVENTS`, `MAX_ICS_EXDATES`), and replaces the calendar's events by UID
+  (`MAX_ICS_EVENTS`, `MAX_ICS_EXDATES`; reading an event's excluded dates stops at the limit, and a
+  TZID is checked once per EXDATE line), and replaces the calendar's events by UID
   (`apps/server/src/ics.ts`: VEVENT with DTSTART/DTEND/DURATION, TZID or UTC times converted
   to the calendar's zone, RRULE with FREQ/INTERVAL/simple BYDAY/monthly n-th or last weekday (BYDAY=1SU, -1FR or
   BYSETPOS)/UNTIL/COUNT, EXDATE, changed

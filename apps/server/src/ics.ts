@@ -63,8 +63,12 @@ function unescapeText(value: string): string {
   return value.replace(/\\([nN,;\\])/g, (_, c: string) => (c === "n" || c === "N" ? "\n" : c));
 }
 
-/** A DATE or DATE-TIME value as local value in `timeZone` (floating times stay as they are). */
-function toLocal(prop: Prop, timeZone: string): { value: string; allDay: boolean } | null {
+/**
+ * A DATE or DATE-TIME value as local value in `timeZone` (floating times stay as they are).
+ * `zoneValid` says whether the TZID was already checked (callers converting many values of one
+ * property check it once).
+ */
+function toLocal(prop: Prop, timeZone: string, zoneValid?: boolean): { value: string; allDay: boolean } | null {
   const v = prop.value.trim();
   const date = /^(\d{4})(\d{2})(\d{2})$/.exec(v);
   if (date || prop.params.VALUE === "DATE") {
@@ -76,7 +80,7 @@ function toLocal(prop: Prop, timeZone: string): { value: string; allDay: boolean
   const wall = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`;
   if (m[7]) return { value: localDateTime(new Date(`${wall}:00Z`), timeZone), allDay: false };
   const tzid = prop.params.TZID;
-  if (tzid && tzid !== timeZone && isValidTimeZone(tzid)) {
+  if (tzid && tzid !== timeZone && (zoneValid ?? isValidTimeZone(tzid))) {
     return { value: localDateTime(zonedInstant(wall, tzid), timeZone), allDay: false };
   }
   return { value: wall, allDay: false };
@@ -187,9 +191,14 @@ function buildEvent(props: Prop[], timeZone: string, index: number): { event: Ic
   const recurrence = rrule ? parseRule(rrule.value, timeZone) : null;
   const exdates: string[] = [];
   for (const p of props.filter((x) => x.name === "EXDATE")) {
-    for (const v of p.value.split(",")) {
-      const local = toLocal({ ...p, value: v }, timeZone);
-      if (local && exdates.length < MAX_ICS_EXDATES) exdates.push(start.allDay ? local.value.slice(0, 10) : local.value);
+    const zoneValid = p.params.TZID ? isValidTimeZone(p.params.TZID) : false;
+    // Walks the list value by value and stops at the limit, also across several EXDATE lines
+    for (let from = 0; from <= p.value.length && exdates.length < MAX_ICS_EXDATES; ) {
+      const comma = p.value.indexOf(",", from);
+      const to = comma < 0 ? p.value.length : comma;
+      const local = toLocal({ ...p, value: p.value.slice(from, to) }, timeZone, zoneValid);
+      if (local) exdates.push(start.allDay ? local.value.slice(0, 10) : local.value);
+      from = to + 1;
     }
   }
   const recurrenceIdProp = get("RECURRENCE-ID");

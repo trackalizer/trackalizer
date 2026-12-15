@@ -8,7 +8,7 @@ import type { CalendarDto, CalendarFeedDto, ContactDto, EventDto, OccurrenceDto,
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
-import { parseIcs, writeIcs } from "./ics.ts";
+import { MAX_ICS_EXDATES, parseIcs, writeIcs } from "./ics.ts";
 
 // Host names of the fake calendars resolve to a documentation address (no DNS in tests)
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
@@ -289,6 +289,42 @@ describe("Contacts and calendar", () => {
     expect(Date.now() - started).toBeLessThan(3000);
     expect(events.length).toBeLessThanOrEqual(20_000);
     expect(events[0]).toMatchObject({ uid: "s@x" });
+  });
+
+  it("reads excluded dates in UTC, floating, all-day and with a time zone", () => {
+    const event = (start: string, ...exdates: string[]) =>
+      parseIcs(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:e@x", start, "RRULE:FREQ=WEEKLY", ...exdates, "END:VEVENT", "END:VCALENDAR"].join("\r\n"), TZ)[0]!.exdates;
+    expect(event("DTSTART:20261110T090000Z", "EXDATE:20261117T090000Z")).toEqual(["2026-11-17T10:00"]);
+    expect(event("DTSTART:20261110T090000", "EXDATE:20261117T090000,20261124T090000")).toEqual(["2026-11-17T09:00", "2026-11-24T09:00"]);
+    expect(event("DTSTART;VALUE=DATE:20261110", "EXDATE;VALUE=DATE:20261117")).toEqual(["2026-11-17"]);
+    expect(event("DTSTART:20261110T090000Z", "EXDATE;TZID=America/New_York:20261117T090000", "EXDATE;TZID=Mars/Base:20261124T090000")).toEqual([
+      "2026-11-17T15:00",
+      "2026-11-24T09:00",
+    ]);
+  });
+
+  it("reads excluded dates only up to the limit", () => {
+    const values = Array.from({ length: 300_000 }, (_, i) =>
+      new Date(Date.UTC(2026, 0, 1, 10) + i * 86_400_000).toISOString().replace(/[-:]/g, "").slice(0, 15),
+    );
+    const half = values.length / 2;
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:x@x",
+      "DTSTART;TZID=America/New_York:20260101T100000",
+      "RRULE:FREQ=DAILY",
+      `EXDATE;TZID=America/New_York:${values.slice(0, half).join(",")}`,
+      `EXDATE;TZID=America/New_York:${values.slice(half).join(",")}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const started = Date.now();
+    const [event] = parseIcs(ics, TZ);
+    // Milliseconds once it stops at the limit; seconds when every value is converted
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(event!.exdates).toHaveLength(MAX_ICS_EXDATES);
+    expect(event!.exdates[0]).toBe("2026-01-01T16:00");
   });
 
   it("subscribes to local addresses only for admins, in any spelling", async () => {
