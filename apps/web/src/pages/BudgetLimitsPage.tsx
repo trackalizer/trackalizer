@@ -9,6 +9,7 @@ import { Segmented } from "../components/Segmented.tsx";
 import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
+import { authClient } from "../lib/auth.ts";
 import { today } from "../lib/nutrition.ts";
 import { BUDGET, CategorySelect, Frame, MonthNav, useCategories, type Categories } from "./BudgetPage.tsx";
 
@@ -33,7 +34,7 @@ function LimitBar({ x, elapsed }: { x: BudgetLimitDto; elapsed: number }) {
   );
 }
 
-function LimitRow({ x, elapsed, month, categories, onEdit }: { x: BudgetLimitDto; elapsed: number; month: string; categories: Categories; onEdit: () => void }) {
+function LimitRow({ x, elapsed, month, categories, onEdit }: { x: BudgetLimitDto; elapsed: number; month: string; categories: Categories; onEdit?: () => void }) {
   const { t, locale } = useI18n();
   const l = t.budget.limits;
   const left = x.amount - x.spent;
@@ -46,9 +47,11 @@ function LimitRow({ x, elapsed, month, categories, onEdit }: { x: BudgetLimitDto
           {name}
         </Link>
         <span className={`text-sm tabular-nums ${textColor(x.status)}`}>{left < 0 ? l.over(money(locale, -left)) : l.left(money(locale, left))}</span>
-        <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={l.edit} aria-label={`${l.edit}: ${name}`} onClick={onEdit}>
-          <Icon name="edit" className="size-4" />
-        </button>
+        {onEdit && (
+          <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={l.edit} aria-label={`${l.edit}: ${name}`} onClick={onEdit}>
+            <Icon name="edit" className="size-4" />
+          </button>
+        )}
       </div>
       <LimitBar x={x} elapsed={elapsed} />
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1 text-xs text-stone-500">
@@ -73,7 +76,22 @@ function LimitRow({ x, elapsed, month, categories, onEdit }: { x: BudgetLimitDto
   );
 }
 
-function LimitForm({ limit, month, existing, categories, onDone }: { limit: BudgetLimitDto | null; month: string; existing: BudgetLimitDto[]; categories: Categories; onDone: () => void }) {
+/** `household`: whether the household's budget may be chosen (admins only). */
+function LimitForm({
+  limit,
+  month,
+  existing,
+  categories,
+  household,
+  onDone,
+}: {
+  limit: BudgetLimitDto | null;
+  month: string;
+  existing: BudgetLimitDto[];
+  categories: Categories;
+  household: boolean;
+  onDone: () => void;
+}) {
   const { t, locale } = useI18n();
   const l = t.budget.limits;
   const { confirm } = useDialogs();
@@ -106,17 +124,19 @@ function LimitForm({ limit, month, existing, categories, onDone }: { limit: Budg
             <label className="label" htmlFor="limit-category">{l.category}</label>
             <CategorySelect id="limit-category" value={form.categoryId} onChange={(categoryId) => setForm({ ...form, categoryId })} categories={categories} />
           </div>
-          <div>
-            <p className="label">{l.scope}</p>
-            <Segmented
-              value={form.household ? "household" : "own"}
-              options={[
-                { value: "own", label: l.scopeOwn },
-                { value: "household", label: l.scopeHousehold },
-              ]}
-              onChange={(v) => setForm({ ...form, household: v === "household" })}
-            />
-          </div>
+          {household && (
+            <div>
+              <p className="label">{l.scope}</p>
+              <Segmented
+                value={form.household ? "household" : "own"}
+                options={[
+                  { value: "own", label: l.scopeOwn },
+                  { value: "household", label: l.scopeHousehold },
+                ]}
+                onChange={(v) => setForm({ ...form, household: v === "household" })}
+              />
+            </div>
+          )}
         </>
       )}
       <div>
@@ -158,6 +178,7 @@ export function BudgetLimitsPage() {
   const { data, error } = useQuery({ ...limitsQuery(month), placeholderData: (prev) => prev });
   const categories = useCategories();
   const [editing, setEditing] = useState<BudgetLimitDto | "new" | null>(null);
+  const isAdmin = authClient.useSession().data?.user.role === "admin";
 
   const section = (title: string, limits: BudgetLimitDto[]) =>
     limits.length > 0 && (
@@ -165,7 +186,15 @@ export function BudgetLimitsPage() {
         <h2 className="font-semibold">{title}</h2>
         <ul className="divide-y divide-stone-200 dark:divide-stone-800">
           {limits.map((x) => (
-            <LimitRow key={`${x.household}:${x.categoryId}`} x={x} elapsed={data!.elapsed} month={month} categories={categories} onEdit={() => setEditing(x)} />
+            <LimitRow
+              key={`${x.household}:${x.categoryId}`}
+              x={x}
+              elapsed={data!.elapsed}
+              month={month}
+              categories={categories}
+              // Household budgets are set by admins; everyone else sees them
+              onEdit={!x.household || isAdmin ? () => setEditing(x) : undefined}
+            />
           ))}
         </ul>
       </section>
@@ -196,7 +225,7 @@ export function BudgetLimitsPage() {
       )}
       {editing && (
         <Modal title={editing === "new" ? l.add : l.edit} onClose={() => setEditing(null)}>
-          <LimitForm limit={editing === "new" ? null : editing} month={month} existing={data?.limits ?? []} categories={categories} onDone={() => setEditing(null)} />
+          <LimitForm limit={editing === "new" ? null : editing} month={month} existing={data?.limits ?? []} categories={categories} household={isAdmin} onDone={() => setEditing(null)} />
         </Modal>
       )}
     </Frame>

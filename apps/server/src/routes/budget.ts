@@ -957,6 +957,8 @@ export const budgetRoutes = new Hono<AppEnv>()
     const db = c.get("db");
     const me = c.get("user")!.id;
     const input = c.req.valid("json");
+    // The household budget counts everyone's bookings: only admins set it
+    if (input.household && c.get("user")!.role !== "admin") return c.json({ error: "forbidden" }, 403);
     if (!categoryExists(db, input.categoryId)) return c.json({ error: "not_found" }, 404);
     const scope = and(input.household ? isNull(budgetLimit.userId) : eq(budgetLimit.userId, me), eq(budgetLimit.categoryId, input.categoryId));
     db.transaction((tx) => {
@@ -970,6 +972,7 @@ export const budgetRoutes = new Hono<AppEnv>()
   })
   .delete("/limits", zodValidator("query", budgetLimitDeleteSchema), (c) => {
     const { categoryId, household } = c.req.valid("query");
+    if (household && c.get("user")!.role !== "admin") return c.json({ error: "forbidden" }, 403);
     const res = c
       .get("db")
       .delete(budgetLimit)

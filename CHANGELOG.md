@@ -57,6 +57,7 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   network now covers every spelling of a local address and holds for the connection itself;
   redirects are followed (at most 3) and checked again. Link-local addresses are refused for
   everyone.
+- **Household budgets:** only admins create, change and delete them; everyone still sees them.
 - **MCP sign-in for apps (OAuth):** new apps such as claude.ai or ChatGPT can only register
   while MCP access is set to "from outside too"; when many unused registrations wait, the oldest
   one makes room instead of new ones being refused. Using a refresh token that was already

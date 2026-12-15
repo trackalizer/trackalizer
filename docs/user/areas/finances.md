@@ -133,7 +133,8 @@ ein Klick auf den Namen springt zu einem beliebigen Zeitraum):
 
 Unter **Budgets** planst du einen Betrag pro Monat für eine Kategorie. Unterkategorien zählen mit.
 
-- **Für mich** zählt deine Konten. **Haushalt** zählt die Konten aller, und alle können es ändern.
+- **Für mich** zählt deine Konten. **Haushalt** zählt die Konten aller. Alle sehen es, anlegen und
+  ändern können es nur Admins.
   Bei einem Haushaltsbudget siehst du auch, wie viel davon auf deine Konten geht.
 - Ein Betrag gilt ab dem gezeigten Monat. Frühere Monate behalten ihren. **Ab diesem Monat
   beenden** oder **Ganz löschen** beendet ein Budget.

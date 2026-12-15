@@ -44,6 +44,22 @@ describe("budget", () => {
     get = async <T>(path: string) => (await (await send("GET", path)).json()) as T;
   });
 
+  it("lets only admins set household budgets; personal ones stay open to everyone", async () => {
+    const [category] = await get<BudgetCategoryDto[]>("/api/budget/categories");
+    const limit = (household: boolean) => ({ categoryId: category!.id, household, fromMonth: "2026-11", amount: 1 });
+    const remove = (household: boolean) => `/api/budget/limits?categoryId=${category!.id}&household=${household}`;
+    expect((await send("PUT", "/api/budget/limits", limit(true))).status).toBe(204);
+    // Another account can neither set, change nor delete it
+    expect((await other("PUT", "/api/budget/limits", limit(true))).status).toBe(403);
+    expect((await other("DELETE", remove(true))).status).toBe(403);
+    // Its own budget is fine, and the household one stays readable
+    expect((await other("PUT", "/api/budget/limits", limit(false))).status).toBe(204);
+    const theirs = await json<BudgetLimitsDto>(other("GET", "/api/budget/limits?month=2026-11"));
+    expect(theirs.limits.map((l) => l.household).sort()).toEqual([false, true]);
+    expect((await other("DELETE", remove(false))).status).toBe(204);
+    expect((await send("DELETE", remove(true))).status).toBe(204);
+  });
+
   it("values assets and loans by hand and sums the net worth", async () => {
     const account = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro", openingBalance: 100000 }));
     await send("POST", "/api/budget/bookings", { accountId: account.id, date: "2026-02-10", amount: -20000, counterparty: "Shop" });
@@ -337,7 +353,7 @@ describe("budget", () => {
 
     // Own budget on the top category (subcategories count), household budget on the subcategory
     expect((await send("PUT", "/api/budget/limits", { categoryId: food.id, fromMonth: "2026-02", amount: 30000 })).status).toBe(204);
-    await other("PUT", "/api/budget/limits", { categoryId: groceries.id, household: true, fromMonth: "2026-03", amount: 20000 });
+    await send("PUT", "/api/budget/limits", { categoryId: groceries.id, household: true, fromMonth: "2026-03", amount: 20000 });
     // A new amount from March on; February keeps its own
     await send("PUT", "/api/budget/limits", { categoryId: food.id, fromMonth: "2026-03", amount: 25000 });
 

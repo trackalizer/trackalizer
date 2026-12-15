@@ -90,7 +90,8 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   `BudgetBookingDto.fuelStops`.
 - **Monthly budgets per category** (`budget_limit`, routes `/api/budget/limits`, `budgetLimits` in
   `routes/budget.ts`): a budget is the user's own (`userId`, over their accounts) or the
-  household's (`userId` null, over every user's accounts; anyone can change it), on a top or
+  household's (`userId` null, over every user's accounts; everyone reads it, only admins set,
+  change or delete it – 403 `forbidden` otherwise, the web hides the choice), on a top or
   subcategory (a top one counts its subcategories). Rows hold an amount from `fromMonth` until the
   next row of the same budget (`limitAt`); `amount` null ends it from that month. `PUT` sets the
   amount from a month (replacing that month's row; a row repeating what holds anyway is left out),

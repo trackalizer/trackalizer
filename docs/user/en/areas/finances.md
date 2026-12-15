@@ -129,8 +129,8 @@ jumps to any period):
 
 Under **Budgets** you plan an amount per month for a category. Subcategories count too.
 
-- **Me** counts your accounts. **Household** counts everyone's accounts, and everyone can change
-  it. For a household budget you also see how much of it is on your accounts.
+- **Me** counts your accounts. **Household** counts everyone's accounts. Everyone sees it, only
+  admins create and change it. For a household budget you also see how much of it is on your accounts.
 - An amount applies from the month shown. Earlier months keep theirs. **End from this month** or
   **Delete entirely** ends a budget.
 - Each budget shows "… of …", "… left" or "… over" (amber from 80 %, red beyond), a bar with a line
