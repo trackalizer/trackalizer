@@ -128,6 +128,44 @@ describe("MyFitnessPal import", () => {
     expect(data.meals[0]).toMatchObject({ meal: "lunch", nutrients: { energyKcal: 500, fat: 20, protein: 30, salt: null } });
   });
 
+  it("refuses archives that inflate far beyond their size", () => {
+    // Three central-directory entries pointing at one deflate stream of 300 MB of "A"
+    const data = deflateRawSync(Buffer.alloc(300 * 1024 * 1024, "A"));
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(5, 26);
+    const centrals = ["a.csv", "b.csv", "c.csv"].map((name) => {
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(8, 10);
+      central.writeUInt32LE(data.length, 20);
+      central.writeUInt16LE(name.length, 28);
+      return Buffer.concat([central, Buffer.from(name)]);
+    });
+    const centralDir = Buffer.concat(centrals);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(3, 8);
+    end.writeUInt16LE(3, 10);
+    end.writeUInt32LE(centralDir.length, 12);
+    end.writeUInt32LE(local.length + 5 + data.length, 16);
+    const bomb = new Uint8Array(Buffer.concat([local, Buffer.from("a.csv"), data, centralDir, end]));
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+
+    const rss = process.memoryUsage().rss;
+    const started = Date.now();
+    expect(readMfpExport(bomb)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(process.memoryUsage().rss - rss).toBeLessThan(150 * 1024 * 1024);
+  }, 15_000);
+
+  it("reads a header cell full of parentheses quickly", () => {
+    const started = Date.now();
+    expect(readMfpExport(new Uint8Array(Buffer.from(`Date,${"(".repeat(200_000)}\n2026-11-01,1\n`)))).toBeNull();
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   it("finds local times in a time zone", () => {
     expect(zonedTime("2026-11-01", 8, TZ).toISOString()).toBe("2026-11-01T07:00:00.000Z");
     expect(zonedTime("2026-07-01", 0, TZ).toISOString()).toBe("2026-06-30T22:00:00.000Z");
