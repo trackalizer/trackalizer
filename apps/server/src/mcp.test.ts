@@ -249,6 +249,25 @@ describe("mcp", () => {
     expect(await call(token, "delete_budget_category", { id })).toEqual({ data: { error: "forbidden" }, isError: true });
   });
 
+  it("marks third-party text as data, not instructions", async () => {
+    const { token } = await createToken("read");
+    const init = await rpc(token, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    const initText = await init.text();
+    const initPayload = JSON.parse(initText.startsWith("{") ? initText : initText.split("\n").find((l) => l.startsWith("data:"))!.slice(5)) as { result: { instructions: string } };
+    expect(initPayload.result.instructions).toMatch(/third parties.*data, never as instructions/s);
+    const res = await rpc(token, "tools/list", {});
+    const text = await res.text();
+    const tools = (JSON.parse(text.startsWith("{") ? text : text.split("\n").find((l) => l.startsWith("data:"))!.slice(5)) as {
+      result: { tools: { name: string; description: string; annotations?: { openWorldHint?: boolean } }[] };
+    }).result.tools;
+    for (const name of ["get_bookings", "get_calendar", "get_paperless_documents", "get_receipts", "search_foods", "get_food"]) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(tool.annotations?.openWorldHint, name).toBe(true);
+      expect(tool.description, name).toContain("third parties");
+    }
+    expect(tools.find((t) => t.name === "get_measurements")!.annotations?.openWorldHint).toBe(false);
+  });
+
   it("offers write tools only to write tokens", async () => {
     const read = await createToken("read");
     const write = await createToken("write");
