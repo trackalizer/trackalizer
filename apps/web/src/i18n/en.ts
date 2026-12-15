@@ -601,6 +601,8 @@ export const en: Messages = {
     codeUpdateNone: "This server hands out no code update (it is made by the Docker build).",
     codeUpdateMismatch: (apk: string, code: string) =>
       `The uploaded APK has version ${apk}, the code update belongs to ${code} – please build and upload a matching APK.`,
+    updatesOriginMismatch: (url: string) =>
+      `The uploaded APK loads its code updates from ${url}, not from this server. Whoever controls that address can run code in the app. Rebuild the APK with TRACKALIZER_URL set to this server's address and upload it.`,
     download: "Download app",
     upload: "Upload APK",
     replace: "Upload new version",

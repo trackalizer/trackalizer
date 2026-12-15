@@ -95,7 +95,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   });
   const calendars = new CalendarService(db, deps.calendarFetch);
   const prices = new PriceService(db, deps.priceFetch);
-  const android = new AndroidAppService(env.APP_PATH);
+  const android = new AndroidAppService(env.APP_PATH, env.PUBLIC_URL);
   const refreshAppOrigin = async () => {
     const appOrigin = androidPasskeyOrigin((await android.info()).certSha256 ?? null);
     passkeyOrigins.splice(1, passkeyOrigins.length - 1, ...(appOrigin ? [appOrigin] : []));

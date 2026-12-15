@@ -71,7 +71,12 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
     the server answers `GET /api/updates/manifest` (Expo Updates protocol v1, multipart manifest,
     assets under `/api/updates/assets/…`, public: only open-source code). The app checks on every
     start and applies a downloaded update on the next start or via "Restart". A crashing update
-    falls back to the code in the APK.
+    falls back to the code in the APK. Updates are not signed: the update address (built into the
+    APK) is trusted. The login screen asks for confirmation when the entered server has another
+    origin than that address (no check with updates off), and the APK upload reads
+    `updates.url` from `assets/app.config` and flags (`updatesOriginMismatch`, shown under
+    System → App) an origin other than `PUBLIC_URL` (`updatesOriginMismatch` in
+    `packages/shared/src/android.ts`).
   - *APK updates* (native changes): uploaded under System → App; the server reads `version` and
     `versionCode` from the APK's embedded `assets/app.config`. The app compares the versionCode
     with its own, downloads the APK with its session and opens the Android installer

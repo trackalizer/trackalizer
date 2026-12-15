@@ -67,6 +67,9 @@ export function AndroidAppCard({ manage = false }: { manage?: boolean }) {
             {code.data && data?.version && data.version !== code.data.runtimeVersion && (
               <p className="text-amber-700 dark:text-amber-400">{a.codeUpdateMismatch(data.version, code.data.runtimeVersion)}</p>
             )}
+            {data?.updatesOriginMismatch && (
+              <p className="text-amber-700 dark:text-amber-400">{a.updatesOriginMismatch(data.updatesUrl ?? "?")}</p>
+            )}
           </div>
 
           {(upload.error || remove.error) && <p className="text-sm text-red-600">{errorText(t, upload.error ?? remove.error)}</p>}

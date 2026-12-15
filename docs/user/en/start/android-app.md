@@ -66,3 +66,10 @@ the notification permission when the first reminder is due.
 
 Which app version and code update are running is shown at the bottom of **More**, useful for bug
 reports.
+
+The app loads new code from the server the APK was built for (`TRACKALIZER_URL` at build time).
+Whoever controls that address, its HTTPS connection (such as the reverse proxy) or the server's
+Docker image can run code in the app this way and read your sign-in. So install the app only from
+your own server. When you sign in to another server than the one the app loads its updates from,
+it warns you first; **System settings → Android app** also warns after you upload an APK built for
+another address.

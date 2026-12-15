@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import Constants from "expo-constants";
+import { updatesOriginMismatch } from "@trackalizer/shared";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "../i18n/index.ts";
 import { makeAuthClient, signInWithPasskey, type AuthClient } from "../lib/auth.ts";
@@ -32,6 +34,30 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
   const [busy, setBusy] = useState<"password" | "passkey" | "code" | null>(null);
   const insets = useSafeAreaInsets();
 
+  /**
+   * The APK loads code updates from the server it was built for. Signing in to another server
+   * needs a confirmation, since the update server can run code in the app. No check without updates.
+   */
+  const confirmUpdateOrigin = (url: string) => {
+    const updatesUrl = Constants.expoConfig?.updates?.url;
+    if (!updatesOriginMismatch(updatesUrl, url)) return Promise.resolve(true);
+    let updates = updatesUrl!;
+    try {
+      updates = new URL(updates).host;
+    } catch {}
+    return new Promise<boolean>((resolve) =>
+      Alert.alert(
+        l.updateOriginTitle,
+        l.updateOrigin(updates, new URL(url).host),
+        [
+          { text: t.common.cancel, style: "cancel", onPress: () => resolve(false) },
+          { text: l.updateOriginContinue, style: "destructive", onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ),
+    );
+  };
+
   const done = async (url: string) => {
     await saveServerUrl(url);
     onSignedIn(url);
@@ -41,6 +67,7 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
     setError(null);
     const url = normalizeServerUrl(server);
     if (!url) return setError(l.serverInvalid);
+    if (!(await confirmUpdateOrigin(url))) return;
     setBusy("password");
     try {
       const client = makeAuthClient(url);
@@ -62,6 +89,7 @@ export function LoginScreen({ initialServer, onSignedIn }: { initialServer: stri
     setError(null);
     const url = normalizeServerUrl(server);
     if (!url) return setError(l.serverInvalid);
+    if (!(await confirmUpdateOrigin(url))) return;
     setBusy("passkey");
     try {
       const result = await signInWithPasskey(makeAuthClient(url), url);

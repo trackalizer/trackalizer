@@ -24,4 +24,25 @@ export interface AndroidAppDto {
    * the app to this domain for passkeys (/.well-known/assetlinks.json).
    */
   certSha256?: string | null;
+  /** Address the APK loads code updates from (built in at build time); null if updates are off. */
+  updatesUrl?: string | null;
+  /** The update address points to another origin than this server's PUBLIC_URL. */
+  updatesOriginMismatch?: boolean;
+}
+
+// URL exists in Node, browsers and React Native; this package is compiled without their type libraries
+declare const URL: new (url: string) => { origin: string };
+
+/**
+ * Whether the app's code-update address belongs to another origin than the server it signs in
+ * to. Whoever serves the updates runs code in the app, so the two should be the same server.
+ * False when updates are off (no address); true when the address cannot be read.
+ */
+export function updatesOriginMismatch(updatesUrl: string | null | undefined, serverUrl: string): boolean {
+  if (!updatesUrl) return false;
+  try {
+    return new URL(updatesUrl).origin !== new URL(serverUrl).origin;
+  } catch {
+    return true;
+  }
 }

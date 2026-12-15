@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AndroidAppDto } from "@trackalizer/shared";
+import { updatesOriginMismatch, type AndroidAppDto } from "@trackalizer/shared";
 import { readZipEntry } from "./zip.ts";
 
 /** Upper limit for an uploaded APK (the arm64 build is about 40 MB). */
@@ -18,23 +18,29 @@ interface Meta {
   /** Missing in metadata of uploads before they were read (filled in on the next info()) */
   packageName?: string | null;
   certSha256?: string | null;
+  updatesUrl?: string | null;
 }
 
 
-/** Version, versionCode and package name from the app config Expo embeds in the APK. */
-function apkVersion(data: Uint8Array): { version: string | null; versionCode: number | null; packageName: string | null } {
+/** Version, versionCode, package name and update address from the app config Expo embeds in the APK. */
+function apkVersion(data: Uint8Array): { version: string | null; versionCode: number | null; packageName: string | null; updatesUrl: string | null } {
   try {
     const raw = readZipEntry(data, "assets/app.config");
     const config = raw
-      ? (JSON.parse(raw.toString("utf8")) as { version?: unknown; android?: { versionCode?: unknown; package?: unknown } })
+      ? (JSON.parse(raw.toString("utf8")) as {
+          version?: unknown;
+          android?: { versionCode?: unknown; package?: unknown };
+          updates?: { enabled?: unknown; url?: unknown };
+        })
       : {};
     return {
       version: typeof config.version === "string" ? config.version : null,
       versionCode: typeof config.android?.versionCode === "number" ? config.android.versionCode : null,
       packageName: typeof config.android?.package === "string" ? config.android.package : null,
+      updatesUrl: config.updates?.enabled !== false && typeof config.updates?.url === "string" ? config.updates.url : null,
     };
   } catch {
-    return { version: null, versionCode: null, packageName: null };
+    return { version: null, versionCode: null, packageName: null, updatesUrl: null };
   }
 }
 
@@ -124,9 +130,12 @@ export function apkCertSha256(zip: Uint8Array): string | null {
  */
 export class AndroidAppService {
   #dir: string;
+  #publicUrl: string;
 
-  constructor(dir: string) {
+  /** `publicUrl`: this server's address, which the app's code-update address should match. */
+  constructor(dir: string, publicUrl: string) {
     this.#dir = dir;
+    this.#publicUrl = publicUrl;
   }
 
   get path(): string {
@@ -139,10 +148,12 @@ export class AndroidAppService {
         stat(this.path),
         readFile(join(this.#dir, META), "utf8").then((s) => JSON.parse(s) as Meta),
       ]);
-      // Uploaded before package and certificate were read: read them once now
-      if (meta.certSha256 === undefined || meta.packageName === undefined) {
+      // Uploaded before package, certificate and update address were read: read them once now
+      if (meta.certSha256 === undefined || meta.packageName === undefined || meta.updatesUrl === undefined) {
         const data = await readFile(this.path);
-        meta.packageName = apkVersion(data).packageName;
+        const read = apkVersion(data);
+        meta.packageName = read.packageName;
+        meta.updatesUrl = read.updatesUrl;
         meta.certSha256 = apkCertSha256(data);
         await writeFile(join(this.#dir, META), JSON.stringify(meta));
       }
@@ -155,6 +166,8 @@ export class AndroidAppService {
         versionCode: meta.versionCode ?? null,
         packageName: meta.packageName ?? null,
         certSha256: meta.certSha256 ?? null,
+        updatesUrl: meta.updatesUrl ?? null,
+        updatesOriginMismatch: updatesOriginMismatch(meta.updatesUrl, this.#publicUrl),
       };
     } catch {
       return { available: false, size: null, uploadedAt: null, sha256: null, version: null, versionCode: null };

@@ -234,6 +234,28 @@ describe("api", () => {
     expect((await info()).available).toBe(false);
   });
 
+  it("warns when the uploaded APK loads code updates from another server", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const upload = async (updates: object) =>
+      (await (
+        await app.request("/api/android", {
+          method: "PUT",
+          headers: { cookie, "content-type": "application/octet-stream" },
+          body: zip("assets/app.config", JSON.stringify({ version: "0.4.0", android: { versionCode: 1, package: "app.trackalizer" }, updates })),
+        })
+      ).json()) as AndroidAppDto;
+    const own = new URL(env.PUBLIC_URL).origin;
+
+    expect(await upload({ enabled: true, url: "https://other.example.org/api/updates/manifest" })).toMatchObject({
+      updatesUrl: "https://other.example.org/api/updates/manifest",
+      updatesOriginMismatch: true,
+    });
+    expect(await upload({ enabled: true, url: `${own}/api/updates/manifest` })).toMatchObject({ updatesOriginMismatch: false });
+    expect(await upload({ enabled: false })).toMatchObject({ updatesUrl: null, updatesOriginMismatch: false });
+    expect((await app.request("/api/android", { method: "DELETE", headers: { cookie } })).status).toBe(204);
+  });
+
   it("only accepts an APK of the Trackalizer package", async () => {
     const res = await signUp(app, "me@example.com");
     const cookie = res.headers.get("set-cookie")!.split(";")[0]!;

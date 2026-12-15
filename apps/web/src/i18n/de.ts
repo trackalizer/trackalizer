@@ -603,6 +603,8 @@ export const de = {
     codeUpdateNone: "Dieser Server liefert kein Code-Update aus (wird beim Docker-Build erzeugt).",
     codeUpdateMismatch: (apk: string, code: string) =>
       `Die hochgeladene APK hat Version ${apk}, das Code-Update gehört zu ${code} – bitte eine passende APK bauen und hochladen.`,
+    updatesOriginMismatch: (url: string) =>
+      `Die hochgeladene APK lädt ihre Code-Updates von ${url}, nicht von diesem Server. Wer jene Adresse kontrolliert, kann Code in der App ausführen. Baue die APK mit TRACKALIZER_URL gleich der Adresse dieses Servers neu und lade sie hoch.`,
     download: "App herunterladen",
     upload: "APK hochladen",
     replace: "Neue Version hochladen",

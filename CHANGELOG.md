@@ -16,6 +16,10 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   with an error without it. Uploading an APK under System → App only accepts the Trackalizer
   package (`app.trackalizer`) and refuses an APK signed with the public debug key of the Expo
   template; such a key is never linked to the domain for passkeys or app links.
+- **Android app and code updates:** the app asks for confirmation before signing in to another
+  server than the one it loads code updates from, and System → App warns when an uploaded APK was
+  built for another server address. The user guide and `SECURITY.md` describe whom the app trusts
+  for its code.
 
 ### Fixed
 

@@ -72,3 +72,11 @@ ansteht.
 
 Welche App-Version und welches Code-Update laufen, steht unten unter **Mehr**. Das ist bei
 Fehlermeldungen hilfreich.
+
+Die App lädt neuen Code von dem Server, für den die APK gebaut wurde (`TRACKALIZER_URL` beim
+Bauen). Wer diese Adresse, ihre HTTPS-Verbindung (etwa den Reverse Proxy) oder das Docker-Image
+des Servers kontrolliert, kann damit Code in der App ausführen und deine Anmeldung lesen.
+Installiere die App deshalb nur von deinem eigenen Server. Meldest du dich an einem anderen
+Server an als dem, von dem die App ihre Updates lädt, warnt sie vorher; ebenso warnt
+**Systemeinstellungen → Android-App** nach dem Hochladen einer APK, die für eine andere Adresse
+gebaut wurde.
