@@ -172,6 +172,40 @@ describe("oauth for MCP clients", () => {
     expect((await app.request("/api/oauth/token", form({ grant_type: "refresh_token", refresh_token: second.body.refresh_token, client_id: client.client_id }))).status).toBe(400);
   });
 
+  it("registers clients only while MCP is open to everyone and makes room by dropping the oldest unused one", async () => {
+    for (const access of ["off", "local"]) {
+      await app.request("/api/mcp/settings", session("PUT", { access }));
+      expect((await register()).status, access).toBe(403);
+    }
+    await app.request("/api/mcp/settings", session("PUT", { access: "any" }));
+    const first = (await register()).body.client_id;
+    for (let i = 1; i < 100; i++) expect((await register()).status).toBe(201);
+    // The 101st waits too; the oldest unused client is gone instead
+    expect((await register()).status).toBe(201);
+    const oldest = await app.request("/api/oauth/authorize?" + new URLSearchParams(query(first)), session());
+    expect(oldest.status).toBe(400);
+  });
+
+  it("answers a malformed Basic header with invalid_client", async () => {
+    // "%%%" (no colon) and "%:x" (a broken escape in the client id)
+    for (const basic of ["JSUl", "JTp4"]) {
+      const res = await app.request("/api/oauth/token", form({ grant_type: "authorization_code", code: "x" }, { authorization: `Basic ${basic}` }));
+      expect(res.status, basic).toBe(401);
+      expect(await res.json()).toMatchObject({ error: "invalid_client" });
+    }
+  });
+
+  it("ends the grant when a rotated refresh token comes back", async () => {
+    const { body: client } = await register();
+    const issued = await tokens(client.client_id, (await authorize(client.client_id)).searchParams.get("code")!);
+    const refresh = (token: string) => app.request("/api/oauth/token", form({ grant_type: "refresh_token", refresh_token: token, client_id: client.client_id }));
+    const renewed = (await (await refresh(issued.body.refresh_token)).json()) as { access_token: string; refresh_token: string };
+    // The old refresh token again: someone else has a copy, so the access ends for both
+    expect((await refresh(issued.body.refresh_token)).status).toBe(400);
+    expect((await refresh(renewed.refresh_token)).status).toBe(400);
+    expect((await mcp(renewed.access_token)).status).toBe(401);
+  });
+
   it("checks the secret of confidential clients and revokes on request", async () => {
     const { body: client } = await register({ client_name: "ChatGPT", redirect_uris: [REDIRECT], token_endpoint_auth_method: "client_secret_basic" });
     expect(client.client_secret).toBeTruthy();

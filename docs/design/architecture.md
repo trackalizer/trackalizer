@@ -292,22 +292,24 @@ income statements in `depots.md`. Shared by several areas:
   `/api/mcp` names the protected resource metadata (`WWW-Authenticate … resource_metadata=`;
   `/.well-known/oauth-protected-resource[/api/mcp]`, RFC 9728), which points to the
   authorization server metadata (`/.well-known/oauth-authorization-server`, RFC 8414; issuer =
-  `PUBLIC_URL` origin). Dynamic client registration `POST /api/oauth/register` (RFC 7591, open;
-  redirect URIs https, loopback http or an app scheme; `none`, `client_secret_post` or
-  `client_secret_basic`; clients nobody granted access to are dropped after a day, at most 100
-  wait). The consent page `/oauth/authorize` (web) asks the signed-in user and the rights, then
+  `PUBLIC_URL` origin). Dynamic client registration `POST /api/oauth/register` (RFC 7591, open
+  while MCP reachability is `any`, else 403 `access_denied`; redirect URIs https, loopback http or
+  an app scheme; `none`, `client_secret_post` or `client_secret_basic`, a malformed Basic header
+  is `invalid_client`; clients nobody granted access to are dropped after a day, at most 100
+  wait – a new one replaces the oldest). The consent page `/oauth/authorize` (web) asks the signed-in user and the rights, then
   `POST /api/oauth/authorize` returns the redirect with a code (5 minutes, single use, PKCE S256
   only, bound to client and redirect URI; `resource` must be the MCP endpoint, RFC 8707).
   `POST /api/oauth/token`: code → access token (`trk_oa_…`, 1 hour) and refresh token
-  (`trk_or_…`, 60 days, replaced on every use); `POST /api/oauth/revoke` (RFC 7009) ends the
+  (`trk_or_…`, 60 days, replaced on every use; the replaced one is kept as
+  `previousRefreshHash`, and presenting it again deletes the grant); `POST /api/oauth/revoke` (RFC 7009) ends the
   access. A grant is an `api_token` row with `clientId`, `expiresAt`, `refreshHash` (one per user
   and client; signing in again replaces its tokens), so it shows under Profile → API tokens,
   its rights can be changed and deleting it revokes it. Tables `oauth_client`, `oauth_code`.
   The apps call from the internet: MCP reachability has to be `any`.
 - **Reachability** (`app_setting` `mcp`, `GET/PUT /api/mcp/settings`): `off`, `local` (default)
   or `any`. Local = loopback, RFC 1918, link-local, CGNAT/Tailscale (100.64/10), IPv6 ULA and
-  link-local. The client address is the TCP peer; `X-Forwarded-For` counts only when the peer
-  itself is local (the reverse proxy), and then only its last entry (the one the proxy added).
+  link-local. The client address is `clientAddress` (see Auth: the TCP peer, or the last
+  `X-Forwarded-For` entry from a proxy; unknown counts as not local).
   An **allowlist** of fixed IPs/CIDR networks (e.g. the own static IP; `BlockList` from
   `node:net`) counts as local. Tokens of disabled accounts are refused. Errors `mcp_disabled`,
   `mcp_not_local` (403), `unauthorized` (401 with `WWW-Authenticate`), `mcp_blocked` (429 with

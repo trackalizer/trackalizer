@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { requireUser } from "../middleware.ts";
+import { loadMcpSettings } from "./mcp.ts";
 import {
   authorizationServerMetadata,
   decide,
@@ -46,6 +47,8 @@ export function oauthRoutes(db: Db, urls: OAuthUrls) {
       .use("/revoke", open)
       .post("/register", async (c) => {
         try {
+          // Only clients that may reach /api/mcp from anywhere need to register (claude.ai, ChatGPT)
+          if (loadMcpSettings(db).access !== "any") throw new OAuthError("access_denied", "MCP access is not open to everyone", 403);
           return c.json(registerClient(db, await c.req.json().catch(() => null)), 201);
         } catch (err) {
           return oauthError(c, err);

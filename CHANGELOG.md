@@ -57,6 +57,10 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   network now covers every spelling of a local address and holds for the connection itself;
   redirects are followed (at most 3) and checked again. Link-local addresses are refused for
   everyone.
+- **MCP sign-in for apps (OAuth):** new apps such as claude.ai or ChatGPT can only register
+  while MCP access is set to "from outside too"; when many unused registrations wait, the oldest
+  one makes room instead of new ones being refused. Using a refresh token that was already
+  replaced ends the app's access, so it has to sign in again.
 - **Accounts:** accounts created by an admin need a password of at least 12 characters too,
   and the last active admin can no longer be demoted, disabled or deleted.
 - **Passwords:** a password set by an admin signs the account out on every device, and the

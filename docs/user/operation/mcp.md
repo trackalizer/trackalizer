@@ -72,7 +72,7 @@ mehr. Geschriebene Werte bleiben und sind mit dem Namen des Tokens gekennzeichne
 Diese Apps brauchen keinen Token, sie melden sich selbst an:
 
 1. Ein Admin stellt MCP auf **Auch von außen (Internet)**, und Trackalizer muss aus dem Internet
-   erreichbar sein.
+   erreichbar sein. Vorher nimmt Trackalizer keine neuen Apps an.
 2. In claude.ai oder ChatGPT einen Connector mit der Adresse aus **Profil → API-Tokens** anlegen
    (Kasten „claude.ai, ChatGPT & Co.“).
 3. Die App schickt dich zu Trackalizer. Nach der Anmeldung zeigt **Zugriff freigeben**, welche App

@@ -11,7 +11,7 @@ import {
   type OAuthRequestDto,
   type TokenScope,
 } from "@trackalizer/shared";
-import { and, eq, gt, lt, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, notExists, sql } from "drizzle-orm";
 import { hashToken } from "./tokens.ts";
 
 /*
@@ -39,6 +39,7 @@ export type OAuthErrorCode =
   | "invalid_target"
   | "invalid_redirect_uri"
   | "invalid_client_metadata"
+  | "access_denied"
   | "temporarily_unavailable";
 
 export class OAuthError extends Error {
@@ -145,13 +146,15 @@ export function registerClient(db: Db, body: unknown, now = new Date()): Registe
   const rawName = typeof meta.client_name === "string" ? meta.client_name.trim() : "";
   const name = (rawName || new URL(uris[0] as string).hostname || "MCP client").slice(0, 100);
 
-  // Registering is open: clients nobody granted access to are dropped after a day, and only so many wait at once
+  // Registering is open: clients nobody granted access to are dropped after a day, and only so
+  // many wait at once – a new one replaces the oldest of them
   const unused = notExists(db.select({ id: apiToken.id }).from(apiToken).where(eq(apiToken.clientId, oauthClient.id)));
   db.delete(oauthClient)
     .where(and(unused, lt(oauthClient.createdAt, new Date(now.getTime() - UNUSED_CLIENT_HOURS * 3_600_000))))
     .run();
-  const waiting = db.select({ n: sql<number>`count(*)` }).from(oauthClient).where(unused).get()?.n ?? 0;
-  if (waiting >= MAX_UNUSED_CLIENTS) throw new OAuthError("temporarily_unavailable", "too many registrations", 429);
+  const waiting = db.select({ id: oauthClient.id }).from(oauthClient).where(unused).orderBy(asc(oauthClient.createdAt), asc(sql`rowid`)).all();
+  const surplus = waiting.slice(0, Math.max(0, waiting.length - MAX_UNUSED_CLIENTS + 1)).map((c) => c.id);
+  if (surplus.length) db.delete(oauthClient).where(inArray(oauthClient.id, surplus)).run();
 
   const id = randomUUID();
   const secret = method === "none" ? undefined : randomBytes(32).toString("base64url");
@@ -248,8 +251,12 @@ function authenticateClient(db: Db, form: Record<string, string>, basic: string 
     const decoded = Buffer.from(basic, "base64").toString();
     const at = decoded.indexOf(":");
     if (at < 0) throw new OAuthError("invalid_client", undefined, 401);
-    id = decodeURIComponent(decoded.slice(0, at));
-    secret = decodeURIComponent(decoded.slice(at + 1));
+    try {
+      id = decodeURIComponent(decoded.slice(0, at));
+      secret = decodeURIComponent(decoded.slice(at + 1));
+    } catch {
+      throw new OAuthError("invalid_client", "malformed Basic credentials", 401);
+    }
   }
   if (!id) throw new OAuthError("invalid_client", "client_id missing", 401);
   const client = clientOf(db, id);
@@ -322,9 +329,18 @@ export function exchange(db: Db, form: Record<string, string>, basic: string | u
       .from(apiToken)
       .where(and(eq(apiToken.refreshHash, hashToken(form.refresh_token)), eq(apiToken.clientId, client.id), gt(apiToken.refreshExpiresAt, now)))
       .get();
-    if (!row) throw new OAuthError("invalid_grant", "unknown or expired refresh token");
+    if (!row) {
+      // A refresh token that was already replaced: someone else holds a copy, so the grant ends
+      const reused = db
+        .select({ id: apiToken.id })
+        .from(apiToken)
+        .where(and(eq(apiToken.previousRefreshHash, hashToken(form.refresh_token)), eq(apiToken.clientId, client.id)))
+        .get();
+      if (reused) db.delete(apiToken).where(eq(apiToken.id, reused.id)).run();
+      throw new OAuthError("invalid_grant", "unknown or expired refresh token");
+    }
     const tokens = newTokens(now);
-    db.update(apiToken).set(tokens.values).where(eq(apiToken.id, row.id)).run();
+    db.update(apiToken).set({ ...tokens.values, previousRefreshHash: row.refreshHash }).where(eq(apiToken.id, row.id)).run();
     return respond(tokens.access, tokens.refresh, row.scope);
   }
 

@@ -71,7 +71,7 @@ are marked with the token's name.
 These apps need no token; they sign in themselves:
 
 1. An admin sets MCP to **From outside too (internet)**, and Trackalizer has to be reachable from the
-   internet.
+   internet. Before that, Trackalizer accepts no new apps.
 2. In claude.ai or ChatGPT add a connector with the address from **Profile → API tokens** (box
    "claude.ai, ChatGPT & co.").
 3. The app sends you to Trackalizer. After signing in, **Approve access** shows which app asks and the

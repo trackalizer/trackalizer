@@ -91,6 +91,8 @@ export const apiToken = sqliteTable(
     /** OAuth access: SHA-256 of the refresh token (replaced on every use) and its end. */
     refreshHash: text().unique(),
     refreshExpiresAt: integer({ mode: "timestamp_ms" }),
+    /** OAuth access: the refresh token replaced last; if it comes back, the grant is ended. */
+    previousRefreshHash: text().unique(),
     createdAt: integer({ mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch('subsec') * 1000)`),
