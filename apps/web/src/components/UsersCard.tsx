@@ -114,13 +114,20 @@ export function UsersCard() {
   );
 }
 
-/** New password for another account; its sessions stay, the old password stops working. */
+/**
+ * New password for another account: the server ends its sessions; its API tokens and OAuth
+ * grants go too unless unticked (an account someone else got into).
+ */
 function PasswordForm({ user, onDone }: { user: UserAdminDto; onDone: () => void }) {
   const { t } = useI18n();
   const u = t.users;
   const [password, setPassword] = useState("");
+  const [deleteTokens, setDeleteTokens] = useState(true);
   const save = useMutation({
-    mutationFn: () => unwrap(authClient.admin.setUserPassword({ userId: user.id, newPassword: password })),
+    mutationFn: async () => {
+      await unwrap(authClient.admin.setUserPassword({ userId: user.id, newPassword: password }));
+      if (deleteTokens) await api.deleteUserTokens(user.id);
+    },
     onSuccess: onDone,
   });
   function onSubmit(e: FormEvent) {
@@ -145,6 +152,10 @@ function PasswordForm({ user, onDone }: { user: UserAdminDto; onDone: () => void
       </div>
       <button className="btn-primary" disabled={save.isPending}>{t.common.save}</button>
       <button type="button" className="btn-secondary" onClick={onDone}>{t.common.cancel}</button>
+      <label className="flex w-full items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-brand-700" checked={deleteTokens} onChange={(e) => setDeleteTokens(e.target.checked)} />
+        {u.deleteTokens}
+      </label>
       {save.error && <p className="w-full text-sm text-red-600">{errorText(t, save.error)}</p>}
     </form>
   );

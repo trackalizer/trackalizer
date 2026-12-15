@@ -150,6 +150,17 @@ export function createAuth(
           }
           if (body) delete body.setupCode;
         }
+        // A changed password always ends the account's other sessions
+        if (ctx.path === "/change-password") {
+          return { context: { body: { ...(ctx.body as object), revokeOtherSessions: true } } };
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        // A password set by an admin ends all sessions of that account
+        if (ctx.path === "/admin/set-user-password" && !isAPIError(ctx.context.returned)) {
+          const userId = (ctx.body as { userId?: unknown } | undefined)?.userId;
+          if (typeof userId === "string") await ctx.context.internalAdapter.deleteUserSessions(userId);
+        }
       }),
     },
     databaseHooks: {

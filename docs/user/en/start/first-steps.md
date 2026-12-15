@@ -74,7 +74,9 @@ and pass the password on. The person can change it in their profile afterwards. 
 only its own data. Shared are the food data from Open Food Facts; the other accounts' own foods and
 dishes show with "by …" and can be used, but only their owner can change them.
 
-Here you can also set a new password or disable an account. Only admins see the system settings
+Here you can also set a new password or disable an account. A new password signs the account out
+on every device; with the box below it ticked (the default) its API tokens and connected AI apps
+are deleted as well, e.g. when someone else got into it. Only admins see the system settings
 (users, backup, app, connections, log).
 
 ## Next

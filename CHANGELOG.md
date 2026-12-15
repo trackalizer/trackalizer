@@ -57,6 +57,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   network now covers every spelling of a local address and holds for the connection itself;
   redirects are followed (at most 3) and checked again. Link-local addresses are refused for
   everyone.
+- **Passwords:** a password set by an admin signs the account out on every device, and the
+  admin can delete its API tokens and connected AI apps in the same step (ticked by default).
+  Changing your own password always signs out your other devices.
 - **Changes from other sites:** requests that change data with the session cookie are only
   accepted from Trackalizer's own address (`PUBLIC_URL`, `TRUSTED_ORIGINS`) or the Android app,
   for all routes, not just sign-in. The app sends its origin with every request.

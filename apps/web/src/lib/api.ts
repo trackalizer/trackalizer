@@ -281,6 +281,7 @@ export const api = {
   /** System → Users (admins). */
   users: () => request<UserAdminDto[]>("/users"),
   resetTwoFactor: (userId: string) => request<void>(`/users/${userId}/two-factor/reset`, { method: "POST" }),
+  deleteUserTokens: (userId: string) => request<void>(`/users/${userId}/tokens`, { method: "DELETE" }),
   signupStatus: () => request<{ open: boolean; origin: string }>("/signup"),
 
   aiSettings: () => request<AiSettingsDto>("/ai/settings"),

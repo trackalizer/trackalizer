@@ -1,4 +1,4 @@
-import { loginEvent, twoFactor, user } from "@trackalizer/db";
+import { apiToken, loginEvent, oauthCode, twoFactor, user } from "@trackalizer/db";
 import type { UserAdminDto } from "@trackalizer/shared";
 import { asc, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
@@ -12,6 +12,15 @@ import type { AppEnv } from "../types.ts";
  */
 export const userRoutes = new Hono<AppEnv>()
   .use(requireAdmin)
+  // After a new password: the account's API tokens, OAuth grants and pending OAuth codes go too
+  .delete("/:id/tokens", (c) => {
+    const db = c.get("db");
+    const id = c.req.param("id");
+    if (!db.select({ id: user.id }).from(user).where(eq(user.id, id)).get()) return c.json({ error: "not_found" }, 404);
+    db.delete(apiToken).where(eq(apiToken.userId, id)).run();
+    db.delete(oauthCode).where(eq(oauthCode.userId, id)).run();
+    return c.body(null, 204);
+  })
   // Two-factor authentication off for an account that lost its phone and backup codes
   .post("/:id/two-factor/reset", (c) => {
     const db = c.get("db");

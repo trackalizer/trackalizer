@@ -174,6 +174,10 @@ income statements in `depots.md`. Shared by several areas:
   the same time only one creates an account. Admins create
   further accounts (role `user`), disable/enable them (ban: sessions revoked, sign-in refused
   with `BANNED_USER`) and set new passwords under System → Users; impersonation is blocked.
+  A password set by an admin ends all sessions of the account (after hook on
+  `/admin/set-user-password`); `/change-password` always revokes the other sessions
+  (`revokeOtherSessions` forced in the before hook). `DELETE /api/users/:id/tokens` (admins)
+  deletes the account's API tokens, OAuth grants and pending OAuth codes.
   `requireAdmin` guards the instance settings: backups, APK upload/removal, MCP reachability,
   Polar client, `GET /api/users` (accounts with role, state, last sign-in; also in MCP
   `get_system_status`). `GET /api/signup` → `{ open, origin }`: whether the login page offers

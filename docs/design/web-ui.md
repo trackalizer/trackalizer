@@ -250,7 +250,8 @@ redirect, the query kept.
 The profile menu shows the entry only to admins; others get a hint on the page.
 
 - **Users** (`/system/users`): accounts with admin/disabled badge, creation date and last
-  sign-in; set password (inline form) and disable (asks first)/enable for other accounts;
+  sign-in; set password (inline form; ends the account's sessions, "also delete API tokens and
+  connected AI apps" ticked by default → `DELETE /api/users/:id/tokens`) and disable (asks first)/enable for other accounts;
   "Create account" (name, email, password ≥ 12 characters, role user).
 
 - **App** (`/system/app`): upload a new APK or remove it (downloading is under Profile → Android

@@ -59,6 +59,7 @@ export const en: Messages = {
     neverSignedIn: "never signed in",
     setPassword: "Set password",
     newPassword: (name: string) => `New password for ${name}`,
+    deleteTokens: "Also delete the account's API tokens and connected AI apps (MCP)",
     disable: "Disable",
     enable: "Enable",
     confirmDisable: (name: string) => `Disable ${name}? The account is signed out and cannot sign in until you enable it again. Its data stays.`,

@@ -81,7 +81,9 @@ sieht nur seine eigenen Daten. Gemeinsam genutzt werden die Lebensmitteldaten vo
 und eigene Lebensmittel und Gerichte der anderen sind mit „von …“ sichtbar und nutzbar, aber nur
 von ihrem Besitzer änderbar.
 
-Hier kannst du auch ein neues Passwort setzen oder ein Konto sperren. Die Systemeinstellungen
+Hier kannst du auch ein neues Passwort setzen oder ein Konto sperren. Ein neues Passwort meldet
+das Konto auf allen Geräten ab; mit dem Haken darunter (Standard) löschst du auch seine
+API-Tokens und verbundenen KI-Apps, etwa wenn jemand anderes Zugang hatte. Die Systemeinstellungen
 (Benutzer, Datensicherung, App, Anbindungen, Protokoll) sehen nur Admins.
 
 ## Als Nächstes

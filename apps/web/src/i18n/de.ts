@@ -60,6 +60,7 @@ export const de = {
     neverSignedIn: "noch nie angemeldet",
     setPassword: "Passwort setzen",
     newPassword: (name: string) => `Neues Passwort für ${name}`,
+    deleteTokens: "Auch die API-Tokens und verbundenen KI-Apps (MCP) des Kontos löschen",
     disable: "Sperren",
     enable: "Entsperren",
     confirmDisable: (name: string) => `${name} sperren? Das Konto wird abgemeldet und kann sich nicht mehr anmelden, bis du es entsperrst. Die Daten bleiben erhalten.`,

@@ -467,6 +467,44 @@ describe("api", () => {
     expect(await (await post("/api/auth/sign-in/email", { email: "me@example.com", password })).json()).not.toHaveProperty("twoFactorRedirect");
   });
 
+  it("ends the account's sessions when a password is set or changed; admins can delete its tokens", async () => {
+    const origin = "http://localhost:3000";
+    const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
+    const adminHeaders = { cookie: cookieOf(await signUp(app, "admin@example.com")), "content-type": "application/json", origin };
+    const post = (path: string, body: unknown, headers: Record<string, string> = adminHeaders) =>
+      app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+    const signIn = async (password: string) => {
+      const res = await post("/api/auth/sign-in/email", { email: "user@example.com", password }, { "content-type": "application/json", origin });
+      expect(res.status).toBe(200);
+      return { cookie: cookieOf(res), "content-type": "application/json", origin };
+    };
+    const status = async (headers: Record<string, string>) => (await app.request("/api/measurements", { headers })).status;
+    const created = await post("/api/auth/admin/create-user", { email: "user@example.com", password: "another-secure-password", name: "User" });
+    const userId = ((await created.json()) as { user: { id: string } }).user.id;
+
+    // The admin sets a new password: the account's sessions end
+    const before = await signIn("another-secure-password");
+    expect((await post("/api/auth/admin/set-user-password", { userId, newPassword: "a-brand-new-password" })).status).toBe(200);
+    expect(await status(before)).toBe(401);
+
+    // The user changes the password without asking for it: the other sessions end anyway, the
+    // current one goes on with the new cookie
+    const phone = await signIn("a-brand-new-password");
+    const laptop = await signIn("a-brand-new-password");
+    const changed = await post("/api/auth/change-password", { currentPassword: "a-brand-new-password", newPassword: "yet-another-password" }, laptop);
+    expect(changed.status).toBe(200);
+    expect(await status(phone)).toBe(401);
+    const current = changed.headers.get("set-cookie") ? { ...laptop, cookie: cookieOf(changed) } : laptop;
+    expect(await status(current)).toBe(200);
+
+    // API tokens and OAuth grants of the account: only admins delete them
+    expect((await post("/api/tokens", { name: "Laptop", scope: "read" }, current)).status).toBe(201);
+    const removeTokens = (headers: Record<string, string>) => app.request(`/api/users/${userId}/tokens`, { method: "DELETE", headers });
+    expect((await removeTokens(current)).status).toBe(403);
+    expect((await removeTokens(adminHeaders)).status).toBe(204);
+    expect(await (await app.request("/api/tokens", { headers: current })).json()).toEqual([]);
+  });
+
   it("makes the first account admin; admins manage further accounts and the system", async () => {
     const origin = "http://localhost:3000";
     const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
