@@ -143,7 +143,16 @@ income statements in `depots.md`. Shared by several areas:
   full-text search (`query`), correspondent and document type by part of their name,
   `created__gte`/`created__lt`, names of correspondents, types and tags resolved; one document
   with its whole OCR text (`content`) – Paperless has already run OCR, so no PDF parsing is
-  needed. MCP `get_paperless_documents`.
+  needed. MCP `get_paperless_documents`. The address is origin plus optional path (no query,
+  fragment or user info); requests go through `safeFetch` (below): admins may use addresses in
+  the local network, other accounts public addresses only (`paperless_address_not_allowed`, 422).
+- **Outbound requests to addresses users enter** (`safeFetch` in `apps/server/src/network.ts`):
+  http/https only; the host is resolved once, every address checked (`isPublicAddress`: no
+  loopback, private, link-local, CGNAT, unspecified, multicast or other special-purpose networks,
+  IPv4 inside IPv6 unwrapped; link-local is refused even where the local network is allowed) and
+  the connection pinned to the checked address (undici `Agent` with its own `lookup`); redirects
+  are followed by hand (at most 3, each checked again) and the body is capped while it is read
+  (`limitBody`). `isLocalAddress` stays the inbound check (`X-Forwarded-For`, MCP access).
 
 ## Auth and secret
 

@@ -5,12 +5,12 @@ import { z } from "zod";
  * (optionally only documents with a release tag), to find documents (e.g. bank statements) and read their OCR text.
  */
 export const paperlessSettingsInputSchema = z.object({
-  /** Base address of the instance, e.g. https://paperless.example.org (no /api). */
+  /** Base address of the instance, e.g. https://paperless.example.org (no /api): origin and an optional path, no query, fragment or user info. */
   url: z
     .string()
     .trim()
     .max(300)
-    .regex(/^https?:\/\/[^\s/]+/i, { message: "invalid_input" })
+    .regex(/^https?:\/\/[^\s/?#@\\]+(\/[^\s?#\\]*)?$/i, { message: "invalid_input" })
     .transform((u) => u.replace(/\/+$/, "").replace(/\/api$/i, ""))
     .nullable(),
   /** New token; undefined keeps the stored one, null removes it. */

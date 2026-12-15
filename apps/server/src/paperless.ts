@@ -1,16 +1,25 @@
-import { userSetting, type Db } from "@trackalizer/db";
+import { user, userSetting, type Db } from "@trackalizer/db";
 import type { PaperlessDocumentDto, PaperlessDocumentsDto, PaperlessSettingsDto, PaperlessTestDto, paperlessQuerySchema, paperlessSettingsInputSchema } from "@trackalizer/shared";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
+import { OutboundError, safeFetch } from "./network.ts";
 import type { SecretBox } from "./secrets.ts";
 
 const KEY = "paperless";
 const TIMEOUT_MS = 20_000;
+/** Upper limit for an API answer (JSON). */
+const MAX_JSON_BYTES = 50 * 1024 * 1024;
 
 type Fetch = typeof fetch;
 type Stored = { url: string | null; token?: string; tag: string | null };
 
-export type PaperlessErrorCode = "paperless_not_configured" | "paperless_invalid_token" | "paperless_unreachable" | "paperless_tag_not_found" | "not_found";
+export type PaperlessErrorCode =
+  | "paperless_not_configured"
+  | "paperless_invalid_token"
+  | "paperless_unreachable"
+  | "paperless_tag_not_found"
+  | "paperless_address_not_allowed"
+  | "not_found";
 
 export class PaperlessError extends Error {
   code: PaperlessErrorCode;
@@ -45,9 +54,10 @@ const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_40
 export class PaperlessService {
   #db: Db;
   #secrets: SecretBox;
-  #fetch: Fetch;
+  /** Injected in tests; otherwise a connection pinned to the checked address. */
+  #fetch: Fetch | undefined;
 
-  constructor(db: Db, secrets: SecretBox, fetchImpl: Fetch = fetch) {
+  constructor(db: Db, secrets: SecretBox, fetchImpl?: Fetch) {
     this.#db = db;
     this.#secrets = secrets;
     this.#fetch = fetchImpl;
@@ -94,16 +104,26 @@ export class PaperlessService {
     }
   }
 
-  async #request(userId: string, path: string, params: Record<string, string | number | undefined> = {}): Promise<Response> {
+  /**
+   * GET on the user's Paperless; admins may use an address in the local network, other accounts
+   * public addresses only (no probing of the home network).
+   */
+  async #request(userId: string, path: string, params: Record<string, string | number | undefined> = {}, maxBytes = MAX_JSON_BYTES): Promise<Response> {
     const stored = this.#load(userId);
     const token = stored.token ? this.#secrets.decrypt(stored.token) : null;
     if (!stored.url || !token) throw new PaperlessError("paperless_not_configured");
     const url = new URL(`${stored.url}/api${path}`);
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
+    const admin = this.#db.select({ role: user.role }).from(user).where(eq(user.id, userId)).get()?.role === "admin";
     let res: Response;
     try {
-      res = await this.#fetch(url, { headers: { Authorization: `Token ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    } catch {
+      res = await safeFetch(
+        url,
+        { headers: { Authorization: `Token ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) },
+        { allow: admin ? "local" : "public", maxBytes, fetch: this.#fetch },
+      );
+    } catch (err) {
+      if (err instanceof OutboundError && err.code === "address_not_allowed") throw new PaperlessError("paperless_address_not_allowed");
       throw new PaperlessError("paperless_unreachable");
     }
     if (res.status === 401 || res.status === 403) throw new PaperlessError("paperless_invalid_token");

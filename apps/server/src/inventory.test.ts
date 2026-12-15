@@ -17,6 +17,9 @@ afterEach(() => {
   clock.day = null;
 });
 
+// Host names of the fake Paperless resolve to a documentation address (no DNS in tests)
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "203.0.113.10", family: 4 }] }));
+
 const env = loadEnv({
   WEB_DIST: "/nonexistent",
   DATABASE_PATH: ":memory:",
