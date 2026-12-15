@@ -22,7 +22,8 @@ The app is not in the Play Store. Your server offers it for download itself.
 
 If **Profile → Android app** shows no app yet, an admin has to build it first and upload it under
 **System settings → Android app**. How to build the APK is described in the repository in
-`deploy/README.md`, section "Android app".
+`deploy/README.md`, section "Android app". The APK has to be signed with your own release key:
+without it the build stops, and the server refuses an APK signed with the public debug key.
 
 ## Lock
 

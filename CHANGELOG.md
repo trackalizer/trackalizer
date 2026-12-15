@@ -10,6 +10,13 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **Android app signing:** a release build of the app now requires your own signing key and stops
+  with an error without it. Uploading an APK under System → App only accepts the Trackalizer
+  package (`app.trackalizer`) and refuses an APK signed with the public debug key of the Expo
+  template; such a key is never linked to the domain for passkeys or app links.
+
 ### Fixed
 
 - **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`
@@ -18,6 +25,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Upgrade notes
 
+- Android app: building a release APK now needs the four `TRACKALIZER_*` signing properties
+  (see `deploy/README.md`, section "Android app"). If the uploaded APK was signed with the debug
+  key, build it with your own key and upload it again; passkeys in the app work only after that.
 - Backups are now first written next to the database before they are copied to `/backups`, so
   `/data` needs free space of about the database size.
 

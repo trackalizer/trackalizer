@@ -38,12 +38,32 @@ function apkVersion(data: Uint8Array): { version: string | null; versionCode: nu
   }
 }
 
+/** The only package the server accepts and links to this domain. */
+export const APP_PACKAGE = "app.trackalizer";
+
+/**
+ * SHA-256 of the "Android Debug" certificate in the debug.keystore that ships with the
+ * Expo/React Native template. Its key is public, so an APK signed with it is never accepted.
+ */
+const TEMPLATE_DEBUG_CERT_SHA256 = "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C";
+
+export function isTemplateDebugCert(certSha256: string | null): boolean {
+  return certSha256?.toUpperCase() === TEMPLATE_DEBUG_CERT_SHA256;
+}
+
+/** Why an uploaded APK is refused, or null if it is acceptable. */
+export function apkUploadError(apk: { packageName: string | null; certSha256: string | null }): "apk_wrong_package" | "apk_debug_signed" | null {
+  if (apk.packageName !== APP_PACKAGE) return "apk_wrong_package";
+  if (isTemplateDebugCert(apk.certSha256)) return "apk_debug_signed";
+  return null;
+}
+
 /**
  * The origin an Android app reports in a passkey sign-in: "android:apk-key-hash:" plus the
  * SHA-256 of its signing certificate, base64url without padding. Null without a certificate.
  */
 export function androidPasskeyOrigin(certSha256: string | null): string | null {
-  if (!certSha256) return null;
+  if (!certSha256 || isTemplateDebugCert(certSha256)) return null;
   return `android:apk-key-hash:${Buffer.from(certSha256.replaceAll(":", ""), "hex").toString("base64url")}`;
 }
 
@@ -141,10 +161,16 @@ export class AndroidAppService {
     }
   }
 
-  /** Stores a new APK; false if the data is not an APK (ZIP archive). */
-  async save(data: Uint8Array): Promise<AndroidAppDto | null> {
+  /**
+   * Stores a new APK. Refuses data that is not an APK (ZIP archive), another package than
+   * Trackalizer's and an APK signed with the public template debug key.
+   */
+  async save(data: Uint8Array): Promise<AndroidAppDto | { error: "invalid_apk" | "apk_wrong_package" | "apk_debug_signed" }> {
     // An APK is a ZIP file: local file header "PK\x03\x04"
-    if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b || data[2] !== 0x03 || data[3] !== 0x04) return null;
+    if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b || data[2] !== 0x03 || data[3] !== 0x04) return { error: "invalid_apk" };
+    const read = { ...apkVersion(data), certSha256: apkCertSha256(data) };
+    const error = apkUploadError(read);
+    if (error) return { error };
     await mkdir(this.#dir, { recursive: true });
     const tmp = join(this.#dir, `.upload-${randomUUID()}`);
     try {
@@ -156,8 +182,7 @@ export class AndroidAppService {
     const meta: Meta = {
       uploadedAt: new Date().toISOString(),
       sha256: createHash("sha256").update(data).digest("hex"),
-      ...apkVersion(data),
-      certSha256: apkCertSha256(data),
+      ...read,
     };
     await writeFile(join(this.#dir, META), JSON.stringify(meta));
     return this.info();

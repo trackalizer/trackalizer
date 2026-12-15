@@ -2441,6 +2441,8 @@ export const en: Messages = {
   },
   errors: {
     invalidApk: "This is not an APK file",
+    apkWrongPackage: "This is not the Trackalizer app (package app.trackalizer)",
+    apkDebugSigned: "The APK is signed with the public debug key. Build it with your own release key (see the Android app guide).",
     fileTooLarge: "The file is too large",
     ai: {
       ai_not_configured: "AI is not set up – see Profile → AI.",

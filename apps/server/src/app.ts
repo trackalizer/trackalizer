@@ -22,7 +22,7 @@ import { paperlessRoutes } from "./routes/paperless.ts";
 import { backupRoutes } from "./routes/backups.ts";
 import { jobRoutes } from "./routes/jobs.ts";
 import { androidRoutes } from "./routes/android.ts";
-import { AndroidAppService, androidPasskeyOrigin } from "./android.ts";
+import { AndroidAppService, androidPasskeyOrigin, isTemplateDebugCert } from "./android.ts";
 import { updateRoutes } from "./routes/updates.ts";
 import { AppUpdateService } from "./updates.ts";
 import { diaryRoutes } from "./routes/diary.ts";
@@ -179,7 +179,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   // this domain's passkeys. Android fetches it from https://<domain>/.well-known/assetlinks.json.
   app.get("/.well-known/assetlinks.json", async (c) => {
     const info = await android.info();
-    if (!info.packageName || !info.certSha256) return c.json([]);
+    if (!info.packageName || !info.certSha256 || isTemplateDebugCert(info.certSha256)) return c.json([]);
     return c.json([
       {
         relation: ["delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls"],

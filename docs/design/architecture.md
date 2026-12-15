@@ -61,7 +61,10 @@ build of their own; Metro (app) and Vite (web) bundle them directly, also with `
 - Texts in `apps/mobile/src/i18n` (German/English by device language), same error codes as the
   web app.
 - Release signing via the config plugin `plugins/with-release-signing.js`; key and passwords
-  only in `~/.gradle/gradle.properties` (see `deploy/README.md`).
+  only in `~/.gradle/gradle.properties` (see `deploy/README.md`). Without them a release build
+  fails (opt-in for a local test build: `-PtrackalizerAllowDebugSigning`). The APK upload accepts
+  only the package `app.trackalizer` and refuses an APK signed with the public debug key of the
+  Expo template; that key never reaches `assetlinks.json` or the passkey origins.
 - **Updates, two kinds:**
   - *Code updates* (JavaScript, expo-updates): the Docker build runs
     `apps/mobile/scripts/export-update.mjs`, the image carries the export (`UPDATES_PATH`), and

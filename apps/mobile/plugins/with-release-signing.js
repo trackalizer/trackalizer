@@ -1,7 +1,10 @@
 // Signs release builds with the key named in ~/.gradle/gradle.properties (never in the repo):
 //   TRACKALIZER_STORE_FILE, TRACKALIZER_STORE_PASSWORD, TRACKALIZER_KEY_ALIAS, TRACKALIZER_KEY_PASSWORD
-// Without these properties the release build falls back to the debug key.
+// Without them the release build fails, since the debug key is public; for a local test build
+// signed with the debug key pass -PtrackalizerAllowDebugSigning (the server refuses such an APK).
 const { withAppBuildGradle } = require("expo/config-plugins");
+
+const PROPERTIES = "TRACKALIZER_STORE_FILE, TRACKALIZER_STORE_PASSWORD, TRACKALIZER_KEY_ALIAS, TRACKALIZER_KEY_PASSWORD";
 
 const SIGNING = `
         release {
@@ -10,6 +13,12 @@ const SIGNING = `
                 storePassword TRACKALIZER_STORE_PASSWORD
                 keyAlias TRACKALIZER_KEY_ALIAS
                 keyPassword TRACKALIZER_KEY_PASSWORD
+            } else if (!project.hasProperty('trackalizerAllowDebugSigning')) {
+                gradle.taskGraph.whenReady { graph ->
+                    if (graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') }) {
+                        throw new GradleException("Release builds need your own signing key: set ${PROPERTIES} in ~/.gradle/gradle.properties (see deploy/README.md). For a local test build signed with the public debug key pass -PtrackalizerAllowDebugSigning.")
+                    }
+                }
             }
         }`;
 

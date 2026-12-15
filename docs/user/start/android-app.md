@@ -23,7 +23,9 @@ Die App gibt es nicht im Play Store. Dein Server bietet sie selbst zum Download 
 
 Steht unter **Profil → Android-App** noch keine App, muss ein Admin sie zuerst bauen und unter
 **Systemeinstellungen → Android-App** hochladen. Wie man die APK baut, steht im Repository in
-`deploy/README.md`, Abschnitt „Android app“.
+`deploy/README.md`, Abschnitt „Android app“. Die APK muss mit einem eigenen Release-Schlüssel
+signiert sein: Ohne ihn bricht der Build ab, und der Server nimmt keine APK an, die mit dem
+öffentlichen Debug-Schlüssel signiert ist.
 
 ## Sperre
 

@@ -198,7 +198,7 @@ describe("api", () => {
     expect((await app.request("/api/android/download", { headers: { cookie } })).status).toBe(404);
     expect((await upload(new TextEncoder().encode("not an apk"))).status).toBe(400);
 
-    const apk = zip("assets/app.config", JSON.stringify({ version: "0.2.0", android: { versionCode: 42 } }));
+    const apk = zip("assets/app.config", JSON.stringify({ version: "0.2.0", android: { versionCode: 42, package: "app.trackalizer" } }));
     expect((await upload(apk)).status).toBe(200);
     expect(await info()).toMatchObject({
       available: true,
@@ -219,19 +219,33 @@ describe("api", () => {
     // Signed: package and certificate fingerprint link the app to this domain
     const cert = Buffer.from("a stand-in for a DER certificate");
     const fingerprint = createHash("sha256").update(cert).digest("hex").toUpperCase().match(/../g)!.join(":");
-    const signed = zip("assets/app.config", JSON.stringify({ version: "0.4.0", android: { versionCode: 50, package: "org.example.tracker" } }), cert);
+    const signed = zip("assets/app.config", JSON.stringify({ version: "0.4.0", android: { versionCode: 50, package: "app.trackalizer" } }), cert);
     expect((await upload(signed)).status).toBe(200);
-    expect(await info()).toMatchObject({ packageName: "org.example.tracker", certSha256: fingerprint });
+    expect(await info()).toMatchObject({ packageName: "app.trackalizer", certSha256: fingerprint });
     expect(await (await app.request("/.well-known/assetlinks.json")).json()).toEqual([
       {
         relation: ["delegate_permission/common.get_login_creds", "delegate_permission/common.handle_all_urls"],
-        target: { namespace: "android_app", package_name: "org.example.tracker", sha256_cert_fingerprints: [fingerprint] },
+        target: { namespace: "android_app", package_name: "app.trackalizer", sha256_cert_fingerprints: [fingerprint] },
       },
     ]);
     expect(androidPasskeyOrigin(fingerprint)).toBe(`android:apk-key-hash:${createHash("sha256").update(cert).digest("base64url")}`);
 
     expect((await app.request("/api/android", { method: "DELETE", headers: { cookie } })).status).toBe(204);
     expect((await info()).available).toBe(false);
+  });
+
+  it("only accepts an APK of the Trackalizer package", async () => {
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const upload = (body: Uint8Array) =>
+      app.request("/api/android", { method: "PUT", headers: { cookie, "content-type": "application/octet-stream" }, body });
+    const cert = Buffer.from("a stand-in for a DER certificate");
+    for (const android of [{ versionCode: 1, package: "org.example.tracker" }, { versionCode: 1 }]) {
+      const res = await upload(zip("assets/app.config", JSON.stringify({ version: "0.4.0", android }), cert));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "apk_wrong_package" });
+    }
+    expect(((await (await app.request("/api/android", { headers: { cookie } })).json()) as AndroidAppDto).available).toBe(false);
   });
 
   it("rejects unauthenticated access to measurements", async () => {

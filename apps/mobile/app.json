@@ -3,7 +3,7 @@
     "name": "Trackalizer",
     "slug": "trackalizer",
     "scheme": "trackalizer",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
