@@ -54,7 +54,8 @@ function leavesAdmins(path: string, body: Record<string, unknown> | undefined): 
   if (path === "/admin/set-role") return !isAdmin(body?.role);
   if (path === "/admin/update-user") {
     const data = body?.data as Record<string, unknown> | undefined;
-    return (!!data && "role" in data && !isAdmin(data.role)) || data?.banned === true;
+    // The database stores any truthy value as banned (1, "true", even "false")
+    return (!!data && "role" in data && !isAdmin(data.role)) || !!data?.banned;
   }
   return false;
 }

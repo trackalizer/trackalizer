@@ -542,6 +542,27 @@ describe("api", () => {
     expect((await post("/api/auth/admin/set-role", { userId: adminId, role: "user" })).status).toBe(200);
   });
 
+  it("keeps the last admin active whatever value disables the account", async () => {
+    const origin = "http://localhost:3000";
+    const signedUp = await signUp(app, "admin@example.com");
+    const adminId = ((await signedUp.clone().json()) as { user: { id: string } }).user.id;
+    const admin = { cookie: signedUp.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json", origin };
+    const post = (path: string, body: unknown) => app.request(path, { method: "POST", headers: admin, body: JSON.stringify(body) });
+    const answer = async (res: Response) => [res.status, ((await res.json()) as { code?: string }).code];
+    const active = async () => ((await (await app.request("/api/users", { headers: admin })).json()) as UserAdminDto[])[0]!.banned === false;
+
+    for (const banned of [true, 1, "true", "false"]) {
+      expect(await answer(await post("/api/auth/admin/update-user", { userId: adminId, data: { banned } })), String(banned)).toEqual([400, "LAST_ADMIN"]);
+      expect(await active(), String(banned)).toBe(true);
+    }
+    for (const role of [5, { 0: "admin" }, null]) {
+      expect(await answer(await post("/api/auth/admin/update-user", { userId: adminId, data: { role } })), JSON.stringify(role)).toEqual([400, "LAST_ADMIN"]);
+    }
+    // With a second admin the same request goes through
+    expect((await post("/api/auth/admin/create-user", { email: "second@example.com", password: "another-secure-password", name: "Second", role: "admin" })).status).toBe(200);
+    expect((await post("/api/auth/admin/update-user", { userId: adminId, data: { banned: 1 } })).status).toBe(200);
+  });
+
   it("makes the first account admin; admins manage further accounts and the system", async () => {
     const origin = "http://localhost:3000";
     const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;

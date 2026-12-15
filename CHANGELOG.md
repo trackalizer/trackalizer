@@ -86,7 +86,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   one makes room instead of new ones being refused. Using a refresh token that was already
   replaced ends the app's access, so it has to sign in again.
 - **Accounts:** accounts created by an admin need a password of at least 12 characters too,
-  and the last active admin can no longer be demoted, disabled or deleted.
+  and the last active admin can no longer be demoted, disabled or deleted, however the request
+  spells it.
 - **Passwords:** a password set by an admin signs the account out on every device, and the
   admin can delete its API tokens and connected AI apps in the same step (ticked by default).
   Changing your own password always signs out your other devices.

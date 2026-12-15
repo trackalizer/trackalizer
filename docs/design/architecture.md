@@ -182,7 +182,8 @@ income statements in `depots.md`. Shared by several areas:
   deletes the account's API tokens, OAuth grants and pending OAuth codes.
   `/admin/create-user` applies the 12-character minimum too (`PASSWORD_TOO_SHORT`), and
   set-role, update-user, ban-user and remove-user are refused when they would leave no active
-  (unbanned) admin (`LAST_ADMIN`, 400).
+  (unbanned) admin (`LAST_ADMIN`, 400); for update-user, any truthy `banned` and any `role`
+  that is not a name or list containing `admin` count as leaving.
   `requireAdmin` guards the instance settings: backups, APK upload/removal, MCP reachability,
   Polar client, `GET /api/users` (accounts with role, state, last sign-in; also in MCP
   `get_system_status`). `GET /api/signup` → `{ open, origin }`: whether the login page offers
