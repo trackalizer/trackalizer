@@ -81,8 +81,8 @@ export function mcpEndpoint(db: Db, urls: OAuthUrls, get: (path: string, auth: T
     const { access, allowlist } = loadMcpSettings(db);
     const ip = clientAddress(c);
     const userAgent = c.req.header("user-agent") ?? null;
-    const body = c.req.method === "POST" ? await c.req.raw.clone().json().catch(() => null) : null;
-    const request = describeRequest(c.req.method, body);
+    // Refused requests are logged with the HTTP method only; the body is read once the token is known
+    let request: ReturnType<typeof describeRequest> = describeRequest(c.req.method, null);
     const log = (outcome: McpLogOutcome, status: number, auth?: TokenAuth) =>
       writeMcpLog(db, {
         ...request,
@@ -121,6 +121,7 @@ export function mcpEndpoint(db: Db, urls: OAuthUrls, get: (path: string, auth: T
       c.header("WWW-Authenticate", token ? `${challenge}, error="invalid_token"` : challenge);
       return c.json({ error: "unauthorized" }, 401);
     }
+    if (c.req.method === "POST") request = describeRequest(c.req.method, await c.req.raw.clone().json().catch(() => null));
     const res = await handler.fetch(c.req.raw, {
       authInfo: { token: token!, clientId: auth.tokenId, scopes: [auth.scope], extra: { auth } },
     });

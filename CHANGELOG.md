@@ -10,6 +10,13 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **Request size limits:** the server now refuses request bodies above 15 MB (1 MB for sign-in,
+  OAuth and the MCP endpoint) with 413 before reading them. The APK upload (200 MB) and the
+  MyFitnessPal import (30 MB) keep their limits. The MCP log shows only the HTTP method for
+  refused requests.
+
 ### Fixed
 
 - **Backups on a network share:** an unreachable share (e.g. a NAS reboot with an NFS `hard`

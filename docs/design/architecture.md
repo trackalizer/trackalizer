@@ -130,6 +130,11 @@ income statements in `depots.md`. Shared by several areas:
   Polar client, `GET /api/users` (accounts with role, state, last sign-in; also in MCP
   `get_system_status`). `GET /api/signup` → `{ open, origin }`: whether the login page offers
   sign-up, and the `PUBLIC_URL` origin, so the page warns when opened under another address.
+- **Request body limits** (`hono/body-limit`, `apps/server/src/app.ts`, before any handler reads
+  the body): 1 MB for the public endpoints `/api/auth/*`, `/api/oauth/*` and `/api/mcp`, 15 MB
+  for everything else (the largest JSON body is a 10 MB base64 PDF); the APK upload (200 MB) and
+  the MyFitnessPal import (30 MB) set their own limits on the route. Larger bodies get 413
+  `file_too_large`.
 - **Two-factor sign-in** (Better Auth two-factor plugin, `two_factor` table, issuer
   "Trackalizer"): optional per account under Profile → Security; a password sign-in then answers
   `twoFactorRedirect` and needs an authenticator code (TOTP) or a backup code
@@ -250,7 +255,8 @@ income statements in `depots.md`. Shared by several areas:
   `Retry-After`).
 - **Log and block** (`mcp_log`, `apps/server/src/mcpLog.ts`): every request – time, token (name
   kept after deletion), user, IP, user agent, JSON-RPC method, tool with arguments (JSON, cut to
-  300 characters), outcome (`ok`, `error`, `unauthorized` = unknown token, `no_token`, `expired`
+  300 characters; the body is only read once the token is accepted, so refused requests show the
+  HTTP method only), outcome (`ok`, `error`, `unauthorized` = unknown token, `no_token`, `expired`
   = an OAuth access token to be renewed, `not_local`, `disabled`, `blocked`),
   HTTP status, duration; kept 90 days (`MCP_LOG_DAYS`). An address that is neither local nor
   allowlisted and sends 10 unknown tokens (not missing or expired ones) within 60 minutes is refused for 60 minutes after the

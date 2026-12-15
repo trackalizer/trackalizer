@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -232,6 +232,29 @@ describe("api", () => {
 
     expect((await app.request("/api/android", { method: "DELETE", headers: { cookie } })).status).toBe(204);
     expect((await info()).available).toBe(false);
+  });
+
+  it("refuses oversized bodies before reading them, but keeps the large uploads", async () => {
+    const big = (bytes: number) => JSON.stringify({ email: "a@example.com", padding: "x".repeat(bytes) });
+    const post = (path: string, body: string, headers: Record<string, string> = {}, method = "POST") =>
+      app.request(path, { method, headers: { "content-type": "application/json", origin: "http://localhost:3000", ...headers }, body });
+    // Public endpoints: a small limit, without credentials
+    for (const path of ["/api/oauth/register", "/api/mcp", "/api/auth/sign-in/email"]) {
+      const res = await post(path, big(2 * 1024 * 1024));
+      expect(res.status, path).toBe(413);
+      expect(await res.json()).toEqual({ error: "file_too_large" });
+    }
+    const res = await signUp(app, "me@example.com");
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    // Signed-in JSON routes: the default limit
+    expect((await post("/api/goals", big(16 * 1024 * 1024), { cookie }, "PUT")).status).toBe(413);
+    // The two upload routes keep their own, larger limits
+    const apk = zip("assets/app.config", randomBytes(18 * 1024 * 1024).toString("base64"));
+    expect(apk.length).toBeGreaterThan(16 * 1024 * 1024);
+    const upload = await app.request("/api/android", { method: "PUT", headers: { cookie, "content-type": "application/octet-stream" }, body: apk });
+    expect(upload.status).toBe(200);
+    const mfp = await app.request("/api/import/mfp?dryRun=true", { method: "POST", headers: { cookie }, body: new Uint8Array(20 * 1024 * 1024) });
+    expect(mfp.status).toBe(400);
   });
 
   it("rejects unauthenticated access to measurements", async () => {
