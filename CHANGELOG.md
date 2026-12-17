@@ -22,7 +22,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   belongs to it with its own amount. A planned price (a cheaper first year, an announced raise)
   shows on the card, counts into the yearly cost and takes over on its day. A contract's bookings and
   prices open in dialogs from its card. The fixed cost tiles open a breakdown by kind (ring and list,
-  per month or year) with the share of income that goes into fixed costs. Suggestions without a SEPA mandate always get an
+  per month or year) with the share of income that goes into fixed costs. Kinds "Housing" and
+  "Taxes & levies" (guessed from the rent and taxes categories). Suggestions without a SEPA mandate always get an
   amount range, so older payments to the same counterparty stay out. A booking can start a new
   contract ("New contract from this booking", the form filled from it). MCP tool `get_contracts`.
 

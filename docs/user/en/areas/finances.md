@@ -174,8 +174,9 @@ history at each month's end over 12 or 24 months.
 
 ## Contracts
 
-The **Contracts** tab collects running contracts with outgoing money: insurance, phone and
-internet, energy, subscriptions, memberships, donations, loans. At the top are the fixed costs per
+The **Contracts** tab collects running contracts with outgoing money: housing (rent), insurance,
+phone and internet, energy, subscriptions, memberships, donations, loans, taxes and levies (vehicle
+tax, dog tax, broadcasting fee). At the top are the fixed costs per
 month and year, the number of running contracts and the next cancellation deadline. Clicking the
 fixed costs opens the **breakdown**: a ring and a list by kind with the contracts below (clicking
 one scrolls to its card), per month or per year (the next 12 months, planned prices included),

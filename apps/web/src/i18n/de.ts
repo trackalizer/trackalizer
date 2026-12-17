@@ -1201,6 +1201,7 @@ export const de = {
       edit: "Vertrag bearbeiten",
       none: "Noch keine Verträge. Übernimm einen Vorschlag oder lege einen von Hand an.",
       kinds: {
+        housing: "Wohnen",
         insurance: "Versicherung",
         telecom: "Telefon & Internet",
         energy: "Energie",
@@ -1208,6 +1209,7 @@ export const de = {
         membership: "Mitgliedschaft",
         donation: "Spende",
         loan: "Kredit",
+        tax: "Steuern & Abgaben",
         other: "Sonstiges",
       } satisfies Record<ContractKind, string>,
       intervals: { 1: "monatlich", 3: "vierteljährlich", 6: "halbjährlich", 12: "jährlich", 0: "unregelmäßig" } satisfies Record<ContractInterval, string>,

@@ -8,7 +8,7 @@ import { addMonths } from "./vehicles.ts";
  * recurring bookings and kept as records of their own. Amounts are positive cents per interval.
  */
 
-export const CONTRACT_KINDS = ["insurance", "telecom", "energy", "subscription", "membership", "donation", "loan", "other"] as const;
+export const CONTRACT_KINDS = ["housing", "insurance", "telecom", "energy", "subscription", "membership", "donation", "loan", "tax", "other"] as const;
 export type ContractKind = (typeof CONTRACT_KINDS)[number];
 /** Months between payments; 0 = irregular. */
 export const CONTRACT_INTERVALS = [1, 3, 6, 12, 0] as const;

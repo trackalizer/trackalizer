@@ -32,6 +32,7 @@ import { BookingForm, BookingList, BUDGET, CategorySelect, Donut, Frame, useCate
 const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
 const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
 export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
+  housing: "house",
   insurance: "shield",
   telecom: "wifi",
   energy: "bolt",
@@ -39,6 +40,7 @@ export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
   membership: "card_membership",
   donation: "volunteer_activism",
   loan: "request_quote",
+  tax: "account_balance",
   other: "contract",
 };
 
@@ -393,6 +395,9 @@ const KIND_OF_PRESET: Record<string, ContractKind> = {
   "preset-utilities": "energy",
   "preset-subscriptions": "subscription",
   "preset-gifts": "donation",
+  "preset-rent": "housing",
+  "preset-housing": "housing",
+  "preset-taxes": "tax",
 };
 const KIND_WORDS: [RegExp, ContractKind][] = [
   [/versicher|insurance/i, "insurance"],
@@ -402,6 +407,8 @@ const KIND_WORDS: [RegExp, ContractKind][] = [
   [/spende|donation|charity/i, "donation"],
   [/mitglied|verein|membership/i, "membership"],
   [/kredit|darlehen|loan/i, "loan"],
+  [/miete|wohnen|rent|housing/i, "housing"],
+  [/steuer|abgabe|rundfunk|tax|levy/i, "tax"],
 ];
 
 /** All bookings of a contract, as in the booking list (a booking paid in part shows whole). */

@@ -1199,6 +1199,7 @@ export const en: Messages = {
       edit: "Edit contract",
       none: "No contracts yet. Take over a suggestion or add one by hand.",
       kinds: {
+        housing: "Housing",
         insurance: "Insurance",
         telecom: "Phone & internet",
         energy: "Energy",
@@ -1206,6 +1207,7 @@ export const en: Messages = {
         membership: "Membership",
         donation: "Donation",
         loan: "Loan",
+        tax: "Taxes & levies",
         other: "Other",
       } satisfies Record<ContractKind, string>,
       intervals: { 1: "monthly", 3: "quarterly", 6: "half-yearly", 12: "yearly", 0: "irregular" } satisfies Record<ContractInterval, string>,

@@ -181,8 +181,9 @@ Der Reiter **Vermögen** zeigt Konten, Depots, Vermögenswerte, Verbindlichkeite
 
 ## Verträge
 
-Der Reiter **Verträge** sammelt laufende Verträge mit Ausgaben: Versicherungen, Telefon und
-Internet, Energie, Abos, Mitgliedschaften, Spenden, Kredite. Oben stehen die Fixkosten pro Monat
+Der Reiter **Verträge** sammelt laufende Verträge mit Ausgaben: Wohnen (Miete), Versicherungen,
+Telefon und Internet, Energie, Abos, Mitgliedschaften, Spenden, Kredite, Steuern und Abgaben
+(Kfz-Steuer, Hundesteuer, Rundfunkbeitrag). Oben stehen die Fixkosten pro Monat
 und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist. Ein Klick auf die
 Fixkosten öffnet die **Aufschlüsselung**: ein Ring und eine Liste nach Art, darunter die Verträge
 (ein Klick springt zur Karte), umschaltbar zwischen Monat und Jahr (die nächsten 12 Monate,
