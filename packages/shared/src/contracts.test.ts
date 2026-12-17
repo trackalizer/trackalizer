@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, detectContracts, priceSteps, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -151,5 +151,54 @@ describe("contractInputSchema", () => {
   it("refuses implausible years", () => {
     expect(contractInputSchema.safeParse({ name: "X", amount: 1, minTermUntil: "2027-01-17" }).success).toBe(true);
     expect(contractInputSchema.safeParse({ name: "X", amount: 1, minTermUntil: "0227-01-17" }).success).toBe(false);
+  });
+});
+
+describe("matchBooking", () => {
+  const sammel = (extra: Partial<ContractMatch>) => ({ ...none, mandateRef: "SAMMEL-1", ...extra });
+  const b = booking("2026-03-01", -12500, "Muster Versicherung", `11-111 Hausrat / 22-222 Rente ${debit("SAMMEL-1")}`, {
+    parts: [
+      { id: "p1", amount: -4500, note: "11-111 Hausrat", transfer: false, categoryId: null, contractId: null },
+      { id: "p2", amount: -8000, note: "22-222 Rente", transfer: false, categoryId: null, contractId: null },
+    ],
+  });
+  it("links the parts whose note names a contract", () => {
+    const found = matchBooking([{ id: "h", ...sammel({ purposeText: "11-111 hausrat" }) }], b);
+    expect(found).toEqual({ contractId: null, parts: new Map([["p1", "h"], ["p2", null]]) });
+  });
+  it("checks the amount range against the part", () => {
+    expect(matchBooking([{ id: "h", ...sammel({ purposeText: "11-111", amountMin: 10000, amountMax: null }) }], b).parts.get("p1")).toBeNull();
+  });
+  it("links the whole booking when no part matches (no purpose text)", () => {
+    expect(matchBooking([{ id: "all", ...sammel({}) }], b)).toEqual({ contractId: "all", parts: new Map([["p1", null], ["p2", null]]) });
+  });
+});
+
+describe("planned prices", () => {
+  const c = { ...none, mandateRef: "M-1", amount: 1999, interval: 1, startDate: null, endDate: null, archived: false, noticeMonths: null, noticeTo: "term" as const, minTermUntil: null, autoRenewMonths: null };
+  const bookings = [{ date: "2026-06-01", amount: -1999 }, { date: "2026-05-01", amount: -1999 }];
+  it("shows a price planned for later and counts it into the next twelve months", () => {
+    const prices = [{ fromDate: "2025-12-01", amount: 1999 }, { fromDate: "2026-12-01", amount: 3999 }];
+    const s = contractStatus(c, bookings, "2026-06-10", prices);
+    expect(s.upcomingPrice).toEqual({ date: "2026-12-01", from: 1999, to: 3999, soon: false });
+    expect(s.monthly).toBe(1999);
+    // 174 of 365 days at the old price, the rest at the new one
+    expect(s.yearly).toBe(Math.round((1999 * (174 / 365) + 3999 * (191 / 365)) * 12));
+    expect(contractStatus(c, bookings, "2026-10-15", prices).upcomingPrice?.soon).toBe(true);
+  });
+  it("takes a debit at the planned price as no surprise", () => {
+    const early = [{ date: "2026-06-01", amount: -3999 }, { date: "2026-05-01", amount: -3999 }];
+    expect(contractStatus(c, early, "2026-06-10", [{ fromDate: "2026-07-01", amount: 3999 }]).priceChange).toBeNull();
+    expect(contractStatus(c, early, "2026-06-10", []).priceChange).toEqual({ date: "2026-06-01", from: 1999, to: 3999 });
+  });
+  it("finds the price of a day and widens an amount range", () => {
+    const prices = [{ fromDate: "2025-01-01", amount: 100 }, { fromDate: "2026-07-01", amount: 200 }];
+    expect(priceOn(prices, "2026-06-30")?.amount).toBe(100);
+    expect(priceOn(prices, "2026-07-01")?.amount).toBe(200);
+    expect(priceOn(prices, "2024-12-31")).toBeNull();
+    expect(upcomingPrice(prices, "2026-06-10", 100)?.fromDate).toBe("2026-07-01");
+    expect(upcomingPrice(prices, "2026-06-10", 200)).toBeUndefined();
+    expect(widenRange({ amountMin: 1599, amountMax: 2399 }, 3999)).toEqual({ amountMin: 1599, amountMax: 4799 });
+    expect(widenRange({ amountMin: null, amountMax: null }, 3999)).toEqual({ amountMin: null, amountMax: null });
   });
 });

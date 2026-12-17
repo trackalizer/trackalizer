@@ -150,8 +150,6 @@ function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
   const receipts = new Map<string, BudgetBookingDto["receipts"]>();
   const fuelStops = new Map<string, BudgetBookingDto["fuelStops"]>();
   const inventory = new Map<string, BudgetBookingDto["inventory"]>();
-  const contractIds = [...new Set(rows.flatMap((r) => (r.contractId ? [r.contractId] : [])))];
-  const contractNames = new Map(contractIds.length ? db.select({ id: contract.id, name: contract.name }).from(contract).where(inArray(contract.id, contractIds)).all().map((x) => [x.id, x.name]) : []);
   for (let i = 0; i < rows.length; i += 5000) {
     const ids = rows.slice(i, i + 5000).map((r) => r.id);
     splits.push(...db.select().from(budgetSplit).where(inArray(budgetSplit.bookingId, ids)).orderBy(asc(budgetSplit.position)).all());
@@ -169,6 +167,9 @@ function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
     }
     for (const { bookingId, kind, ...x } of stops) fuelStops.set(bookingId!, [...(fuelStops.get(bookingId!) ?? []), { ...x, kind: kind as "fuel" | "charging" }]);
   }
+  const contractIds = [...new Set([...rows.map((r) => r.contractId), ...splits.map((s) => s.contractId)].filter((id): id is string => !!id))];
+  const contractNames = new Map(contractIds.length ? db.select({ id: contract.id, name: contract.name }).from(contract).where(inArray(contract.id, contractIds)).all().map((x) => [x.id, x.name]) : []);
+  const named = (id: string | null) => (id ? { id, name: contractNames.get(id) ?? "" } : null);
   return rows.map((r) => ({
     id: r.id,
     accountId: r.accountId,
@@ -181,12 +182,12 @@ function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
     categorySource: r.categorySource as BudgetBookingDto["categorySource"],
     transfer: r.transfer,
     note: r.note,
-    splits: splits.filter((s) => s.bookingId === r.id).map((s) => ({ categoryId: s.categoryId, transfer: s.transfer, amount: s.amount, note: s.note })),
+    splits: splits.filter((s) => s.bookingId === r.id).map((s) => ({ categoryId: s.categoryId, transfer: s.transfer, amount: s.amount, note: s.note, ...(s.contractId ? { contract: named(s.contractId) } : {}) })),
     importId: r.importId,
     receipts: receipts.get(r.id) ?? [],
     fuelStops: fuelStops.get(r.id) ?? [],
     inventory: inventory.get(r.id) ?? [],
-    contract: r.contractId ? { id: r.contractId, name: contractNames.get(r.contractId) ?? "" } : null,
+    contract: named(r.contractId),
     contractSource: r.contractSource as BudgetBookingDto["contractSource"],
   }));
 }
@@ -766,6 +767,7 @@ export const budgetRoutes = new Hono<AppEnv>()
           inArray(budgetBooking.accountId, accounts),
           q.month ? between(budgetBooking.date, `${q.month}-01`, monthEnd(q.month)) : undefined,
           categoryFilter,
+          q.contractId ? or(eq(budgetBooking.contractId, q.contractId), sql`exists (select 1 from budget_split s where s.booking_id = ${budgetBooking.id} and s.contract_id = ${q.contractId})`) : undefined,
           text ? or(like(budgetBooking.counterparty, text), like(budgetBooking.purpose, text), like(budgetBooking.note, text)) : undefined,
         ),
       )

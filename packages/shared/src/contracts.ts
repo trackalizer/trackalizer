@@ -122,8 +122,8 @@ export interface ContractDto extends ContractMatch {
   archived: boolean;
   /** Confirmed prices, newest first. */
   prices: ContractPriceDto[];
-  /** Linked bookings, newest first (the last 24). */
-  bookings: { id: string; date: string; amount: number; accountId: string }[];
+  /** Linked bookings, newest first (the last 24); a part of a split booking with its amount and `splitId`. */
+  bookings: { id: string; date: string; amount: number; accountId: string; splitId?: string }[];
   bookingCount: number;
   status: ContractStatus;
 }
@@ -139,6 +139,8 @@ export interface ContractStatus {
   missing: boolean;
   /** The latest bookings differ from the contract's amount – waits for confirmation. */
   priceChange: { date: string; from: number; to: number } | null;
+  /** A price planned from a later day (e.g. after a cheaper first year); `soon` within `CANCEL_SOON_DAYS`. */
+  upcomingPrice: { date: string; from: number; to: number; soon: boolean } | null;
   cancellation: Cancellation | null;
 }
 
@@ -167,9 +169,10 @@ export interface ContractSuggestionDto extends ContractMatch {
   count: number;
   categoryId: string | null;
   accountId: string;
+  /** Whole bookings to link on taking it over (parts of split bookings are found by the conditions). */
   bookingIds: string[];
-  /** The bookings it was found from, newest first (purpose shortened). */
-  bookings: { id: string; date: string; amount: number; counterparty: string; purpose: string }[];
+  /** The bookings it was found from, newest first (purpose shortened); a part of a split booking with its note as purpose and `splitId`. */
+  bookings: { id: string; date: string; amount: number; counterparty: string; purpose: string; splitId?: string }[];
 }
 
 export interface ContractsDto {
@@ -190,6 +193,18 @@ export interface ContractBooking {
   transfer: boolean;
   categoryId: string | null;
   contractId: string | null;
+  /** Its split parts, if any. */
+  parts?: ContractPart[];
+}
+
+/** A part of a split booking: a collective debit lists its contracts, each part notes one. */
+export interface ContractPart {
+  id: string;
+  amount: number;
+  note: string;
+  transfer: boolean;
+  categoryId: string | null;
+  contractId: string | null;
 }
 
 // ---------- Dates ----------
@@ -206,8 +221,15 @@ export function sepaRefs(purpose: string): { mandate: string; creditor: string }
 
 export const hasConditions = (m: ContractMatch) => !!(m.mandateRef || m.creditorId || m.counterpartyIban || m.counterpartyText || m.purposeText);
 
-/** Whether a booking meets all of a contract's set conditions (outgoing, not a transfer; a contract without conditions matches nothing). */
-export function contractMatches(m: ContractMatch & { accountId?: string | null }, b: Pick<ContractBooking, "accountId" | "amount" | "counterparty" | "counterpartyIban" | "purpose" | "transfer">): boolean {
+/**
+ * Whether a booking meets all of a contract's set conditions (outgoing, not a transfer; a contract
+ * without conditions matches nothing). `text` is what the purpose condition looks at (a part: its note).
+ */
+export function contractMatches(
+  m: ContractMatch & { accountId?: string | null },
+  b: Pick<ContractBooking, "accountId" | "amount" | "counterparty" | "counterpartyIban" | "purpose" | "transfer">,
+  text = b.purpose,
+): boolean {
   if (!hasConditions(m) || b.amount >= 0 || b.transfer) return false;
   if (m.accountId && m.accountId !== b.accountId) return false;
   if (m.mandateRef || m.creditorId) {
@@ -217,11 +239,33 @@ export function contractMatches(m: ContractMatch & { accountId?: string | null }
   }
   if (m.counterpartyIban && (b.counterpartyIban ?? "").replace(/\s+/g, "").toUpperCase() !== m.counterpartyIban) return false;
   if (m.counterpartyText && !b.counterparty.toLowerCase().includes(m.counterpartyText)) return false;
-  if (m.purposeText && !b.purpose.toLowerCase().includes(m.purposeText)) return false;
+  if (m.purposeText && !norm(text).includes(norm(m.purposeText))) return false;
   const abs = -b.amount;
   if (m.amountMin !== null && abs < m.amountMin) return false;
   if (m.amountMax !== null && abs > m.amountMax) return false;
   return true;
+}
+
+/**
+ * Whether a part of a split booking belongs to a contract: the booking meets the conditions, with
+ * the part's amount and its note in place of the purpose – so only a contract with a purpose text
+ * can take a part.
+ */
+export function partMatches(m: ContractMatch & { accountId?: string | null }, b: Parameters<typeof contractMatches>[1], part: Pick<ContractPart, "amount" | "note" | "transfer">): boolean {
+  return !!m.purposeText && contractMatches(m, { ...b, amount: part.amount, transfer: b.transfer || part.transfer }, part.note);
+}
+
+/**
+ * Where a booking belongs: the contract of each part, when at least one part of a split booking
+ * matches one (parts with a note only), else the contract of the whole booking. The first matching
+ * contract in `contracts` wins.
+ */
+export function matchBooking<C extends ContractMatch & { id: string; accountId?: string | null }>(contracts: C[], b: ContractBooking): { contractId: string | null; parts: Map<string, string | null> } {
+  const parts = new Map<string, string | null>();
+  for (const p of b.parts ?? []) parts.set(p.id, p.note.trim() ? (contracts.find((c) => partMatches(c, b, p))?.id ?? null) : null);
+  if ([...parts.values()].some(Boolean)) return { contractId: null, parts };
+  for (const id of parts.keys()) parts.set(id, null);
+  return { contractId: contracts.find((c) => contractMatches(c, b))?.id ?? null, parts };
 }
 
 // ---------- Detection ----------
@@ -276,15 +320,41 @@ const mostCommon = <T>(values: T[]): T | null => {
  * dismissed keys are left out. Largest yearly sum first.
  */
 export function detectContracts(bookings: ContractBooking[], today: string, dismissed: Set<string>): ContractSuggestionDto[] {
-  const groups = new Map<string, { provider: string; match: ContractMatch; rows: ContractBooking[] }>();
+  type Unit = ContractBooking & { splitId?: string };
+  const groups = new Map<string, { provider: string; name: string; match: ContractMatch; rows: Unit[] }>();
+  const add = (key: string, provider: string, name: string, match: ContractMatch, u: Unit) => {
+    const entry = groups.get(key) ?? { provider, name, match, rows: [] };
+    entry.rows.push(u);
+    groups.set(key, entry);
+  };
   const since = addMonths(today, -24);
+  // A split booking counts by its noted parts (a collective debit: one part per contract); the
+  // notes of a group also take its whole bookings whose purpose names them
+  const notes = new Map<string, Map<string, string>>();
+  const whole: { b: ContractBooking; g: NonNullable<ReturnType<typeof contractGroup>> }[] = [];
   for (const b of bookings) {
     if (b.amount >= 0 || b.transfer || b.date < since) continue;
     const g = contractGroup(b);
     if (!g) continue;
-    const entry = groups.get(g.key) ?? { provider: g.provider, match: g.match, rows: [] };
-    entry.rows.push(b);
-    groups.set(g.key, entry);
+    const parts = (b.parts ?? []).filter((p) => p.note.trim() && p.amount < 0 && !p.transfer);
+    if (!parts.length) {
+      whole.push({ b, g });
+      continue;
+    }
+    for (const p of parts) {
+      const note = norm(p.note);
+      const known = notes.get(g.key) ?? new Map<string, string>();
+      known.set(note, p.note.trim());
+      notes.set(g.key, known);
+      const unit: Unit = { ...b, amount: p.amount, categoryId: p.categoryId, contractId: p.contractId ?? b.contractId, purpose: p.note.trim(), splitId: p.id };
+      add(`${g.key}|note:${note}`, g.provider, p.note.trim(), { ...g.match, purposeText: note }, unit);
+    }
+  }
+  for (const { b, g } of whole) {
+    const purpose = norm(b.purpose);
+    const note = [...(notes.get(g.key)?.keys() ?? [])].sort((x, y) => y.length - x.length).find((n) => purpose.includes(n));
+    if (note) add(`${g.key}|note:${note}`, g.provider, notes.get(g.key)!.get(note)!, { ...g.match, purposeText: note }, b);
+    else add(g.key, g.provider, g.provider, g.match, b);
   }
   const out: ContractSuggestionDto[] = [];
   for (const [groupKey, g] of groups) {
@@ -301,14 +371,15 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
       const last = subset[0]!;
       if (dayNumber(today) - dayNumber(last.date) > INTERVAL_GAPS[interval][1] * 1.5) break;
       const amount = -last.amount;
-      // Other bookings in the group (other amounts) → the amount range tells this contract apart
-      const mixed = subset.length < rows.length;
+      // An amount range tells this contract apart from other bookings in the group – and, without a
+      // mandate, from older ones with the same counterparty or merchant that matching would also find
+      const mixed = subset.length < rows.length || !g.match.mandateRef;
       const amounts = subset.map((b) => -b.amount);
       out.push({
         ...g.match,
         ...(mixed ? { amountMin: Math.floor(Math.min(...amounts) * 0.8), amountMax: Math.ceil(Math.max(...amounts) * 1.2) } : {}),
         key,
-        name: g.provider,
+        name: g.name,
         provider: g.provider,
         interval,
         amount,
@@ -318,9 +389,9 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
         count: subset.length,
         categoryId: mostCommon(subset.map((b) => b.categoryId)),
         accountId: mostCommon(subset.map((b) => b.accountId))!,
-        bookingIds: subset.map((b) => b.id),
+        bookingIds: subset.filter((b) => !b.splitId).map((b) => b.id),
         bookings: subset
-          .map((b) => ({ id: b.id, date: b.date, amount: b.amount, counterparty: b.counterparty, purpose: b.purpose.slice(0, 140) }))
+          .map((b) => ({ id: b.id, date: b.date, amount: b.amount, counterparty: b.counterparty, purpose: b.purpose.slice(0, 140), ...(b.splitId ? { splitId: b.splitId } : {}) }))
           .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
       });
       break;
@@ -385,13 +456,17 @@ export function contractStatus(
   },
   bookings: { date: string; amount: number }[],
   today: string,
+  prices: { fromDate: string; amount: number }[] = [],
 ): ContractStatus {
   const ended = c.archived || (!!c.endDate && c.endDate <= today);
   const lastDate = bookings[0]?.date ?? null;
   const yearAgo = addMonths(today, -12);
   const lastYear = -bookings.filter((b) => b.date > yearAgo).reduce((s, b) => s + b.amount, 0);
-  const yearly = c.interval > 0 ? Math.round((c.amount * 12) / c.interval) : lastYear;
-  const monthly = Math.round(yearly / 12);
+  const planned = ended || c.interval <= 0 ? undefined : upcomingPrice(prices, today, c.amount);
+  // Per month the price of today; per year the next twelve months, a planned price from its day on
+  const share = planned ? Math.min(1, Math.max(0, (dayNumber(planned.fromDate) - dayNumber(today)) / 365)) : 1;
+  const yearly = c.interval > 0 ? Math.round(((c.amount * share + (planned?.amount ?? 0) * (1 - share)) * 12) / c.interval) : lastYear;
+  const monthly = c.interval > 0 ? Math.round(c.amount / c.interval) : Math.round(lastYear / 12);
   let nextDue: string | null = null;
   let missing = false;
   if (!ended && c.interval > 0) {
@@ -408,9 +483,31 @@ export function contractStatus(
     const latest = -bookings[0]!.amount;
     // Monthly and quarterly debits must agree twice in a row (one-off corrections stay out)
     const confirmed = c.interval >= 6 || (bookings.length >= 2 && -bookings[1]!.amount === latest);
-    if (latest !== c.amount && confirmed) priceChange = { date: bookings[0]!.date, from: c.amount, to: latest };
+    // A debit at the planned price (a little early) is no surprise
+    if (latest !== c.amount && confirmed && latest !== planned?.amount) priceChange = { date: bookings[0]!.date, from: c.amount, to: latest };
   }
-  return { monthly, yearly, lastDate, nextDue, missing, priceChange, cancellation: ended ? null : cancellation(c, today) };
+  const upcoming = planned ? { date: planned.fromDate, from: c.amount, to: planned.amount, soon: dayNumber(planned.fromDate) - dayNumber(today) <= CANCEL_SOON_DAYS } : null;
+  return { monthly, yearly, lastDate, nextDue, missing, priceChange, upcomingPrice: upcoming, cancellation: ended ? null : cancellation(c, today) };
+}
+
+/** The price of a day: the latest one from that day or before (null without any). */
+export function priceOn<P extends { fromDate: string; amount: number }>(prices: P[], day: string): P | null {
+  let best: P | null = null;
+  for (const p of prices) if (p.fromDate <= day && (!best || p.fromDate > best.fromDate)) best = p;
+  return best;
+}
+
+/** The next price planned after `today` that differs from the current amount. */
+export function upcomingPrice<P extends { fromDate: string; amount: number }>(prices: P[], today: string, current: number): P | undefined {
+  return prices.filter((p) => p.fromDate > today).sort((a, b) => (a.fromDate < b.fromDate ? -1 : 1)).find((p) => p.amount !== current);
+}
+
+/** An amount range (when the contract has one) widened to take a price of `amount` (±20 %). */
+export function widenRange(m: Pick<ContractMatch, "amountMin" | "amountMax">, amount: number): Pick<ContractMatch, "amountMin" | "amountMax"> {
+  return {
+    amountMin: m.amountMin === null ? null : Math.min(m.amountMin, Math.floor(amount * 0.8)),
+    amountMax: m.amountMax === null ? null : Math.max(m.amountMax, Math.ceil(amount * 1.2)),
+  };
 }
 
 /**

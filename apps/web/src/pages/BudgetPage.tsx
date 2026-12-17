@@ -770,9 +770,6 @@ export function BudgetBookingsPage() {
   const [editing, setEditing] = useState<BudgetBookingDto | "new" | null>(null);
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
 
-  const byDate = new Map<string, BudgetBookingDto[]>();
-  for (const x of data) byDate.set(x.date, [...(byDate.get(x.date) ?? []), x]);
-
   return (
     <Frame>
       {!search.q &&
@@ -845,37 +842,7 @@ export function BudgetBookingsPage() {
       ) : !data.length ? (
         <p className="card text-sm text-stone-500">{accounts.length ? b.noBookings : b.noAccounts}</p>
       ) : (
-        <div className="card divide-y divide-stone-100 p-0 dark:divide-stone-800">
-          {[...byDate].map(([date, items]) => (
-            <div key={date}>
-              <p className="bg-stone-50 px-4 py-1 text-xs font-medium text-stone-500 dark:bg-stone-900">{dayDate(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</p>
-              <ul className="divide-y divide-stone-100 dark:divide-stone-800">
-                {items.map((x) => (
-                  <li key={x.id}>
-                    <button className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => setEditing(x)}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{x.counterparty || x.purpose || "–"}</span>
-                        {x.counterparty && x.purpose && <span className="block truncate text-xs text-stone-500">{x.purpose}</span>}
-                        <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs">
-                          <CategoryChip x={x} categories={categories} />
-                          {x.contract && (
-                            <span className="inline-flex items-center gap-1 rounded bg-stone-100 px-1.5 py-0.5 text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-                              <Icon name="contract" className="size-3.5" />
-                              {x.contract.name}
-                            </span>
-                          )}
-                          {!search.account && accounts.length > 1 && <span className="text-stone-400">{accountName.get(x.accountId)}</span>}
-                          {x.note && <span className="truncate text-stone-400">· {x.note}</span>}
-                        </span>
-                      </span>
-                      <span className={`shrink-0 text-sm tabular-nums ${amountClass(x.amount)} ${x.transfer ? "text-stone-400" : ""}`}>{money(locale, x.amount)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <BookingList bookings={data} categories={categories} accountName={!search.account && accounts.length > 1 ? accountName : null} onOpen={setEditing} />
       )}
       {data.length >= 300 && <p className="text-xs text-stone-500">{b.limited}</p>}
       {search.category === "none" && data.length > 1 && (
@@ -890,6 +857,46 @@ export function BudgetBookingsPage() {
         </Modal>
       )}
     </Frame>
+  );
+}
+
+/** Bookings grouped by day, as in the booking list (also shown for a contract's bookings). */
+export function BookingList({ bookings, categories, accountName, onOpen }: { bookings: BudgetBookingDto[]; categories: Categories; accountName: Map<string, string> | null; onOpen: (b: BudgetBookingDto) => void }) {
+  const { locale } = useI18n();
+  const byDate = new Map<string, BudgetBookingDto[]>();
+  for (const x of bookings) byDate.set(x.date, [...(byDate.get(x.date) ?? []), x]);
+  return (
+    <div className="card divide-y divide-stone-100 p-0 dark:divide-stone-800">
+      {[...byDate].map(([date, items]) => (
+        <div key={date}>
+          <p className="bg-stone-50 px-4 py-1 text-xs font-medium text-stone-500 dark:bg-stone-900">{dayDate(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</p>
+          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+            {items.map((x) => (
+              <li key={x.id}>
+                <button className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => onOpen(x)}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{x.counterparty || x.purpose || "–"}</span>
+                    {x.counterparty && x.purpose && <span className="block truncate text-xs text-stone-500">{x.purpose}</span>}
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs">
+                      <CategoryChip x={x} categories={categories} />
+                      {[...new Map([x.contract, ...x.splits.map((s) => s.contract)].flatMap((c) => (c ? [[c.id, c.name] as const] : []))).values()].map((name) => (
+                        <span key={name} className="inline-flex items-center gap-1 rounded bg-stone-100 px-1.5 py-0.5 text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                          <Icon name="contract" className="size-3.5" />
+                          {name}
+                        </span>
+                      ))}
+                      {accountName && <span className="text-stone-400">{accountName.get(x.accountId)}</span>}
+                      {x.note && <span className="truncate text-stone-400">· {x.note}</span>}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-sm tabular-nums ${amountClass(x.amount)} ${x.transfer ? "text-stone-400" : ""}`}>{money(locale, x.amount)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1145,7 +1152,7 @@ function FuelFromBooking({ booking, vehicles, onDone }: { booking: BudgetBooking
   );
 }
 
-function BookingForm({ booking, accounts, defaultAccount, categories, onDone }: { booking: BudgetBookingDto | null; accounts: BudgetAccountDto[]; defaultAccount?: string; categories: Categories; onDone: () => void }) {
+export function BookingForm({ booking, accounts, defaultAccount, categories, onDone }: { booking: BudgetBookingDto | null; accounts: BudgetAccountDto[]; defaultAccount?: string; categories: Categories; onDone: () => void }) {
   const { t, locale } = useI18n();
   const b = t.budget;
   const { confirm } = useDialogs();

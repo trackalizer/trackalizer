@@ -189,10 +189,20 @@ month and year, the number of running contracts and the next cancellation deadli
 - **Linking:** new bookings that meet a contract's conditions are linked to it; the booking list
   then shows its name. In the booking dialog, **Contract** lets you choose another one or "No
   contract"; that choice stays.
+- **Collective debits:** when a provider debits several contracts in one booking and you have split
+  it, with the contract number in each part's note (e.g. "12-345 Home"), Trackalizer suggests each
+  part as a contract of its own; single debits with that number in the purpose count as well. Such
+  a contract needs a purpose text under "Linking bookings" that appears in the part's note; the
+  part's amount is what counts.
 - **Notices:** **Debit missing** when a payment is clearly overdue. **Price changed** when the
   latest bookings have another amount; the new price only applies after **Take over**, the old one
   stays in the history. **Read the price history from the bookings** (below a contract's bookings)
   builds the history again from the bookings.
+- **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
+  **New price** and **from** in the contract. The card shows it, highlighted from 60 days before;
+  the yearly cost already counts it from its day, and on that day it becomes the contract's price.
+- **Bookings:** up to five bookings unfold in the card; with more, "… bookings" opens the list in
+  a dialog. Clicking a booking opens it.
 - **Cancellation:** with minimum term, renewal and notice period (in months, to the end of the
   term, a month or any day) the card shows by when you must cancel. From 60 days before, the
   notice is highlighted.

@@ -237,8 +237,10 @@ export const budgetSplit = sqliteTable(
     amount: integer().notNull(),
     note: text().notNull().default(""),
     position: integer().notNull().default(0),
+    /** The contract this part pays (a collective debit of several contracts), found by matching only. */
+    contractId: text().references((): AnySQLiteColumn => contract.id, { onDelete: "set null" }),
   },
-  (t) => [index("budget_split_booking_idx").on(t.bookingId), index("budget_split_category_idx").on(t.categoryId)],
+  (t) => [index("budget_split_booking_idx").on(t.bookingId), index("budget_split_category_idx").on(t.categoryId), index("budget_split_contract_idx").on(t.contractId)],
 );
 
 /**

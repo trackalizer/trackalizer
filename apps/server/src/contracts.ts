@@ -1,7 +1,10 @@
-import { budgetAccount, budgetBooking, contract, contractDismissed, contractPrice, type Db } from "@trackalizer/db";
+import { budgetAccount, budgetBooking, budgetSplit, contract, contractDismissed, contractPrice, type Db } from "@trackalizer/db";
 import {
   priceSteps,
-  contractMatches,
+  priceOn,
+  widenRange,
+  matchBooking,
+  type ContractBooking,
   contractStatus,
   contractTotals,
   detectContracts,
@@ -39,9 +42,25 @@ const bookingFields = {
   contractSource: budgetBooking.contractSource,
 };
 
+/** The split parts of these bookings, by booking. */
+function partsOf(db: Db, bookingIds: string[]): Map<string, NonNullable<ContractBooking["parts"]>> {
+  const out = new Map<string, NonNullable<ContractBooking["parts"]>>();
+  for (let i = 0; i < bookingIds.length; i += 500) {
+    const rows = db
+      .select({ id: budgetSplit.id, bookingId: budgetSplit.bookingId, amount: budgetSplit.amount, note: budgetSplit.note, transfer: budgetSplit.transfer, categoryId: budgetSplit.categoryId, contractId: budgetSplit.contractId })
+      .from(budgetSplit)
+      .where(inArray(budgetSplit.bookingId, bookingIds.slice(i, i + 500)))
+      .orderBy(asc(budgetSplit.position))
+      .all();
+    for (const { bookingId, ...p } of rows) out.set(bookingId, [...(out.get(bookingId) ?? []), p]);
+  }
+  return out;
+}
+
 /**
  * Links the user's bookings to their contracts by the contracts' conditions (the oldest matching
- * contract wins); bookings linked or unlinked by hand stay as they are. `bookingIds` limits it.
+ * contract wins), a split booking part by part when its notes name contracts (`matchBooking`);
+ * bookings linked or unlinked by hand stay as they are. `bookingIds` limits it.
  * Returns the number of bookings changed.
  */
 export function matchContracts(db: Db, me: string, bookingIds?: string[]): number {
@@ -59,16 +78,30 @@ export function matchContracts(db: Db, me: string, bookingIds?: string[]): numbe
       ),
     )
     .all();
+  const parts = partsOf(
+    db,
+    rows.map((b) => b.id),
+  );
   let changed = 0;
   db.transaction((tx) => {
-    for (const b of rows) {
-      const found = contracts.find((c) => contractMatches(c, b))?.id ?? null;
-      if (found === b.contractId) continue;
-      tx.update(budgetBooking)
-        .set({ contractId: found, contractSource: found ? "match" : null })
-        .where(eq(budgetBooking.id, b.id))
-        .run();
-      changed++;
+    for (const row of rows) {
+      const b = { ...row, parts: parts.get(row.id) ?? [] };
+      const found = matchBooking(contracts, b);
+      let touched = false;
+      for (const p of b.parts) {
+        const to = found.parts.get(p.id) ?? null;
+        if (to === p.contractId) continue;
+        tx.update(budgetSplit).set({ contractId: to }).where(eq(budgetSplit.id, p.id)).run();
+        touched = true;
+      }
+      if (found.contractId !== b.contractId) {
+        tx.update(budgetBooking)
+          .set({ contractId: found.contractId, contractSource: found.contractId ? "match" : null })
+          .where(eq(budgetBooking.id, b.id))
+          .run();
+        touched = true;
+      }
+      if (touched) changed++;
     }
   });
   return changed;
@@ -79,15 +112,11 @@ export function contractDtos(db: Db, me: string, today: string, rows?: ContractR
   const contracts = rows ?? db.select().from(contract).where(eq(contract.userId, me)).orderBy(asc(contract.name)).all();
   if (!contracts.length) return [];
   const ids = contracts.map((c) => c.id);
-  const bookings = db
-    .select({ id: budgetBooking.id, accountId: budgetBooking.accountId, date: budgetBooking.date, amount: budgetBooking.amount, contractId: budgetBooking.contractId })
-    .from(budgetBooking)
-    .where(inArray(budgetBooking.contractId, ids))
-    .orderBy(desc(budgetBooking.date), desc(budgetBooking.createdAt))
-    .all();
+  const bookings = linkedBookings(db, ids);
   const prices = db.select().from(contractPrice).where(inArray(contractPrice.contractId, ids)).orderBy(desc(contractPrice.fromDate), desc(contractPrice.createdAt)).all();
   return contracts.map((c) => {
     const own = bookings.filter((b) => b.contractId === c.id);
+    const ownPrices = prices.filter((p) => p.contractId === c.id);
     const base = {
       ...c,
       kind: c.kind as ContractKind,
@@ -119,20 +148,45 @@ export function contractDtos(db: Db, me: string, today: string, rows?: ContractR
       amountMin: c.amountMin,
       amountMax: c.amountMax,
       archived: c.archived,
-      prices: prices.filter((p) => p.contractId === c.id).map((p) => ({ id: p.id, fromDate: p.fromDate, amount: p.amount })),
-      bookings: own.slice(0, 24).map(({ contractId: _, ...b }) => b),
+      prices: ownPrices.map((p) => ({ id: p.id, fromDate: p.fromDate, amount: p.amount })),
+      bookings: own.slice(0, 24).map(({ contractId: _, splitId, ...b }) => (splitId ? { ...b, splitId } : b)),
       bookingCount: own.length,
-      status: contractStatus(base, own, today),
+      status: contractStatus(base, own, today, ownPrices),
     };
   });
 }
 
+/** The bookings and split parts linked to these contracts (a part with its own amount), newest first. */
+export function linkedBookings(db: Db, contractIds: string[]) {
+  const whole = db
+    .select({ id: budgetBooking.id, accountId: budgetBooking.accountId, date: budgetBooking.date, amount: budgetBooking.amount, contractId: budgetBooking.contractId, createdAt: budgetBooking.createdAt })
+    .from(budgetBooking)
+    .where(inArray(budgetBooking.contractId, contractIds))
+    .all()
+    .map((b) => ({ ...b, splitId: null as string | null }));
+  const parts = db
+    .select({ id: budgetBooking.id, accountId: budgetBooking.accountId, date: budgetBooking.date, amount: budgetSplit.amount, contractId: budgetSplit.contractId, createdAt: budgetBooking.createdAt, splitId: budgetSplit.id })
+    .from(budgetSplit)
+    .innerJoin(budgetBooking, eq(budgetBooking.id, budgetSplit.bookingId))
+    .where(inArray(budgetSplit.contractId, contractIds))
+    .all();
+  return [...whole, ...parts]
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : +b.createdAt - +a.createdAt))
+    .map(({ createdAt: _, ...b }) => b);
+}
+
 /** Contracts, suggestions from the bookings not linked yet, and the monthly/yearly totals. */
 export function contractsOverview(db: Db, me: string, today: string): ContractsDto {
+  applyDuePrices(db, me, today);
   matchContracts(db, me);
   const contracts = contractDtos(db, me, today);
   const accounts = accountIds(db, me);
-  const bookings = accounts.length ? db.select(bookingFields).from(budgetBooking).where(inArray(budgetBooking.accountId, accounts)).all() : [];
+  const rows = accounts.length ? db.select(bookingFields).from(budgetBooking).where(inArray(budgetBooking.accountId, accounts)).all() : [];
+  const parts = partsOf(
+    db,
+    rows.map((b) => b.id),
+  );
+  const bookings = rows.map((b) => ({ ...b, parts: parts.get(b.id) ?? [] }));
   const dismissed = new Set(
     db
       .select({ key: contractDismissed.key })
@@ -150,6 +204,32 @@ export function contractsOverview(db: Db, me: string, today: string): ContractsD
   return { contracts, suggestions, totals: contractTotals(contracts, today) };
 }
 
+/**
+ * Makes a planned price the contract's amount once its day has come: the amount is always the
+ * latest price from today or before (its amount range widened to take it).
+ */
+export function applyDuePrices(db: Db, me: string, today: string) {
+  const contracts = db.select().from(contract).where(eq(contract.userId, me)).all();
+  if (!contracts.length) return;
+  const prices = db
+    .select()
+    .from(contractPrice)
+    .where(
+      inArray(
+        contractPrice.contractId,
+        contracts.map((c) => c.id),
+      ),
+    )
+    .all();
+  for (const c of contracts) {
+    const due = priceOn(
+      prices.filter((p) => p.contractId === c.id),
+      today,
+    );
+    if (due && due.amount !== c.amount) db.update(contract).set({ amount: due.amount, ...widenRange(c, due.amount) }).where(eq(contract.id, c.id)).run();
+  }
+}
+
 export function dismissSuggestion(db: Db, me: string, key: string) {
   db.insert(contractDismissed).values({ userId: me, key }).onConflictDoNothing().run();
 }
@@ -162,7 +242,7 @@ export function dismissSuggestion(db: Db, me: string, key: string) {
 export function rebuildPrices(db: Db, contractId: string, today: string): boolean {
   const c = db.select().from(contract).where(eq(contract.id, contractId)).get();
   if (!c) return false;
-  const steps = priceSteps(db.select({ date: budgetBooking.date, amount: budgetBooking.amount }).from(budgetBooking).where(eq(budgetBooking.contractId, contractId)).all(), c.interval);
+  const steps = priceSteps(linkedBookings(db, [contractId]), c.interval);
   if (!steps.length) return false;
   if (steps.at(-1)!.amount !== c.amount) steps.push({ fromDate: today, amount: c.amount });
   db.transaction((tx) => {

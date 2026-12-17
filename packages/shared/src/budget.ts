@@ -149,6 +149,8 @@ export const budgetBookingQuerySchema = z.object({
   /** A category: bookings (or split parts) in it or its subcategories; "none" = not categorised. */
   categoryId: z.string().min(1).optional(),
   q: z.string().trim().max(100).optional(),
+  /** A contract: bookings linked to it, also through a split part. */
+  contractId: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(300),
 });
 
@@ -229,6 +231,8 @@ export interface BudgetSplitDto {
   transfer: boolean;
   amount: number;
   note: string;
+  /** The contract this part pays (found by matching; only in answers, and only when set). */
+  contract?: { id: string; name: string } | null;
 }
 
 export interface BudgetBookingDto {

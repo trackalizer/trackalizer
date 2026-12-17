@@ -197,10 +197,21 @@ und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
 - **Zuordnung:** Neue Buchungen, die zu den Bedingungen eines Vertrags passen, ordnet Trackalizer
   ihm zu; in der Buchungsliste trägt die Buchung dann seinen Namen. Im Buchungsdialog wählst du
   unter **Vertrag** einen anderen oder „Kein Vertrag“; das bleibt dann so.
+- **Sammelabbuchungen:** Bucht ein Anbieter mehrere Verträge in einer Lastschrift ab und hast du
+  die Buchung aufgeteilt, mit der Vertragsnummer in der Notiz jedes Teils (etwa „12-345 Hausrat“),
+  schlägt Trackalizer jeden Teil als eigenen Vertrag vor. Einzelne Abbuchungen mit dieser Nummer im
+  Verwendungszweck zählen mit. Ein Vertrag braucht dafür unter „Zuordnung der Buchungen“ einen Text
+  im Verwendungszweck, der in der Notiz des Teils steht; gezählt wird der Betrag des Teils.
 - **Hinweise:** **Abbuchung fehlt**, wenn eine Zahlung deutlich überfällig ist. **Preis geändert**,
   wenn die letzten Buchungen einen anderen Betrag haben; erst mit **Übernehmen** gilt der neue
   Preis, der alte bleibt im Verlauf. **Preisverlauf aus den Buchungen lesen** (unter den Buchungen
   eines Vertrags) baut den Verlauf neu aus den Buchungen auf.
+- **Geplanter Preis:** Kostet ein Vertrag im ersten Jahr weniger oder ist eine Erhöhung
+  angekündigt, trägst du im Vertrag **Neuer Preis** und **gilt ab** ein. Die Karte zeigt ihn an,
+  ab 60 Tage vorher hervorgehoben; die Jahreskosten rechnen ihn ab seinem Tag schon ein, und an dem
+  Tag wird er zum Preis des Vertrags.
+- **Buchungen:** Bis fünf Buchungen stehen aufklappbar in der Karte, bei mehr öffnet ein Klick auf
+  „… Buchungen“ die Liste in einem Fenster. Ein Klick auf eine Buchung öffnet sie.
 - **Kündigung:** Mit Mindestlaufzeit, Verlängerung und Kündigungsfrist (in Monaten, zum
   Laufzeitende, Monatsende oder beliebigen Tag) zeigt die Karte, bis wann du kündigen musst. Ab
   60 Tagen vorher ist der Hinweis hervorgehoben.

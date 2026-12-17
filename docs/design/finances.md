@@ -269,17 +269,31 @@ under `/api/budget/contracts`, web `/finance/contracts`.
   not transfers): on CSV and Paperless imports, new and edited bookings, every contract change and
   every `GET`. A choice by hand (another contract or none) is kept; "auto" hands it back. Deleting
   a contract hands its bookings back to matching. Contracts do not touch categories.
+- `budget_split.contractId` (matching only): a collective debit (one mandate, several contracts,
+  split by hand with a note per part, e.g. "12-345 Hausrat") pays a contract per part.
+  `matchBooking`: a part matches a contract with a purpose text found in the part's note, the
+  other conditions checked on the booking and the amount range on the part; when any part
+  matches, the parts carry the contracts and the booking none, else the whole booking is matched as
+  above. Linking a booking by hand clears its parts. A contract's bookings, status and price
+  history count a part with its own amount.
 
 ### Detection (suggestions)
 
 `detectContracts` over the outgoing non-transfer bookings of the last 24 months: grouped by
 `contractGroup` – PayPal merchant, else mandate + creditor id, else the normalised counterparty.
+A split booking counts by its noted parts instead: each part goes to `<group>|note:<note>` (purpose
+text = the note), and a whole booking of the group whose purpose contains such a note joins it
+(the longest note wins) – so the monthly debits of one contract and its parts in the quarterly
+collective debit form one series. Its suggestion is named after the note; `bookingIds` holds only
+whole bookings, the parts are linked by the conditions.
 Within a group, the bookings within 20 % (at least 1 €) of one of the five latest amounts are tried;
 a suggestion needs ≥ 3 of them (yearly ≥ 2) whose gaps fit an interval for at least 75 % (monthly
 25–35 days, quarterly 80–100, half-yearly 170–195, yearly 350–380), and the latest not later than
 1.5 × the interval's longest gap. Groups with a booking linked to a contract (or unlinked by hand)
 and dismissed keys (`<group>|<interval>`) are left out. A group with other amounts as well (a
-subscription among purchases at the same merchant) gets an amount range of −20 %/+20 %. The
+subscription among purchases at the same merchant), and every group without a mandate (a
+counterparty or merchant text alone would also catch older payments outside the 24 months), gets an
+amount range of −20 %/+20 %. The
 suggestion proposes name, kind (from the category: built-in ones by key, own ones and their parent
 by words in the name, e.g. "Abo", "Versicherung"), category and account, and lists its bookings
 (newest first, purpose shortened); taking it over creates the contract with its bookings and
@@ -287,8 +301,14 @@ dismisses the key.
 
 ### Derived values (`contractStatus`)
 
-- Cost per month and year from amount and interval; irregular: the bookings of the last 12 months.
-  Totals over running contracts (not archived, not ended).
+- Cost per month from amount and interval; per year the next twelve months, a planned price from
+  its day on; irregular: the bookings of the last 12 months. Totals over running contracts (not
+  archived, not ended).
+- **Planned price** (`upcomingPrice`): a `contract_price` row after today with another amount (a
+  cheaper first year, an announced raise), set in the form ("new price from"); `soon` within 60
+  days. The amount is always the latest price from today or before (`applyDuePrices` on every
+  `GET`), so a planned price takes over on its day; adding a price widens an amount range to take
+  it (`widenRange`). A debit at the planned price shows no price change.
 - Next payment: last booking + interval; for contracts kept by hand, the start stepped forward.
   **Missing** when overdue by more than a third of the interval (only with conditions).
 - **Price change**: the latest booking differs from `amount` – for monthly and quarterly ones only
@@ -303,9 +323,11 @@ dismisses the key.
 - Tab "Contracts": tiles fixed costs per month and year, running contracts, next cancellation
   deadline; suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
   by kind with amount, interval, last/next payment, warnings (missing, price change with "take
-  over", cancellation deadline, amber within 60 days), bookings and price history, edit, delete;
+  over", planned price, cancellation deadline, amber within 60 days), bookings (up to five in the
+  card, more in a dialog with the booking list, `GET /budget/bookings?contractId=`; a booking opens
+  the booking dialog) and price history, edit, delete;
   ended and archived ones behind a toggle. Bookings show a contract chip; the booking dialog has a
   "Contract" select (automatic, none, or one by hand).
 - MCP `get_contracts` (contracts with derived values, suggestions, totals).
-- Not built yet: a contract per split part (collective debits), Paperless documents, calendar
+- Not built yet: linking a single split part by hand, Paperless documents, calendar
   entries for deadlines, the app.

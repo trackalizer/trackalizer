@@ -1,8 +1,8 @@
-import { budgetAccount, budgetBooking, contract, contractPrice } from "@trackalizer/db";
-import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema } from "@trackalizer/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { budgetAccount, budgetBooking, contract, contractPrice, budgetSplit } from "@trackalizer/db";
+import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema, widenRange } from "@trackalizer/shared";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
-import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices } from "../contracts.ts";
+import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices, linkedBookings } from "../contracts.ts";
 import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -41,7 +41,7 @@ export const contractRoutes = new Hono<AppEnv>()
     const rebuilt = rebuildPrices(db, row.id, serverToday());
     // The first booking gives the start when none is set
     if (!row.startDate) {
-      const oldest = db.select({ date: budgetBooking.date }).from(budgetBooking).where(eq(budgetBooking.contractId, row.id)).orderBy(asc(budgetBooking.date)).limit(1).get();
+      const oldest = linkedBookings(db, [row.id]).at(-1);
       if (oldest) {
         db.update(contract).set({ startDate: oldest.date }).where(eq(contract.id, row.id)).run();
         if (!rebuilt) db.update(contractPrice).set({ fromDate: oldest.date }).where(eq(contractPrice.contractId, row.id)).run();
@@ -58,7 +58,10 @@ export const contractRoutes = new Hono<AppEnv>()
     if (!categoryExists(db, input.categoryId)) return c.json({ error: "not_found" }, 404);
     if (input.accountId && !db.select({ id: budgetAccount.id }).from(budgetAccount).where(and(eq(budgetAccount.id, input.accountId), eq(budgetAccount.userId, me))).get()) return c.json({ error: "not_found" }, 404);
     db.transaction((tx) => {
-      tx.update(contract).set(input).where(eq(contract.id, current.id)).run();
+      tx.update(contract)
+        .set({ ...input, ...(input.amount !== current.amount ? widenRange({ amountMin: input.amountMin ?? null, amountMax: input.amountMax ?? null }, input.amount) : {}) })
+        .where(eq(contract.id, current.id))
+        .run();
       // An amount changed by hand counts as a price from today
       if (input.amount !== current.amount) tx.insert(contractPrice).values({ contractId: current.id, fromDate: serverToday(), amount: input.amount }).run();
     });
@@ -84,10 +87,15 @@ export const contractRoutes = new Hono<AppEnv>()
     const current = ownContract(db, me, c.req.param("id"));
     if (!current) return c.json({ error: "not_found" }, 404);
     const { date, amount } = c.req.valid("json");
+    // A price from a later day is planned: the amount changes when the day has come
     db.transaction((tx) => {
       tx.insert(contractPrice).values({ contractId: current.id, fromDate: date, amount }).run();
-      tx.update(contract).set({ amount }).where(eq(contract.id, current.id)).run();
+      tx.update(contract)
+        .set({ ...(date <= serverToday() ? { amount } : {}), ...widenRange(current, amount) })
+        .where(eq(contract.id, current.id))
+        .run();
     });
+    matchContracts(db, me);
     return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, current.id)!])[0]);
   })
   // Reads the price history again from the linked bookings
@@ -128,7 +136,11 @@ export const contractRoutes = new Hono<AppEnv>()
       db.update(budgetBooking).set({ contractId: null, contractSource: null }).where(eq(budgetBooking.id, booking.id)).run();
       matchContracts(db, me, [booking.id]);
     } else {
-      db.update(budgetBooking).set({ contractId, contractSource: "manual" }).where(eq(budgetBooking.id, booking.id)).run();
+      // By hand the whole booking counts, its parts no longer
+      db.transaction((tx) => {
+        tx.update(budgetBooking).set({ contractId, contractSource: "manual" }).where(eq(budgetBooking.id, booking.id)).run();
+        tx.update(budgetSplit).set({ contractId: null }).where(eq(budgetSplit.bookingId, booking.id)).run();
+      });
     }
     const row = db.select({ contractId: budgetBooking.contractId, contractSource: budgetBooking.contractSource }).from(budgetBooking).where(eq(budgetBooking.id, booking.id)).get()!;
     return c.json(row);

@@ -1,0 +1,2 @@
+ALTER TABLE `budget_split` ADD `contract_id` text REFERENCES contract(id) ON UPDATE no action ON DELETE set null;--> statement-breakpoint
+CREATE INDEX `budget_split_contract_idx` ON `budget_split` (`contract_id`);

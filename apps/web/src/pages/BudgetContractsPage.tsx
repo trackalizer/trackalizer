@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CONTRACT_INTERVALS,
   CONTRACT_KINDS,
+  type BudgetBookingDto,
   CONTRACT_YEARS,
   formatMoney,
   moneyInputValue,
@@ -22,8 +23,8 @@ import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { dayDate } from "../lib/calendar.ts";
-import { today } from "../lib/nutrition.ts";
-import { BUDGET, CategorySelect, Frame, useCategories } from "./BudgetPage.tsx";
+import { addDays, today } from "../lib/nutrition.ts";
+import { BookingForm, BookingList, BUDGET, CategorySelect, Frame, useCategories } from "./BudgetPage.tsx";
 
 const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
 const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
@@ -52,6 +53,15 @@ export function BudgetContractsPage() {
   const categories = useCategories();
   const { data, isLoading, error } = useQuery({ queryKey: [...BUDGET, "contracts"], queryFn: api.contracts });
   const [editing, setEditing] = useState<ContractDto | ContractSuggestionDto | "new" | null>(null);
+  // A booking of a contract or suggestion, opened in the booking dialog
+  const [booking, setBooking] = useState<BudgetBookingDto | null>(null);
+  // A contract whose bookings are listed in a dialog (more than fit in its card)
+  const [listing, setListing] = useState<ContractDto | null>(null);
+  const { data: bookingAccounts = [] } = useQuery({ queryKey: [...BUDGET, "accounts"], queryFn: api.budgetAccounts });
+  const openBooking = async (b: { id: string; date: string; accountId?: string }) => {
+    const list = await api.budgetBookings({ month: b.date.slice(0, 7), ...(b.accountId ? { accountId: b.accountId } : {}) });
+    setBooking(list.find((x) => x.id === b.id) ?? null);
+  };
   const [showEnded, setShowEnded] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
@@ -111,6 +121,12 @@ export function BudgetContractsPage() {
             </button>
           </div>
         )}
+        {s.upcomingPrice && (
+          <p className={`flex items-center gap-1.5 text-sm ${s.upcomingPrice.soon ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-600 dark:text-stone-300"}`}>
+            <Icon name="trending_up" className="size-4 shrink-0" />
+            {k.upcomingPrice(dateText(locale, s.upcomingPrice.date), money(locale, s.upcomingPrice.to), money(locale, s.upcomingPrice.from))}
+          </p>
+        )}
         {s.cancellation && (
           <p className={`flex items-center gap-1.5 text-sm ${s.cancellation.soon ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-600 dark:text-stone-300"}`}>
             <Icon name={s.cancellation.soon ? "warning" : "schedule"} className="size-4 shrink-0" />
@@ -118,9 +134,21 @@ export function BudgetContractsPage() {
           </p>
         )}
         {c.notes && <p className="text-sm text-stone-500">{c.notes}</p>}
+        {c.bookingCount > INLINE_BOOKINGS && (
+          <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 dark:text-brand-500" onClick={() => setListing(c)}>
+            <Icon name="receipt_long" className="size-4" />
+            {k.bookings(c.bookingCount)}
+          </button>
+        )}
         {(c.bookingCount > 0 || c.prices.length > 1) && (
           <details className="text-sm">
-            <summary className="cursor-pointer text-stone-500">{[c.bookingCount ? k.bookings(c.bookingCount) : "", c.prices.length > 1 ? k.prices(c.prices.length) : ""].filter(Boolean).join(" · ")}</summary>
+            <summary className="cursor-pointer text-stone-500">
+              {c.bookingCount > INLINE_BOOKINGS
+                ? c.prices.length > 1
+                  ? k.prices(c.prices.length)
+                  : k.priceHistory
+                : [c.bookingCount ? k.bookings(c.bookingCount) : "", c.prices.length > 1 ? k.prices(c.prices.length) : ""].filter(Boolean).join(" · ")}
+            </summary>
             {c.prices.length > 1 && (
               <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
                 {c.prices.map((p) => (
@@ -140,12 +168,19 @@ export function BudgetContractsPage() {
                 {k.rebuildPrices}
               </button>
             )}
-            {c.bookings.length > 0 && (
+            {c.bookings.length > 0 && c.bookingCount <= INLINE_BOOKINGS && (
               <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
                 {c.bookings.map((b) => (
-                  <li key={b.id} className="flex items-center gap-2 py-1">
-                    <span className="flex-1 text-stone-500">{dateText(locale, b.date)}</span>
-                    <span className="tabular-nums">{money(locale, b.amount)}</span>
+                  <li key={b.splitId ?? b.id}>
+                    <button type="button" className="flex w-full items-center gap-2 rounded py-1 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => void openBooking(b)}>
+                      <span className="flex-1 text-stone-500">{dateText(locale, b.date)}</span>
+                      {b.splitId && (
+                        <span title={k.part} aria-label={k.part}>
+                          <Icon name="call_split" className="size-4 text-stone-400" />
+                        </span>
+                      )}
+                      <span className="tabular-nums">{money(locale, b.amount)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -194,9 +229,9 @@ export function BudgetContractsPage() {
             {data.suggestions.map((s) => (
               <li key={s.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{s.provider}</p>
+                  <p className="truncate font-medium">{s.name}</p>
                   <p className="truncate text-xs text-stone-500">
-                    {[k.suggestionLine(s.count, dateText(locale, s.first)), categories.label(s.categoryId)].filter(Boolean).join(" · ")}
+                    {[s.name !== s.provider ? s.provider : "", k.suggestionLine(s.count, dateText(locale, s.first)), categories.label(s.categoryId)].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <div className="text-right">
@@ -216,12 +251,19 @@ export function BudgetContractsPage() {
                   <summary className="cursor-pointer text-stone-500">{k.showBookings}</summary>
                   <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
                     {s.bookings.map((b) => (
-                      <li key={b.id} className="flex items-start gap-2 py-1">
-                        <span className="w-20 shrink-0 text-stone-500">{dateText(locale, b.date)}</span>
-                        <span className="min-w-0 flex-1 truncate text-stone-500" title={`${b.counterparty} ${b.purpose}`.trim()}>
-                          {b.purpose || b.counterparty}
-                        </span>
-                        <span className="tabular-nums">{money(locale, b.amount)}</span>
+                      <li key={b.splitId ?? b.id}>
+                        <button type="button" className="flex w-full items-start gap-2 rounded py-1 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => void openBooking(b)}>
+                          <span className="w-20 shrink-0 text-stone-500">{dateText(locale, b.date)}</span>
+                          {b.splitId && (
+                            <span className="shrink-0" title={k.part} aria-label={k.part}>
+                              <Icon name="call_split" className="size-4 text-stone-400" />
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-stone-500" title={`${b.counterparty} ${b.purpose}`.trim()}>
+                            {b.purpose || b.counterparty}
+                          </span>
+                          <span className="tabular-nums">{money(locale, b.amount)}</span>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -263,6 +305,16 @@ export function BudgetContractsPage() {
           <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
         </Modal>
       )}
+      {listing && !booking && (
+        <Modal title={`${listing.name} · ${k.bookings(listing.bookingCount)}`} onClose={() => setListing(null)}>
+          <ContractBookings contractId={listing.id} accounts={bookingAccounts} onOpen={setBooking} />
+        </Modal>
+      )}
+      {booking && (
+        <Modal title={t.budget.editBooking} onClose={() => setBooking(null)}>
+          <BookingForm booking={booking} accounts={bookingAccounts} categories={categories} onDone={() => setBooking(null)} />
+        </Modal>
+      )}
     </Frame>
   );
 }
@@ -286,6 +338,18 @@ const KIND_WORDS: [RegExp, ContractKind][] = [
   [/mitglied|verein|membership/i, "membership"],
   [/kredit|darlehen|loan/i, "loan"],
 ];
+/** Up to this many bookings show in a contract's card; more open in a dialog. */
+const INLINE_BOOKINGS = 5;
+
+/** All bookings of a contract, as in the booking list (a booking paid in part shows whole). */
+function ContractBookings({ contractId, accounts, onOpen }: { contractId: string; accounts: { id: string; name: string }[]; onOpen: (b: BudgetBookingDto) => void }) {
+  const { t } = useI18n();
+  const categories = useCategories();
+  const { data, isLoading } = useQuery({ queryKey: [...BUDGET, "bookings", { contractId }], queryFn: () => api.budgetBookings({ contractId, limit: "1000" }) });
+  if (isLoading || !data) return <p className="text-sm text-stone-500">{t.common.loading}</p>;
+  return <BookingList bookings={data} categories={categories} accountName={accounts.length > 1 ? new Map(accounts.map((a) => [a.id, a.name])) : null} onOpen={onOpen} />;
+}
+
 function guessKind(categoryId: string | null, categories: ReturnType<typeof useCategories>): ContractKind {
   for (const id of [categoryId, categories.topOf(categoryId)]) {
     const c = id ? categories.byId.get(id) : undefined;
@@ -330,11 +394,15 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
     amountMax: cents(source?.amountMax),
     archived: contract?.archived ?? false,
   });
+  // A price planned from a later day (a cheaper first year, an announced raise): a price row of its own
+  const planned = contract?.status.upcomingPrice ?? null;
+  const plannedRow = planned ? contract!.prices.find((p) => p.fromDate === planned.date && p.amount === planned.to) : undefined;
+  const [plan, setPlan] = useState({ amount: planned ? cents(planned.to) : "", date: planned?.date ?? "" });
   const amount = parseMoney(form.amount);
   const optionalCents = (v: string) => (v.trim() ? parseMoney(v) : null);
   const optionalInt = (v: string) => (v.trim() ? Math.max(0, Math.round(Number(v))) : null);
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const input: ContractInput = {
         ...form,
         accountId: form.accountId || null,
@@ -348,7 +416,12 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
         amountMax: optionalCents(form.amountMax),
         ...(suggestion ? { bookingIds: suggestion.bookingIds, suggestionKey: suggestion.key } : {}),
       };
-      return api.saveContract(contract?.id ?? null, input);
+      const saved = await api.saveContract(contract?.id ?? null, input);
+      const planAmount = plan.amount.trim() ? parseMoney(plan.amount) : null;
+      const changed = planAmount !== (planned?.to ?? null) || (plan.date || null) !== (planned?.date ?? null);
+      if (changed && plannedRow) await api.deleteContractPrice(saved.id, plannedRow.id);
+      if (changed && planAmount !== null && plan.date) await api.confirmContractPrice(saved.id, { date: plan.date, amount: Math.abs(planAmount) });
+      return saved;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: BUDGET });
@@ -405,6 +478,19 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
         {field("contractNumber", k.contractNumber, { maxLength: 100 })}
         {field("startDate", k.startDate, DATE)}
         {field("endDate", k.endDate, DATE)}
+      </div>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label" htmlFor="ct-plan-amount">{k.plannedAmount}</label>
+            <input id="ct-plan-amount" className="input" inputMode="decimal" placeholder="0,00" value={plan.amount} onChange={(e) => setPlan({ ...plan, amount: e.target.value })} />
+          </div>
+          <div>
+            <label className="label" htmlFor="ct-plan-date">{k.plannedFrom}</label>
+            <input id="ct-plan-date" className="input" {...DATE} min={addDays(today(), 1)} required={!!plan.amount.trim()} value={plan.date} onChange={(e) => setPlan({ ...plan, date: e.target.value })} />
+          </div>
+        </div>
+        <p className="mt-1 text-xs text-stone-500">{k.plannedHint}</p>
       </div>
       <fieldset className="space-y-3 rounded-lg border border-stone-200 p-3 dark:border-stone-800">
         <legend className="px-1 text-sm font-medium">{k.term}</legend>

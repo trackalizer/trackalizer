@@ -97,6 +97,8 @@ describe("contracts", () => {
   it("dismisses a suggestion and keeps contracts entered by hand", async () => {
     for (const d of ["2026-03-15", "2026-04-15", "2026-05-15"]) await book(d, -999, "StreamCo");
     const [s] = (await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions;
+    // Without a mandate the counterparty alone is too weak: an amount range keeps other payments out
+    expect(s).toMatchObject({ counterpartyText: "streamco", amountMin: 799, amountMax: 1199 });
     expect((await send("POST", "/api/budget/contracts/dismiss", { key: s!.key })).status).toBe(204);
     expect((await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions).toEqual([]);
 
@@ -124,4 +126,67 @@ describe("contracts", () => {
     const rebuilt = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/prices/rebuild`));
     expect(rebuilt.prices).toHaveLength(2);
   });
+
+  it("finds the contracts of a collective debit from its split parts", async () => {
+    // One mandate for two contracts: a monthly one alone, and both together each quarter, split by hand
+    const months = ["2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"];
+    for (const m of months) {
+      const quarter = ["2025-09", "2025-12", "2026-03", "2026-06"].includes(m);
+      const body = quarter
+        ? { amount: -12500, purpose: `11-111 Hausrat 45,00E / 22-222 Rente 80,00E ${debit("SAMMEL-1")}`, splits: [{ categoryId: null, amount: -4500, note: "11-111 Hausrat" }, { categoryId: null, amount: -8000, note: "22-222 Rente" }] }
+        : { amount: -8000, purpose: `22-222 Rente ${debit("SAMMEL-1")}` };
+      expect((await send("POST", "/api/budget/bookings", { accountId: account.id, date: `${m}-01`, counterparty: "Muster Versicherung", ...body })).status).toBe(201);
+    }
+    const { suggestions } = await json<ContractsDto>(send("GET", "/api/budget/contracts"));
+    expect(suggestions.map((s) => [s.name, s.interval, s.amount, s.count, s.mandateRef, s.purposeText])).toEqual([
+      ["22-222 Rente", 1, 8000, 11, "SAMMEL-1", "22-222 rente"],
+      ["11-111 Hausrat", 3, 4500, 4, "SAMMEL-1", "11-111 hausrat"],
+    ]);
+    const [rente, hausrat] = suggestions as [ContractsDto["suggestions"][number], ContractsDto["suggestions"][number]];
+    expect(rente.bookingIds).toHaveLength(7);
+    expect(rente.bookings.filter((b) => b.splitId)).toHaveLength(4);
+    expect(hausrat.bookingIds).toEqual([]);
+
+    const take = (s: typeof rente, name: string) => {
+      const { key, bookingIds, interval, amount, mandateRef, creditorId, purposeText } = s;
+      return json<ContractDto>(send("POST", "/api/budget/contracts", { name, interval, amount, mandateRef, creditorId, purposeText, bookingIds, suggestionKey: key }));
+    };
+    const h = await take(hausrat, "Hausrat");
+    expect(h).toMatchObject({ bookingCount: 4, startDate: "2025-09-01", status: { monthly: 1500, nextDue: "2026-09-01", missing: false } });
+    expect(h.bookings.every((b) => b.splitId && b.amount === -4500)).toBe(true);
+    const r = await take(rente, "Rente");
+    expect(r).toMatchObject({ bookingCount: 11, status: { monthly: 8000, priceChange: null } });
+    expect((await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions).toEqual([]);
+
+    // The booking list names the contract of each part
+    const june = (await json<BudgetBookingDto[]>(send("GET", "/api/budget/bookings?month=2026-06"))).find((b) => b.amount === -12500)!;
+    expect(june.contract).toBeNull();
+    expect(june.splits.map((s) => s.contract?.name)).toEqual(["Hausrat", "Rente"]);
+
+    // Linked by hand, the whole booking counts and its parts no longer
+    await send("PUT", `/api/budget/contracts/bookings/${june.id}`, { contractId: r.id });
+    const after = await json<ContractsDto>(send("GET", "/api/budget/contracts"));
+    expect(after.contracts.find((c) => c.name === "Hausrat")!.bookingCount).toBe(3);
+    expect(after.contracts.find((c) => c.name === "Rente")!.bookings[0]).toMatchObject({ date: "2026-06-01", amount: -12500 });
+  });
+
+  it("plans a price for later and lists a contract's bookings", async () => {
+    for (const d of ["2026-03-15", "2026-04-15", "2026-05-15"]) await book(d, -999, "StreamCo");
+    const [s] = (await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions;
+    const { key, bookingIds, counterpartyText, amountMin, amountMax } = s!;
+    const created = await json<ContractDto>(send("POST", "/api/budget/contracts", { name: "Stream", interval: 1, amount: 999, counterpartyText, amountMin, amountMax, bookingIds, suggestionKey: key }));
+
+    // A cheaper first year: from December the full price, outside the range found so far
+    const planned = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2026-12-01", amount: 1999 }));
+    expect(planned).toMatchObject({ amount: 999, amountMin: 799, amountMax: 2399, status: { monthly: 999, upcomingPrice: { date: "2026-12-01", from: 999, to: 1999, soon: false } } });
+    expect(planned.status.yearly).toBeGreaterThan(999 * 12);
+
+    // A price from a day already past applies at once
+    const now = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2026-06-01", amount: 1099 }));
+    expect(now).toMatchObject({ amount: 1099, status: { upcomingPrice: { to: 1999 } } });
+
+    const listed = await json<BudgetBookingDto[]>(send("GET", `/api/budget/bookings?contractId=${created.id}`));
+    expect(listed.map((b) => b.date)).toEqual(["2026-05-15", "2026-04-15", "2026-03-15"]);
+  });
 });
+
