@@ -16,6 +16,7 @@ vi.mock("./routes/goals.ts", async (importOriginal) => {
 });
 afterEach(() => {
   clock.day = null;
+  vi.useRealTimers();
 });
 
 const env = loadEnv({
@@ -144,6 +145,9 @@ describe("price fetching", () => {
   it("fetches dividends of held securities from DivvyDiary, in EUR at the ECB rate", async () => {
     // The run's Sunday: the announced payment (2026-12-15) is still ahead
     clock.day = "2026-11-15";
+    // The fetch status takes its day from the real clock: hold it there too (only Date, the fetches keep their timers)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     await prices.sync(sunday);
     const status = await json<PriceFetchStatus>(send("GET", "/api/budget/portfolios/price-fetch"));
     expect(status.dividendsEnabled).toBe(true);
