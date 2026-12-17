@@ -40,6 +40,8 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
+- Idea: contracts overview found from the bookings (mandate, rhythm, price changes, notice
+  periods) – agreed draft in `docs/design/finances.md` → Contracts; not built.
 - Branches: work on `dev`, fast-forward `main` once CI is green; only `main` redeploys (see
   `CLAUDE.md`).
 - Project website trackalizer.de: built (repo `trackalizer-website`, static, screenshots from

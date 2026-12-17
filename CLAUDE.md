@@ -13,7 +13,7 @@ Read only what the task needs:
 | Contacts and calendar: events, repetitions, ICS, waste dates, feed | `docs/design/calendar.md` |
 | Open items, shopping list, receipts, products, prices, stock, inventory (serial numbers, warranty, maintenance) | `docs/design/household.md` |
 | Vehicles and the tax logbook | `docs/design/vehicles.md` |
-| Finances: accounts, CSV, rules, budgets, receipt/fuel matching, Paperless statements, net worth | `docs/design/finances.md` |
+| Finances: accounts, CSV, rules, budgets, receipt/fuel matching, Paperless statements, net worth, contracts (planned) | `docs/design/finances.md` |
 | Depots: feature list (built, planned, left out), data model, prices, broker imports, taxes | `docs/design/depots.md` |
 | Insights across areas (intake and weight, maintenance, weekdays) | `docs/design/insights.md` |
 | Docker, Portainer, reverse proxy, backups, restore | `deploy/README.md` |

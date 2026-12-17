@@ -1,6 +1,6 @@
 # Finances
 
-Accounts and bookings, CSV import, categories and rules, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, assets and net worth. Depots: `depots.md`.
+Accounts and bookings, CSV import, categories and rules, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, assets and net worth, contracts (planned). Depots: `depots.md`.
 
 ## Data model
 
@@ -228,3 +228,95 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   newest first; per statement "Read" (AI) shows the balance check and the bookings (new ones
   highlighted) and "Take over n"; "Read and take over all" goes through them in a row, taking
   over those that add up.
+
+## Contracts (planned, not built)
+
+Agreed draft, not built yet. Goal: one list of the running contracts (insurance, phone and
+internet, energy, streaming and software subscriptions, memberships, standing donations, loans)
+with what they cost per month and year, when they are due, when they can be cancelled and when
+their price changed – found from the bookings, kept as records of their own.
+
+### What the bookings carry
+
+- SEPA direct debits (Volksbank/Atruvia CSV, and other banks that keep the SEPA fields in the
+  purpose) end in `EREF:` (end-to-end reference, new each time), `MREF:` (mandate reference) and
+  `CRED:` (creditor id). A mandate usually stands for one contract: an insurer with several
+  contracts debits each under its own mandate, often with the contract number at the start of the
+  purpose. **But** payment services and shops reuse one mandate for every purchase (PayPal,
+  Amazon), so a mandate alone is not a contract.
+- PayPal debits name the merchant in the purpose ("Ihr Einkauf bei <merchant>"); subscriptions
+  paid through PayPal are only told apart by that text.
+- Card payments (e.g. DKB Visa) carry the merchant as counterparty and the card issuer's IBAN,
+  the same for every card payment – the IBAN says nothing there.
+- Standing orders (rent, transfers to people) have neither mandate nor creditor id; only
+  counterparty, IBAN and a steady amount.
+- Collective debits: one debit can pay several contracts of one insurer; splits already exist for
+  that (`budget_split`).
+
+### Data model
+
+- `contract` (per user): name, provider, kind (insurance, telecom, energy, subscription,
+  membership, donation, loan, other; outgoing money only – income such as salary or rent received
+  stays out), `categoryId` (budget category, optional), account,
+  `amount` (cents, the current expected amount, positive) and `interval` (months: 1, 3, 6, 12;
+  0 = irregular), `startDate`, `endDate` (null = running), `minTermUntil` (end of the minimum
+  term), notice period stored structured – `noticeMonths` and `noticeTo` (end of term / end of
+  month / any day) –, `autoRenewMonths` (renewal period after the minimum term; null = monthly
+  cancellable after it), contract number, notes,
+  optional Paperless document ids, `archived`.
+- **Matching** (`contract_match`, one or more per contract, all conditions must hold – like
+  `budget_rule`): mandate reference, creditor id, counterparty IBAN, lower-case "contains" texts
+  for counterparty and purpose, optional amount range. Mandate + creditor id is the strongest key;
+  a mandate shared by many purchases (PayPal, Amazon) needs a purpose text as well.
+- `budget_booking.contractId` (null = none; set by matching, or by hand – `contractSource`
+  match/manual like `categorySource`). A split part may carry its own `contractId` for collective
+  debits. Matching runs on import, on new bookings and after a contract or match changes; a choice
+  by hand is never overridden.
+- Contracts do not replace categories: the category still comes from the rules. Optional later:
+  a contract's category fills in bookings without one.
+
+### Detection (suggestions)
+
+`GET /api/budget/contracts/suggestions`, computed, nothing stored until taken over:
+
+- Group outgoing non-transfer bookings of the last 24 months by key: mandate + creditor id when
+  present and not shared (a mandate with many different amounts on irregular days is a shop);
+  else the merchant text for PayPal/card payments (`suggestRuleText` on the merchant); else
+  counterparty IBAN + normalised counterparty.
+- A group is a candidate when it has ≥ 3 bookings (≥ 2 for a yearly interval), the gaps fit one
+  interval (monthly 25–35 days, quarterly 80–100, half-yearly 170–195, yearly 350–380) for most
+  bookings, and the amounts are steady (the latest ones within about 10 %, or a step change that
+  then stays: a price change).
+- Skips groups already matched by a contract and groups the user dismissed (`contract_dismissed`:
+  key, so dismissed ones stay away).
+- Each suggestion: provider, key, interval, latest amount, first and last booking, count, sum per
+  year, the bookings, and a proposed name and category (the bookings' category). "Take over"
+  creates the contract with its match and links the bookings; "dismiss" hides it.
+
+### Derived values
+
+- Monthly and yearly cost (`amount / interval`), totals per kind and category, share of the
+  monthly income average.
+- Next due date (last booking + interval), **missing** when overdue by more than a third of the
+  interval (cancelled? debit failed? new mandate?).
+- **Price changes**: the amount of the latest bookings differs from the contract's `amount` →
+  shown with date and old/new amount; `amount` changes only when the user confirms (or edits it),
+  never by itself. A confirmed change is kept in `contract_price` (from date, amount) for the
+  history.
+- **Cancellation date**: from `minTermUntil`/renewal and the notice period, the last day to
+  cancel; optional calendar entry (built-in calendar, like inventory maintenance) some weeks
+  ahead.
+- Contracts without bookings (cash, paid by someone else) are entered by hand; they count in the
+  totals but never show as missing.
+
+### UI and MCP
+
+- Finances tab "Contracts" (`/finance/contracts`): tiles fixed costs per month and per year,
+  number of contracts, next cancellation date; suggestions on top (like the rule suggestions);
+  then the contracts grouped by kind with amount, interval, per month, next due, warnings (price
+  change, missing, cancellation soon); a contract opens its details, its bookings as a small
+  history of amounts, edit, archive (ended) and delete. Bookings show a contract chip; the
+  booking dialog can link or unlink a contract.
+- App: read-only list in the finance tab, later.
+- MCP: `get_contracts` (contracts with derived values, optionally suggestions) right away; write
+  tools only when needed.
