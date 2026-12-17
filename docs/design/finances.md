@@ -261,7 +261,8 @@ under `/api/budget/contracts`, web `/finance/contracts`.
   bookings (`priceSteps`: runs of one amount, from two bookings – half-yearly and yearly from one –
   so a single correction starts no price; the contract's amount closes it from today if the
   bookings end on another), else one row; then a row on a confirmed price change and when the
-  amount is edited by hand. `POST …/:id/prices/rebuild` reads it from the bookings again.
+  amount is edited by hand. `POST …/:id/prices/rebuild` reads it from the bookings again and keeps
+  planned prices (from a later day); the page then says whether anything changed.
 - Dates are checked for a plausible year (`CONTRACT_YEARS`, 1950–2150), so "0227" is refused.
 - `contract_dismissed` (user, suggestion key).
 - `budget_booking.contractId` + `contractSource` (`match` / `manual` / null). `matchContracts`

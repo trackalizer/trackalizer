@@ -14,7 +14,7 @@ import {
   type ContractsDto,
   type NoticeTo,
 } from "@trackalizer/shared";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 
 type ContractRow = typeof contract.$inferSelect;
 
@@ -245,8 +245,9 @@ export function rebuildPrices(db: Db, contractId: string, today: string): boolea
   const steps = priceSteps(linkedBookings(db, [contractId]), c.interval);
   if (!steps.length) return false;
   if (steps.at(-1)!.amount !== c.amount) steps.push({ fromDate: today, amount: c.amount });
+  // Planned prices (from a later day) are not in the bookings yet: keep them
   db.transaction((tx) => {
-    tx.delete(contractPrice).where(eq(contractPrice.contractId, contractId)).run();
+    tx.delete(contractPrice).where(and(eq(contractPrice.contractId, contractId), lte(contractPrice.fromDate, today))).run();
     tx.insert(contractPrice).values(steps.map((p) => ({ contractId, ...p }))).run();
   });
   return true;

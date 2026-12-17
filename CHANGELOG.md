@@ -18,7 +18,7 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   missing debits, price changes to confirm and the cancellation deadline from the minimum term,
   renewal and notice period. Suggestions list the bookings they were found from; taking one over
   reads the price history from its bookings (a raise years ago included), and a button reads it
-  again later. Collective debits split by hand count per part: a part whose note names a contract
+  again later (keeping a planned price and saying what it found). Collective debits split by hand count per part: a part whose note names a contract
   belongs to it with its own amount. A planned price (a cheaper first year, an announced raise)
   shows on the card, counts into the yearly cost and takes over on its day. Bookings open from the
   card; more than five open as a list in a dialog. Suggestions without a SEPA mandate always get an

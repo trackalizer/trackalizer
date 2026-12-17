@@ -197,7 +197,8 @@ month and year, the number of running contracts and the next cancellation deadli
 - **Notices:** **Debit missing** when a payment is clearly overdue. **Price changed** when the
   latest bookings have another amount; the new price only applies after **Take over**, the old one
   stays in the history. **Read the price history from the bookings** (below a contract's bookings)
-  builds the history again from the bookings.
+  builds the history again from the bookings; a planned price stays. A line below says what it
+  found, such as “No price change found”.
 - **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
   **New price** and **from** in the contract. The card shows it, highlighted from 60 days before;
   the yearly cost already counts it from its day, and on that day it becomes the contract's price.

@@ -67,7 +67,23 @@ export function BudgetContractsPage() {
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
   const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
   const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount }), onSuccess: refresh });
-  const rebuildPrices = useMutation({ mutationFn: api.rebuildContractPrices, onSuccess: refresh });
+  // What the last "read the price history" click found, shown under its button
+  const [rebuilt, setRebuilt] = useState<{ id: string; text: string } | null>(null);
+  const rebuildPrices = useMutation({
+    mutationFn: async (c: ContractDto) => ({ before: c.prices, after: await api.rebuildContractPrices(c.id) }),
+    onSuccess: ({ before, after }) => {
+      const key = (ps: ContractDto["prices"]) => ps.map((p) => `${p.fromDate}:${p.amount}`).join("|");
+      const first = after.prices.at(-1);
+      const text =
+        after.prices.length === 1 && first
+          ? k.rebuildNoChange(money(locale, first.amount), dateText(locale, first.fromDate))
+          : key(before) === key(after.prices)
+            ? k.rebuildSame(after.prices.length)
+            : k.rebuildDone(after.prices.length);
+      setRebuilt({ id: after.id, text });
+      refresh();
+    },
+  });
   const removePrice = useMutation({ mutationFn: (x: { id: string; priceId: string }) => api.deleteContractPrice(x.id, x.priceId), onSuccess: refresh });
   const day = today();
   const contracts = data?.contracts ?? [];
@@ -163,10 +179,15 @@ export function BudgetContractsPage() {
               </ul>
             )}
             {c.bookingCount > 0 && c.interval > 0 && (
-              <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(c.id)}>
+              <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(c)}>
                 <Icon name="history" className="size-3.5" />
                 {k.rebuildPrices}
               </button>
+            )}
+            {rebuilt?.id === c.id && (
+              <p className="text-xs text-stone-500" role="status">
+                {rebuilt.text}
+              </p>
             )}
             {c.bookings.length > 0 && c.bookingCount <= INLINE_BOOKINGS && (
               <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">

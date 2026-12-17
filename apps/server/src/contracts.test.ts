@@ -185,6 +185,11 @@ describe("contracts", () => {
     const now = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2026-06-01", amount: 1099 }));
     expect(now).toMatchObject({ amount: 1099, status: { upcomingPrice: { to: 1999 } } });
 
+    // Reading the history from the bookings keeps the planned price
+    const rebuilt = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/prices/rebuild`));
+    expect(rebuilt.prices[0]).toMatchObject({ fromDate: "2026-12-01", amount: 1999 });
+    expect(rebuilt.status.upcomingPrice).toMatchObject({ date: "2026-12-01", to: 1999 });
+
     const listed = await json<BudgetBookingDto[]>(send("GET", `/api/budget/bookings?contractId=${created.id}`));
     expect(listed.map((b) => b.date)).toEqual(["2026-05-15", "2026-04-15", "2026-03-15"]);
   });
