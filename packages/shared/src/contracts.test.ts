@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractMatches, contractStatus, detectContracts, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, detectContracts, priceSteps, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -127,5 +127,29 @@ describe("status", () => {
     expect(cancellation({ ...c, noticeTo: "any", minTermUntil: null, noticeMonths: 0 }, "2026-06-10")).toMatchObject({ endsAt: "2026-06-10", deadline: false });
     expect(cancellation({ ...c, noticeMonths: null }, "2026-06-10")).toBeNull();
     expect(cancellation({ ...c, minTermUntil: null }, "2026-06-10")).toBeNull();
+  });
+});
+
+describe("priceSteps", () => {
+  const b = (date: string, amount: number) => ({ date, amount: -amount });
+  it("finds raises and ignores single outliers", () => {
+    expect(priceSteps([b("2026-03-01", 120), b("2026-01-01", 100), b("2026-02-01", 100), b("2026-04-01", 120), b("2026-05-01", 999), b("2026-06-01", 120)], 1)).toEqual([
+      { fromDate: "2026-01-01", amount: 100 },
+      { fromDate: "2026-03-01", amount: 120 },
+    ]);
+  });
+  it("counts single yearly bookings and skips irregular contracts", () => {
+    expect(priceSteps([b("2025-02-01", 50), b("2026-02-01", 60)], 12)).toEqual([
+      { fromDate: "2025-02-01", amount: 50 },
+      { fromDate: "2026-02-01", amount: 60 },
+    ]);
+    expect(priceSteps([b("2026-01-01", 10), b("2026-02-01", 10)], 0)).toEqual([]);
+  });
+});
+
+describe("contractInputSchema", () => {
+  it("refuses implausible years", () => {
+    expect(contractInputSchema.safeParse({ name: "X", amount: 1, minTermUntil: "2027-01-17" }).success).toBe(true);
+    expect(contractInputSchema.safeParse({ name: "X", amount: 1, minTermUntil: "0227-01-17" }).success).toBe(false);
   });
 });

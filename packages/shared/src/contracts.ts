@@ -20,7 +20,9 @@ export type NoticeTo = (typeof NOTICE_TO)[number];
 /** Days before a cancellation deadline from which it is shown as coming up. */
 export const CANCEL_SOON_DAYS = 60;
 
-const day = z.string().refine(isValidDay, { message: "invalid_date" });
+/** Contract dates: valid days in a plausible range (a typed "0227" for "2027" is refused). */
+export const CONTRACT_YEARS = { min: 1950, max: 2150 } as const;
+const day = z.string().refine((d) => isValidDay(d) && +d.slice(0, 4) >= CONTRACT_YEARS.min && +d.slice(0, 4) <= CONTRACT_YEARS.max, { message: "invalid_date" });
 const positiveCents = z.number().int().min(0).max(1_000_000_000);
 const months = z.number().int().min(0).max(120);
 
@@ -166,6 +168,8 @@ export interface ContractSuggestionDto extends ContractMatch {
   categoryId: string | null;
   accountId: string;
   bookingIds: string[];
+  /** The bookings it was found from, newest first (purpose shortened). */
+  bookings: { id: string; date: string; amount: number; counterparty: string; purpose: string }[];
 }
 
 export interface ContractsDto {
@@ -315,6 +319,9 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
         categoryId: mostCommon(subset.map((b) => b.categoryId)),
         accountId: mostCommon(subset.map((b) => b.accountId))!,
         bookingIds: subset.map((b) => b.id),
+        bookings: subset
+          .map((b) => ({ id: b.id, date: b.date, amount: b.amount, counterparty: b.counterparty, purpose: b.purpose.slice(0, 140) }))
+          .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
       });
       break;
     }
@@ -404,6 +411,27 @@ export function contractStatus(
     if (latest !== c.amount && confirmed) priceChange = { date: bookings[0]!.date, from: c.amount, to: latest };
   }
   return { monthly, yearly, lastDate, nextDue, missing, priceChange, cancellation: ended ? null : cancellation(c, today) };
+}
+
+/**
+ * The price history read from a contract's bookings (any order): runs of the same amount, oldest
+ * first; a run counts from two bookings (half-yearly and yearly ones: from one), so a single
+ * correction or extra charge does not start a price. Irregular contracts have none.
+ */
+export function priceSteps(bookings: { date: string; amount: number }[], interval: number): { fromDate: string; amount: number }[] {
+  if (interval <= 0) return [];
+  const asc = [...bookings].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const runs: { fromDate: string; amount: number; n: number }[] = [];
+  for (const b of asc) {
+    const last = runs.at(-1);
+    if (last && last.amount === -b.amount) last.n++;
+    else runs.push({ fromDate: b.date, amount: -b.amount, n: 1 });
+  }
+  const steps: { fromDate: string; amount: number }[] = [];
+  for (const r of runs.filter((r) => r.n >= (interval >= 6 ? 1 : 2))) {
+    if (steps.at(-1)?.amount !== r.amount) steps.push({ fromDate: r.fromDate, amount: r.amount });
+  }
+  return steps;
 }
 
 /** Sums over running contracts (not archived, not ended). */

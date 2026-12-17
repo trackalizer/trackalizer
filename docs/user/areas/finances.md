@@ -188,8 +188,10 @@ und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
 - **Vorschläge aus den Buchungen:** Trackalizer sucht wiederkehrende Abbuchungen, die etwa gleich
   hoch sind und monatlich, vierteljährlich, halbjährlich oder jährlich kommen. Lastschriften
   erkennt es an Mandatsreferenz und Gläubiger-ID, PayPal-Zahlungen am Händler, sonst am Empfänger.
+  Unter **Buchungen anzeigen** siehst du, aus welchen Buchungen ein Vorschlag stammt.
   **Übernehmen** öffnet den Vertrag schon ausgefüllt, **Ausblenden** blendet den Vorschlag dauerhaft
-  aus.
+  aus. Beim Übernehmen liest Trackalizer den Preisverlauf aus den Buchungen, frühere Erhöhungen
+  eingeschlossen.
 - **Vertrag anlegen** geht auch von Hand, etwa für einen Vertrag ohne Abbuchung. Ohne Bedingungen
   unter „Zuordnung der Buchungen“ bekommt er keine Buchungen.
 - **Zuordnung:** Neue Buchungen, die zu den Bedingungen eines Vertrags passen, ordnet Trackalizer
@@ -197,7 +199,8 @@ und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
   unter **Vertrag** einen anderen oder „Kein Vertrag“; das bleibt dann so.
 - **Hinweise:** **Abbuchung fehlt**, wenn eine Zahlung deutlich überfällig ist. **Preis geändert**,
   wenn die letzten Buchungen einen anderen Betrag haben; erst mit **Übernehmen** gilt der neue
-  Preis, der alte bleibt im Verlauf.
+  Preis, der alte bleibt im Verlauf. **Preisverlauf aus den Buchungen lesen** (unter den Buchungen
+  eines Vertrags) baut den Verlauf neu aus den Buchungen auf.
 - **Kündigung:** Mit Mindestlaufzeit, Verlängerung und Kündigungsfrist (in Monaten, zum
   Laufzeitende, Monatsende oder beliebigen Tag) zeigt die Karte, bis wann du kündigen musst. Ab
   60 Tagen vorher ist der Hinweis hervorgehoben.

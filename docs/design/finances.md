@@ -257,8 +257,12 @@ under `/api/budget/contracts`, web `/finance/contracts`.
   minimum term), contract number, notes, `archived`; and the **matching conditions**: mandate
   reference, creditor id, counterparty IBAN, lower-case "contains" texts for counterparty and
   purpose, amount range – all set ones must hold, none set = kept by hand, never matched.
-- `contract_price` (from date, amount): the history; a row on creation, on a confirmed price change
-  and when the amount is edited by hand.
+- `contract_price` (from date, amount): the history; on creation it is read from the linked
+  bookings (`priceSteps`: runs of one amount, from two bookings – half-yearly and yearly from one –
+  so a single correction starts no price; the contract's amount closes it from today if the
+  bookings end on another), else one row; then a row on a confirmed price change and when the
+  amount is edited by hand. `POST …/:id/prices/rebuild` reads it from the bookings again.
+- Dates are checked for a plausible year (`CONTRACT_YEARS`, 1950–2150), so "0227" is refused.
 - `contract_dismissed` (user, suggestion key).
 - `budget_booking.contractId` + `contractSource` (`match` / `manual` / null). `matchContracts`
   links bookings with source null or match to the oldest contract whose conditions hold (outgoing,
@@ -276,8 +280,10 @@ a suggestion needs ≥ 3 of them (yearly ≥ 2) whose gaps fit an interval for a
 1.5 × the interval's longest gap. Groups with a booking linked to a contract (or unlinked by hand)
 and dismissed keys (`<group>|<interval>`) are left out. A group with other amounts as well (a
 subscription among purchases at the same merchant) gets an amount range of −20 %/+20 %. The
-suggestion proposes name, kind (from the category), category and account; taking it over creates
-the contract with its bookings and dismisses the key.
+suggestion proposes name, kind (from the category: built-in ones by key, own ones and their parent
+by words in the name, e.g. "Abo", "Versicherung"), category and account, and lists its bookings
+(newest first, purpose shortened); taking it over creates the contract with its bookings and
+dismisses the key.
 
 ### Derived values (`contractStatus`)
 

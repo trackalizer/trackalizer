@@ -2,7 +2,7 @@ import { budgetAccount, budgetBooking, contract, contractPrice } from "@trackali
 import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema } from "@trackalizer/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
-import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract } from "../contracts.ts";
+import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices } from "../contracts.ts";
 import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -37,12 +37,14 @@ export const contractRoutes = new Hono<AppEnv>()
     });
     if (suggestionKey) dismissSuggestion(db, me, suggestionKey);
     matchContracts(db, me);
+    // The prices the bookings show (a raise years ago included); else the one price counts from the first booking
+    const rebuilt = rebuildPrices(db, row.id, serverToday());
     // The first booking gives the start when none is set
     if (!row.startDate) {
       const oldest = db.select({ date: budgetBooking.date }).from(budgetBooking).where(eq(budgetBooking.contractId, row.id)).orderBy(asc(budgetBooking.date)).limit(1).get();
       if (oldest) {
         db.update(contract).set({ startDate: oldest.date }).where(eq(contract.id, row.id)).run();
-        db.update(contractPrice).set({ fromDate: oldest.date }).where(eq(contractPrice.contractId, row.id)).run();
+        if (!rebuilt) db.update(contractPrice).set({ fromDate: oldest.date }).where(eq(contractPrice.contractId, row.id)).run();
       }
     }
     return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, row.id)!])[0], 201);
@@ -87,6 +89,15 @@ export const contractRoutes = new Hono<AppEnv>()
       tx.update(contract).set({ amount }).where(eq(contract.id, current.id)).run();
     });
     return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, current.id)!])[0]);
+  })
+  // Reads the price history again from the linked bookings
+  .post("/:id/prices/rebuild", (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const current = ownContract(db, me, c.req.param("id"));
+    if (!current) return c.json({ error: "not_found" }, 404);
+    rebuildPrices(db, current.id, serverToday());
+    return c.json(contractDtos(db, me, serverToday(), [current])[0]);
   })
   .delete("/:id/prices/:priceId", (c) => {
     const db = c.get("db");

@@ -573,6 +573,7 @@ export const api = {
     request<ContractDto>(id ? `/budget/contracts/${id}` : "/budget/contracts", { method: id ? "PUT" : "POST", body: JSON.stringify(input) }),
   deleteContract: (id: string) => request<void>(`/budget/contracts/${id}`, { method: "DELETE" }),
   confirmContractPrice: (id: string, input: { date: string; amount: number }) => request<ContractDto>(`/budget/contracts/${id}/price`, { method: "POST", body: JSON.stringify(input) }),
+  rebuildContractPrices: (id: string) => request<ContractDto>(`/budget/contracts/${id}/prices/rebuild`, { method: "POST" }),
   deleteContractPrice: (id: string, priceId: string) => request<ContractDto>(`/budget/contracts/${id}/prices/${priceId}`, { method: "DELETE" }),
   dismissContractSuggestion: (key: string) => request<void>("/budget/contracts/dismiss", { method: "POST", body: JSON.stringify({ key }) }),
   linkBookingContract: (bookingId: string, input: { contractId: string | null; auto?: boolean }) =>

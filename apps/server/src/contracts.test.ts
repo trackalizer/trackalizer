@@ -52,6 +52,7 @@ describe("contracts", () => {
     const s = first.suggestions[0]!;
     expect(s).toMatchObject({ provider: "Muster Telefon", interval: 1, amount: 1999, count: 4, mandateRef: "TEL-1", creditorId: "DE00ZZZ00000000001" });
 
+    expect(s.bookings.map((b) => [b.date, b.amount, b.counterparty])).toEqual([["2026-05-01", -1999, "Muster Telefon"], ["2026-04-01", -1999, "Muster Telefon"], ["2026-03-01", -1999, "Muster Telefon"], ["2026-02-01", -1999, "Muster Telefon"]]);
     const { key, bookingIds, interval, amount, mandateRef, creditorId } = s;
     const created = await send("POST", "/api/budget/contracts", { name: "Handy", kind: "telecom", accountId: account.id, interval, amount, mandateRef, creditorId, bookingIds, suggestionKey: key, noticeMonths: 3, minTermUntil: "2026-12-31", autoRenewMonths: 12 });
     expect(created.status).toBe(201);
@@ -103,5 +104,24 @@ describe("contracts", () => {
     expect(manual).toMatchObject({ bookingCount: 0, status: { yearly: 6000, monthly: 500, nextDue: "2026-09-01", missing: false } });
     expect((await send("POST", "/api/budget/contracts", { name: "", amount: 1 })).status).toBe(400);
     expect((await send("POST", "/api/budget/contracts", { name: "X", amount: 1, categoryId: "nope" })).status).toBe(404);
+    // A year typed with three digits ("0227" for 2027) is refused
+    expect((await send("POST", "/api/budget/contracts", { name: "X", amount: 1, minTermUntil: "0227-01-17" })).status).toBe(400);
+  });
+
+  it("takes the price history from the bookings, a raise long ago included", async () => {
+    for (const d of ["2026-01-02", "2026-02-02", "2026-03-02", "2026-04-01", "2026-05-04", "2026-06-01"]) await book(d, d < "2026-03" ? -8450 : -9375, "Muster Kasse", debit("KV-1"));
+    const [s] = (await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions;
+    const { key, bookingIds, mandateRef, creditorId } = s!;
+    const created = await json<ContractDto>(send("POST", "/api/budget/contracts", { name: "KV", kind: "insurance", interval: 1, amount: 9375, mandateRef, creditorId, bookingIds, suggestionKey: key }));
+    expect(created.prices.map(({ fromDate, amount }) => ({ fromDate, amount }))).toEqual([
+      { fromDate: "2026-03-02", amount: 9375 },
+      { fromDate: "2026-01-02", amount: 8450 },
+    ]);
+    expect(created.startDate).toBe("2026-01-02");
+
+    // Read again after the history was changed by hand
+    await send("DELETE", `/api/budget/contracts/${created.id}/prices/${created.prices[1]!.id}`);
+    const rebuilt = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/prices/rebuild`));
+    expect(rebuilt.prices).toHaveLength(2);
   });
 });

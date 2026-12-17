@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CONTRACT_INTERVALS,
   CONTRACT_KINDS,
+  CONTRACT_YEARS,
   formatMoney,
   moneyInputValue,
   NOTICE_TO,
@@ -37,6 +38,9 @@ export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
   other: "contract",
 };
 
+/** Date inputs: the browser already refuses years outside what the server accepts. */
+const DATE = { type: "date", min: `${CONTRACT_YEARS.min}-01-01`, max: `${CONTRACT_YEARS.max}-12-31` } as const;
+
 const ended = (c: ContractDto, day: string) => c.archived || (!!c.endDate && c.endDate <= day);
 
 /** Running contracts with their costs, warnings and cancellation dates, and suggestions from the bookings. */
@@ -53,6 +57,7 @@ export function BudgetContractsPage() {
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
   const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
   const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount }), onSuccess: refresh });
+  const rebuildPrices = useMutation({ mutationFn: api.rebuildContractPrices, onSuccess: refresh });
   const removePrice = useMutation({ mutationFn: (x: { id: string; priceId: string }) => api.deleteContractPrice(x.id, x.priceId), onSuccess: refresh });
   const day = today();
   const contracts = data?.contracts ?? [];
@@ -129,6 +134,12 @@ export function BudgetContractsPage() {
                 ))}
               </ul>
             )}
+            {c.bookingCount > 0 && c.interval > 0 && (
+              <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(c.id)}>
+                <Icon name="history" className="size-3.5" />
+                {k.rebuildPrices}
+              </button>
+            )}
             {c.bookings.length > 0 && (
               <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
                 {c.bookings.map((b) => (
@@ -201,6 +212,20 @@ export function BudgetContractsPage() {
                     {k.dismiss}
                   </button>
                 </div>
+                <details className="w-full text-sm">
+                  <summary className="cursor-pointer text-stone-500">{k.showBookings}</summary>
+                  <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+                    {s.bookings.map((b) => (
+                      <li key={b.id} className="flex items-start gap-2 py-1">
+                        <span className="w-20 shrink-0 text-stone-500">{dateText(locale, b.date)}</span>
+                        <span className="min-w-0 flex-1 truncate text-stone-500" title={`${b.counterparty} ${b.purpose}`.trim()}>
+                          {b.purpose || b.counterparty}
+                        </span>
+                        <span className="tabular-nums">{money(locale, b.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>
@@ -244,14 +269,32 @@ export function BudgetContractsPage() {
 
 const hasConditions = (c: ContractDto) => !!(c.mandateRef || c.creditorId || c.counterpartyIban || c.counterpartyText || c.purposeText);
 
-/** Kinds guessed from the category of a suggestion's bookings. */
-const KIND_OF_CATEGORY: Record<string, ContractKind> = {
+/** Kinds guessed from the category of a suggestion's bookings: built-in ones by key, own ones (and their parent) by words in the name. */
+const KIND_OF_PRESET: Record<string, ContractKind> = {
   "preset-insurance": "insurance",
   "preset-internet_phone": "telecom",
   "preset-utilities": "energy",
   "preset-subscriptions": "subscription",
   "preset-gifts": "donation",
 };
+const KIND_WORDS: [RegExp, ContractKind][] = [
+  [/versicher|insurance/i, "insurance"],
+  [/abo|streaming|subscription/i, "subscription"],
+  [/internet|telefon|handy|mobilfunk|phone/i, "telecom"],
+  [/strom|energie|heizung|electricity|energy/i, "energy"],
+  [/spende|donation|charity/i, "donation"],
+  [/mitglied|verein|membership/i, "membership"],
+  [/kredit|darlehen|loan/i, "loan"],
+];
+function guessKind(categoryId: string | null, categories: ReturnType<typeof useCategories>): ContractKind {
+  for (const id of [categoryId, categories.topOf(categoryId)]) {
+    const c = id ? categories.byId.get(id) : undefined;
+    if (!c) continue;
+    const kind = KIND_OF_PRESET[c.id] ?? (c.name ? KIND_WORDS.find(([re]) => re.test(c.name!))?.[1] : undefined);
+    if (kind) return kind;
+  }
+  return "other";
+}
 
 function ContractForm({ source, onDone }: { source: ContractDto | ContractSuggestionDto | null; onDone: () => void }) {
   const { t, locale } = useI18n();
@@ -265,7 +308,7 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
   const [form, setForm] = useState({
     name: source?.name ?? "",
     provider: source?.provider ?? "",
-    kind: contract?.kind ?? (suggestion?.categoryId ? (KIND_OF_CATEGORY[categories.topOf(suggestion.categoryId) ?? ""] ?? KIND_OF_CATEGORY[suggestion.categoryId] ?? "other") : "other"),
+    kind: contract?.kind ?? guessKind(suggestion?.categoryId ?? null, categories),
     categoryId: source?.categoryId ?? null,
     accountId: source?.accountId ?? "",
     amount: cents(source?.amount),
@@ -360,13 +403,13 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
           </select>
         </div>
         {field("contractNumber", k.contractNumber, { maxLength: 100 })}
-        {field("startDate", k.startDate, { type: "date" })}
-        {field("endDate", k.endDate, { type: "date" })}
+        {field("startDate", k.startDate, DATE)}
+        {field("endDate", k.endDate, DATE)}
       </div>
       <fieldset className="space-y-3 rounded-lg border border-stone-200 p-3 dark:border-stone-800">
         <legend className="px-1 text-sm font-medium">{k.term}</legend>
         <div className="grid grid-cols-2 gap-3">
-          {field("minTermUntil", k.minTermUntil, { type: "date" })}
+          {field("minTermUntil", k.minTermUntil, DATE)}
           {field("autoRenewMonths", k.autoRenewMonths, { type: "number", min: 1, max: 120 })}
           {field("noticeMonths", k.noticeMonths, { type: "number", min: 0, max: 120 })}
           <div>

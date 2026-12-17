@@ -16,7 +16,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   subscriptions …) with costs per month and year. Suggestions come from recurring debits (SEPA
   mandate, PayPal merchant or payee); new bookings are linked by the contract's conditions. Shows
   missing debits, price changes to confirm and the cancellation deadline from the minimum term,
-  renewal and notice period. MCP tool `get_contracts`.
+  renewal and notice period. Suggestions list the bookings they were found from; taking one over
+  reads the price history from its bookings (a raise years ago included), and a button reads it
+  again later. MCP tool `get_contracts`.
 
 - **Image provenance:** every published Docker image carries a signed build provenance
   attestation; check it with

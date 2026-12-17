@@ -1,5 +1,6 @@
 import { budgetAccount, budgetBooking, contract, contractDismissed, contractPrice, type Db } from "@trackalizer/db";
 import {
+  priceSteps,
   contractMatches,
   contractStatus,
   contractTotals,
@@ -152,3 +153,22 @@ export function contractsOverview(db: Db, me: string, today: string): ContractsD
 export function dismissSuggestion(db: Db, me: string, key: string) {
   db.insert(contractDismissed).values({ userId: me, key }).onConflictDoNothing().run();
 }
+
+/**
+ * Replaces a contract's price history by the one its linked bookings show (`priceSteps`); the
+ * contract's own amount closes it from `today` when the bookings end on another one. Without
+ * bookings (or irregular) the history stays as it is. Returns whether it was replaced.
+ */
+export function rebuildPrices(db: Db, contractId: string, today: string): boolean {
+  const c = db.select().from(contract).where(eq(contract.id, contractId)).get();
+  if (!c) return false;
+  const steps = priceSteps(db.select({ date: budgetBooking.date, amount: budgetBooking.amount }).from(budgetBooking).where(eq(budgetBooking.contractId, contractId)).all(), c.interval);
+  if (!steps.length) return false;
+  if (steps.at(-1)!.amount !== c.amount) steps.push({ fromDate: today, amount: c.amount });
+  db.transaction((tx) => {
+    tx.delete(contractPrice).where(eq(contractPrice.contractId, contractId)).run();
+    tx.insert(contractPrice).values(steps.map((p) => ({ contractId, ...p }))).run();
+  });
+  return true;
+}
+
