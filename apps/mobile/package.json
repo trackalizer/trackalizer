@@ -13,7 +13,7 @@
     "@better-auth/expo": "1.7.30",
     "@expo/vector-icons": "15.1.1",
     "@react-native-community/datetimepicker": "9.3.0",
-    "@tanstack/react-query": "5.108.6",
+    "@tanstack/react-query": "5.108.7",
     "@trackalizer/shared": "workspace:*",
     "better-auth": "1.7.30",
     "expo": "58.0.23",
