@@ -10,6 +10,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - **Contracts:** a new tab in Finances lists running contracts (insurance, phone, energy,
@@ -18,14 +20,15 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   missing debits, price changes to confirm and the cancellation deadline from the minimum term,
   renewal and notice period. Suggestions list the bookings they were found from; taking one over
   reads the price history from its bookings (a raise years ago included), and a button reads it
-  again later (keeping a planned price and saying what it found). Collective debits split by hand count per part: a part whose note names a contract
-  belongs to it with its own amount. A planned price (a cheaper first year, an announced raise)
-  shows on the card, counts into the yearly cost and takes over on its day. A contract's bookings and
-  prices open in dialogs from its card. The fixed cost tiles open a breakdown by kind (ring and list,
-  per month or year) with the share of income that goes into fixed costs. Kinds "Housing" and
-  "Taxes & levies" (guessed from the rent and taxes categories). Suggestions without a SEPA mandate always get an
-  amount range, so older payments to the same counterparty stay out. A booking can start a new
-  contract ("New contract from this booking", the form filled from it). MCP tool `get_contracts`.
+  again later (keeping a planned price and saying what it found). Collective debits split by hand
+  count per part: a part whose note names a contract belongs to it with its own amount. A planned
+  price (a cheaper first year, an announced raise) shows on the card, counts into the yearly cost
+  and takes over on its day. A contract's bookings and prices open in dialogs from its card. The
+  fixed cost tiles open a breakdown by kind (ring and list, per month or year) with the share of
+  income that goes into fixed costs. Kinds "Housing" and "Taxes & levies" (guessed from the rent and
+  taxes categories). Suggestions without a SEPA mandate always get an amount range, so older
+  payments to the same counterparty stay out. A booking can start a new contract ("New contract from
+  this booking", the form filled from it). MCP tool `get_contracts`.
 
 - **Image provenance:** every published Docker image carries a signed build provenance
   attestation; check it with
@@ -143,6 +146,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Upgrade notes
 
+- The release line moves to 0.2: with `TRACKALIZER_VERSION=0.1` (the old default) you stay on
+  0.1.0. Set `TRACKALIZER_VERSION=0.2.0` in your `.env`, or take over the new default `0.2` from
+  `deploy/docker-compose.image.yml`.
 - If you copied a Compose file, take over the new `security_opt`, `cap_drop`, `cap_add` and
   `ports` lines from `deploy/docker-compose.image.yml`. `USER_UID`/`USER_GID` must not be `0`.
 - If your Compose file drops capabilities (`cap_drop: ALL`), add `KILL` to `cap_add` as in
@@ -189,5 +195,6 @@ for others to try.
 - **Android app 0.6.0:** built per instance and offered for download by the own server; code
   updates come from the own server.
 
-[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...dev
+[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.2.0...dev
+[0.2.0]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/trackalizer/trackalizer/releases/tag/v0.1.0

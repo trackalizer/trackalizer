@@ -4,9 +4,9 @@
 # the repository instead, use docker-compose.yml.
 services:
   trackalizer:
-    # TRACKALIZER_VERSION: a release (0.1.0), a release line that follows its updates (0.1,
+    # TRACKALIZER_VERSION: a release (0.2.0), a release line that follows its updates (0.2,
     # the default) or latest.
-    image: ghcr.io/trackalizer/trackalizer:${TRACKALIZER_VERSION:-0.1}
+    image: ghcr.io/trackalizer/trackalizer:${TRACKALIZER_VERSION:-0.2}
     restart: unless-stopped
     # TRACKALIZER_BIND=127.0.0.1 publishes the port only on the host itself – recommended when the
     # reverse proxy runs on the same host (Docker's port rules bypass host firewalls such as ufw).
