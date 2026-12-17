@@ -322,7 +322,9 @@ dismisses the key.
 ### UI and MCP
 
 - Tab "Contracts": tiles fixed costs per month and year, running contracts, next cancellation
-  deadline; suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
+  deadline; the fixed cost tiles open a breakdown dialog (`Donut` by kind, list with the contracts,
+  month/year, share of the average monthly income of the last four whole quarters, via
+  `/budget/period`); suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
   by kind with amount, interval, last/next payment, warnings (missing, price change with "take
   over", planned price, cancellation deadline, amber within 60 days), bookings and price history
   behind two buttons, each a dialog (the booking list, `GET /budget/bookings?contractId=`, a booking

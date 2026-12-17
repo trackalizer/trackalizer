@@ -88,12 +88,12 @@ function DialogView({ request, onDone }: { request: Request; onDone: (value: boo
   const danger = request.kind === "confirm" && request.options.danger !== false;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/40 p-4" onClick={cancel}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-sm dark:bg-black/70" onClick={cancel}>
       <form
         role="alertdialog"
         aria-modal="true"
         aria-label={request.kind === "confirm" ? request.message : request.title}
-        className="w-full max-w-sm space-y-4 rounded-xl bg-white p-5 shadow-xl dark:bg-stone-900"
+        className="w-full max-w-sm space-y-4 rounded-xl bg-white p-5 shadow-xl ring-1 ring-stone-900/10 dark:bg-stone-900 dark:ring-stone-700"
         onClick={(e) => e.stopPropagation()}
         onSubmit={onSubmit}
       >

@@ -21,7 +21,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   again later (keeping a planned price and saying what it found). Collective debits split by hand count per part: a part whose note names a contract
   belongs to it with its own amount. A planned price (a cheaper first year, an announced raise)
   shows on the card, counts into the yearly cost and takes over on its day. A contract's bookings and
-  prices open in dialogs from its card. Suggestions without a SEPA mandate always get an
+  prices open in dialogs from its card. The fixed cost tiles open a breakdown by kind (ring and list,
+  per month or year) with the share of income that goes into fixed costs. Suggestions without a SEPA mandate always get an
   amount range, so older payments to the same counterparty stay out. A booking can start a new
   contract ("New contract from this booking", the form filled from it). MCP tool `get_contracts`.
 
@@ -31,6 +32,7 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Dialogs** stand out from the page: a darker, blurred backdrop and a thin frame.
 - **MCP:** the server tells AI clients that booking texts, calendar entries, documents, product
   names, receipt lines, security names, error texts of outside services and the client names in
   the MCP and sign-in logs come from third parties and are data, not instructions; the tools that

@@ -183,7 +183,11 @@ Der Reiter **Vermögen** zeigt Konten, Depots, Vermögenswerte, Verbindlichkeite
 
 Der Reiter **Verträge** sammelt laufende Verträge mit Ausgaben: Versicherungen, Telefon und
 Internet, Energie, Abos, Mitgliedschaften, Spenden, Kredite. Oben stehen die Fixkosten pro Monat
-und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
+und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist. Ein Klick auf die
+Fixkosten öffnet die **Aufschlüsselung**: ein Ring und eine Liste nach Art, darunter die Verträge
+(ein Klick springt zur Karte), umschaltbar zwischen Monat und Jahr (die nächsten 12 Monate,
+geplante Preise eingerechnet), dazu die **Fixkostenquote**: welcher Anteil deines Einkommens der
+letzten 12 Monate in Fixkosten geht.
 
 - **Vorschläge aus den Buchungen:** Trackalizer sucht wiederkehrende Abbuchungen, die etwa gleich
   hoch sind und monatlich, vierteljährlich, halbjährlich oder jährlich kommen. Lastschriften

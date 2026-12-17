@@ -13,12 +13,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-stone-950/40 sm:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-stone-950/50 backdrop-blur-sm sm:p-6 dark:bg-black/70" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[85vh] sm:max-w-lg sm:rounded-xl dark:bg-stone-900"
+        className="flex h-full w-full flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[85vh] sm:max-w-lg sm:rounded-xl sm:ring-1 sm:ring-stone-900/10 dark:bg-stone-900 dark:sm:ring-stone-700"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3 dark:border-stone-800">

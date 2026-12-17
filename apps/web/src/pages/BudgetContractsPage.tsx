@@ -14,6 +14,7 @@ import {
   type ContractKind,
   type ContractSuggestionDto,
   type NoticeTo,
+  FLOW_PALETTE,
   suggestionFromBooking,
 } from "@trackalizer/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -26,7 +27,7 @@ import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { dayDate } from "../lib/calendar.ts";
 import { addDays, today } from "../lib/nutrition.ts";
-import { BookingForm, BookingList, BUDGET, CategorySelect, Frame, useCategories } from "./BudgetPage.tsx";
+import { BookingForm, BookingList, BUDGET, CategorySelect, Donut, Frame, useCategories } from "./BudgetPage.tsx";
 
 const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
 const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
@@ -62,6 +63,8 @@ export function BudgetContractsPage() {
   // A suggestion whose bookings are shown, and the contract whose price history is open
   const [showing, setShowing] = useState<ContractSuggestionDto | null>(null);
   const [pricing, setPricing] = useState<string | null>(null);
+  // The fixed costs broken down by kind, per month or per year
+  const [breakdown, setBreakdown] = useState<"month" | "year" | null>(null);
   const { data: bookingAccounts = [] } = useQuery({ queryKey: [...BUDGET, "accounts"], queryFn: api.budgetAccounts });
   const openBooking = async (b: { id: string; date: string; accountId?: string }) => {
     const list = await api.budgetBookings({ month: b.date.slice(0, 7), ...(b.accountId ? { accountId: b.accountId } : {}) });
@@ -121,7 +124,7 @@ export function BudgetContractsPage() {
     const s = c.status;
     const isEnded = ended(c, day);
     return (
-      <section key={c.id} className={`card space-y-2 ${isEnded ? "opacity-60" : ""}`}>
+      <section key={c.id} id={`contract-${c.id}`} className={`card scroll-mt-20 space-y-2 ${isEnded ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-2">
           <Icon name={CONTRACT_ICONS[c.kind]} className="mt-0.5 size-5 text-brand-700 dark:text-brand-500" />
           <div className="min-w-0 flex-1">
@@ -211,17 +214,28 @@ export function BudgetContractsPage() {
       {data && (
         <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {[
-            { label: k.monthlyTotal, value: money(locale, data.totals.monthly), strong: true },
-            { label: k.yearlyTotal, value: money(locale, data.totals.yearly) },
+            { label: k.monthlyTotal, value: money(locale, data.totals.monthly), strong: true, unit: "month" as const },
+            { label: k.yearlyTotal, value: money(locale, data.totals.yearly), unit: "year" as const },
             { label: k.count, value: String(data.totals.count) },
             { label: k.nextDeadline, value: deadline ? dateText(locale, deadline.status.cancellation!.cancelBy) : k.noDeadline, sub: deadline?.name },
-          ].map((x) => (
-            <div key={x.label} className="card py-3 sm:py-4">
-              <p className="text-xs text-stone-500">{x.label}</p>
-              <p className={`tabular-nums ${x.strong ? "text-xl" : "text-lg"} font-semibold`}>{x.value}</p>
-              {x.sub && <p className="truncate text-xs text-stone-500">{x.sub}</p>}
-            </div>
-          ))}
+          ].map((x) => {
+            const body = (
+              <>
+                <p className="text-xs text-stone-500">{x.label}</p>
+                <p className={`tabular-nums ${x.strong ? "text-xl" : "text-lg"} font-semibold`}>{x.value}</p>
+                {x.sub && <p className="truncate text-xs text-stone-500">{x.sub}</p>}
+              </>
+            );
+            return x.unit && data.totals.count > 0 ? (
+              <button key={x.label} type="button" className="card py-3 text-left transition-colors hover:border-brand-500 sm:py-4" title={k.openBreakdown} onClick={() => setBreakdown(x.unit)}>
+                {body}
+              </button>
+            ) : (
+              <div key={x.label} className="card py-3 sm:py-4">
+                {body}
+              </div>
+            );
+          })}
         </div>
       )}
       {data && data.suggestions.length > 0 && (
@@ -289,6 +303,19 @@ export function BudgetContractsPage() {
       {editing && (
         <Modal title={editing !== "new" && "id" in editing ? k.edit : k.add} onClose={() => setEditing(null)}>
           <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+        </Modal>
+      )}
+      {breakdown && (
+        <Modal title={k.breakdown} onClose={() => setBreakdown(null)}>
+          <FixedCosts
+            contracts={running}
+            unit={breakdown}
+            onUnit={setBreakdown}
+            onOpen={(id) => {
+              setBreakdown(null);
+              document.getElementById(`contract-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
         </Modal>
       )}
       {showing && !booking && (
@@ -394,6 +421,83 @@ function guessKind(categoryId: string | null, categories: ReturnType<typeof useC
     if (kind) return kind;
   }
   return "other";
+}
+
+/** The running contracts' fixed costs by kind: ring, list with each kind's contracts, share of income. */
+function FixedCosts({ contracts, unit, onUnit, onOpen }: { contracts: ContractDto[]; unit: "month" | "year"; onUnit: (u: "month" | "year") => void; onOpen: (id: string) => void }) {
+  const { t, locale } = useI18n();
+  const k = t.budget.contracts;
+  const [hover, setHover] = useState<string | null>(null);
+  const value = (c: ContractDto) => (unit === "month" ? c.status.monthly : c.status.yearly);
+  const kinds = CONTRACT_KINDS.map((kind) => {
+    const items = contracts.filter((c) => c.kind === kind && value(c) > 0).sort((a, b) => value(b) - value(a));
+    return { kind, items, total: items.reduce((s, c) => s + value(c), 0) };
+  })
+    .filter((g) => g.items.length)
+    .sort((a, b) => b.total - a.total);
+  const total = kinds.reduce((s, g) => s + g.total, 0);
+  const color = new Map(kinds.map((g, i) => [g.kind, FLOW_PALETTE[i % FLOW_PALETTE.length]!]));
+  const share = (v: number) => (total ? v / total : 0).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+  // Income of the last four whole quarters, for the share fixed costs take of it
+  const quarters = Array.from({ length: 4 }, (_, i) => {
+    const d = new Date(`${today().slice(0, 7)}-01T00:00:00`);
+    d.setMonth(d.getMonth() - 3 * (i + 1));
+    return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+  });
+  const { data: income } = useQuery({
+    queryKey: [...BUDGET, "fixed-income", quarters[0]],
+    queryFn: async () => (await Promise.all(quarters.map((quarter) => api.budgetPeriod({ quarter })))).reduce((s, p) => s + p.income, 0) / 12,
+  });
+  const monthlyTotal = contracts.reduce((s, c) => s + c.status.monthly, 0);
+  const active = hover ? kinds.find((g) => g.kind === hover) : null;
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-center gap-1 text-sm">
+        {(["month", "year"] as const).map((u) => (
+          <button key={u} type="button" className={`rounded-full px-3 py-1 ${u === unit ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"}`} onClick={() => onUnit(u)}>
+            {u === "month" ? k.unitMonth : k.unitYear}
+          </button>
+        ))}
+      </div>
+      <Donut
+        slices={kinds.map((g) => ({ key: g.kind, value: g.total, color: color.get(g.kind)! }))}
+        center={money(locale, active ? active.total : total)}
+        sub={active ? `${k.kinds[active.kind]} · ${share(active.total)}` : unit === "month" ? k.monthlyTotal : k.yearlyTotal}
+        active={hover}
+        onHover={setHover}
+      />
+      {unit === "year" && <p className="text-center text-xs text-stone-500">{k.yearHint}</p>}
+      <p className="rounded bg-stone-100 px-3 py-2 text-sm dark:bg-stone-800">
+        {income === undefined ? t.common.loading : income > 0 ? k.ofIncome((monthlyTotal / income).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 }), money(locale, Math.round(income))) : k.noIncome}
+      </p>
+      <ul className="space-y-3">
+        {kinds.map((g) => (
+          <li key={g.kind} onMouseEnter={() => setHover(g.kind)} onMouseLeave={() => setHover(null)}>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="size-3 shrink-0 rounded-full" style={{ background: color.get(g.kind) }} />
+              <Icon name={CONTRACT_ICONS[g.kind]} className="size-4 text-stone-500" />
+              <span className="flex-1 font-medium">{k.kinds[g.kind]}</span>
+              <span className="text-xs text-stone-500 tabular-nums">{share(g.total)}</span>
+              <span className="w-24 text-right font-semibold tabular-nums">{money(locale, g.total)}</span>
+            </div>
+            <div className="mt-1 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800">
+              <div className="h-1.5 rounded-full" style={{ width: `${total ? (g.total / total) * 100 : 0}%`, background: color.get(g.kind) }} />
+            </div>
+            <ul className="mt-1">
+              {g.items.map((c) => (
+                <li key={c.id}>
+                  <button type="button" className="flex w-full items-center gap-2 rounded py-0.5 pl-5 text-left text-sm hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => onOpen(c.id)}>
+                    <span className="min-w-0 flex-1 truncate text-stone-600 dark:text-stone-300">{c.name}</span>
+                    <span className="w-24 text-right tabular-nums text-stone-500">{money(locale, value(c))}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function ContractForm({ source, onDone }: { source: ContractDto | ContractSuggestionDto | null; onDone: () => void }) {
