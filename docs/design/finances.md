@@ -259,8 +259,8 @@ under `/api/budget/contracts`, web `/finance/contracts`.
   purpose, amount range – all set ones must hold, none set = kept by hand, never matched.
 - `contract_price` (from date, amount): the history; on creation it is read from the linked
   bookings (`priceSteps`: runs of one amount, from two bookings – half-yearly and yearly from one –
-  so a single correction starts no price; the contract's amount closes it from today if the
-  bookings end on another), else one row; then a row on a confirmed price change and when the
+  so a single correction starts no price; the latest booking starts the contract's amount even
+  alone, and the contract's amount closes it from today if the bookings end on another), else one row; then a row on a confirmed price change and when the
   amount is edited by hand. `POST …/:id/prices/rebuild` reads it from the bookings again and keeps
   planned prices (from a later day); the page then says whether anything changed.
 - Dates are checked for a plausible year (`CONTRACT_YEARS`, 1950–2150), so "0227" is refused.
@@ -324,11 +324,14 @@ dismisses the key.
 - Tab "Contracts": tiles fixed costs per month and year, running contracts, next cancellation
   deadline; suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
   by kind with amount, interval, last/next payment, warnings (missing, price change with "take
-  over", planned price, cancellation deadline, amber within 60 days), bookings (up to five in the
-  card, more in a dialog with the booking list, `GET /budget/bookings?contractId=`; a booking opens
-  the booking dialog) and price history, edit, delete;
+  over", planned price, cancellation deadline, amber within 60 days), bookings and price history
+  behind two buttons, each a dialog (the booking list, `GET /budget/bookings?contractId=`, a booking
+  opens the booking dialog; the prices with delete and rebuild), edit, delete; a suggestion's
+  bookings in a dialog too;
   ended and archived ones behind a toggle. Bookings show a contract chip; the booking dialog has a
-  "Contract" select (automatic, none, or one by hand).
+  "Contract" select (automatic, none, or one by hand) and, for a booking without a contract,
+  "new contract from this booking": `/finance/contracts?fromBooking=&month=&account=` opens the form
+  filled by `suggestionFromBooking` (its group's conditions, amount monthly, range without mandate).
 - MCP `get_contracts` (contracts with derived values, suggestions, totals).
 - Not built yet: linking a single split part by hand, Paperless documents, calendar
   entries for deadlines, the app.

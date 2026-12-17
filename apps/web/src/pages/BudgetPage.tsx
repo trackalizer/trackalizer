@@ -866,7 +866,7 @@ export function BookingList({ bookings, categories, accountName, onOpen }: { boo
   const byDate = new Map<string, BudgetBookingDto[]>();
   for (const x of bookings) byDate.set(x.date, [...(byDate.get(x.date) ?? []), x]);
   return (
-    <div className="card divide-y divide-stone-100 p-0 dark:divide-stone-800">
+    <div className="card divide-y divide-stone-100 overflow-hidden p-0 dark:divide-stone-800">
       {[...byDate].map(([date, items]) => (
         <div key={date}>
           <p className="bg-stone-50 px-4 py-1 text-xs font-medium text-stone-500 dark:bg-stone-900">{dayDate(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</p>
@@ -922,7 +922,7 @@ function CategoryChip({ x, categories }: { x: BudgetBookingDto; categories: Cate
 }
 
 /** The contract a booking pays: by the contracts' conditions, or chosen by hand (also "none"). */
-function ContractLink({ booking }: { booking: BudgetBookingDto }) {
+function ContractLink({ booking, onDone }: { booking: BudgetBookingDto; onDone: () => void }) {
   const { t } = useI18n();
   const k = t.budget.contracts;
   const queryClient = useQueryClient();
@@ -932,8 +932,23 @@ function ContractLink({ booking }: { booking: BudgetBookingDto }) {
     mutationFn: (v: string) => api.linkBookingContract(booking.id, v === "auto" ? { contractId: null, auto: true } : { contractId: v === "none" ? null : v }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: BUDGET }),
   });
+  const navigate = useNavigate();
   const contracts = data?.contracts ?? [];
-  if (!contracts.length) return null;
+  // A booking no contract pays yet can start one
+  const create = !booking.contract && !booking.splits.length && (
+    <button
+      type="button"
+      className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500"
+      onClick={() => {
+        onDone();
+        void navigate({ to: "/finance/contracts", search: { fromBooking: booking.id, month: booking.date.slice(0, 7), account: booking.accountId } as never });
+      }}
+    >
+      <Icon name="add" className="size-3.5" />
+      {k.fromBooking}
+    </button>
+  );
+  if (!contracts.length) return create ? <div>{create}</div> : null;
   return (
     <div>
       <label className="label" htmlFor="bk-contract">{k.bookingContract}</label>
@@ -954,6 +969,7 @@ function ContractLink({ booking }: { booking: BudgetBookingDto }) {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
       </select>
+      {create}
       {link.error && <p className="text-sm text-red-600">{errorText(t, link.error)}</p>}
     </div>
   );
@@ -1256,7 +1272,7 @@ export function BookingForm({ booking, accounts, defaultAccount, categories, onD
         </>
       )}
       {booking && booking.amount < 0 && <BookingLinks booking={booking} onDone={onDone} />}
-      {booking && booking.amount < 0 && !booking.transfer && <ContractLink booking={booking} />}
+      {booking && booking.amount < 0 && !booking.transfer && <ContractLink booking={booking} onDone={onDone} />}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.transfer} onChange={(e) => setForm({ ...form, transfer: e.target.checked })} />
         <Icon name="swap_horiz" className="size-4 text-stone-500" />

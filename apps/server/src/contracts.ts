@@ -242,7 +242,7 @@ export function dismissSuggestion(db: Db, me: string, key: string) {
 export function rebuildPrices(db: Db, contractId: string, today: string): boolean {
   const c = db.select().from(contract).where(eq(contract.id, contractId)).get();
   if (!c) return false;
-  const steps = priceSteps(linkedBookings(db, [contractId]), c.interval);
+  const steps = priceSteps(linkedBookings(db, [contractId]), c.interval, c.amount);
   if (!steps.length) return false;
   if (steps.at(-1)!.amount !== c.amount) steps.push({ fromDate: today, amount: c.amount });
   // Planned prices (from a later day) are not in the bookings yet: keep them

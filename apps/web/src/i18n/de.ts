@@ -1282,6 +1282,7 @@ export const de = {
       showEnded: (n: number) => `Beendete und archivierte (${n})`,
       ended: (date: string) => `beendet ${date}`,
       bookingContract: "Vertrag",
+      fromBooking: "Vertrag aus dieser Buchung anlegen",
       bookingAuto: "Automatisch (nach Bedingungen)",
       bookingNone: "Kein Vertrag",
       bookingManual: "Von Hand zugeordnet",

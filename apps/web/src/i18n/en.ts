@@ -1280,6 +1280,7 @@ export const en: Messages = {
       showEnded: (n: number) => `Ended and archived (${n})`,
       ended: (date: string) => `ended ${date}`,
       bookingContract: "Contract",
+      fromBooking: "New contract from this booking",
       bookingAuto: "Automatic (by conditions)",
       bookingNone: "No contract",
       bookingManual: "Linked by hand",

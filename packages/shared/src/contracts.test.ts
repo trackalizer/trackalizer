@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -145,6 +145,16 @@ describe("priceSteps", () => {
     ]);
     expect(priceSteps([b("2026-01-01", 10), b("2026-02-01", 10)], 0)).toEqual([]);
   });
+  it("starts the current price at its latest booking, even a single one", () => {
+    const rows = [b("2026-02-01", 100), b("2026-05-01", 100), b("2026-08-01", 100), b("2026-11-01", 110)];
+    expect(priceSteps(rows, 3)).toEqual([{ fromDate: "2026-02-01", amount: 100 }]);
+    expect(priceSteps(rows, 3, 110)).toEqual([
+      { fromDate: "2026-02-01", amount: 100 },
+      { fromDate: "2026-11-01", amount: 110 },
+    ]);
+    // A single outlier that is not the contract's price stays out
+    expect(priceSteps([...rows.slice(0, 3), b("2026-11-01", 999)], 3, 100)).toEqual([{ fromDate: "2026-02-01", amount: 100 }]);
+  });
 });
 
 describe("contractInputSchema", () => {
@@ -200,5 +210,17 @@ describe("planned prices", () => {
     expect(upcomingPrice(prices, "2026-06-10", 200)).toBeUndefined();
     expect(widenRange({ amountMin: 1599, amountMax: 2399 }, 3999)).toEqual({ amountMin: 1599, amountMax: 4799 });
     expect(widenRange({ amountMin: null, amountMax: null }, 3999)).toEqual({ amountMin: null, amountMax: null });
+  });
+});
+
+describe("suggestionFromBooking", () => {
+  const base = { id: "b1", date: "2026-10-30", accountId: "acc", categoryId: "cat" };
+  it("drafts a monthly contract by mandate and creditor", () => {
+    const s = suggestionFromBooking({ ...base, amount: -4754, counterparty: "Muster Netz GmbH", purpose: "Rechnung 1 EREF: X MREF: NETZ-1 CRED: DE00ZZZ00000000009" });
+    expect(s).toMatchObject({ name: "Muster Netz GmbH", provider: "Muster Netz GmbH", interval: 1, amount: 4754, mandateRef: "NETZ-1", creditorId: "DE00ZZZ00000000009", amountMin: null, amountMax: null, categoryId: "cat", accountId: "acc", bookingIds: ["b1"], key: "" });
+  });
+  it("adds an amount range without a mandate, and skips income", () => {
+    expect(suggestionFromBooking({ ...base, amount: -1000, counterparty: "Muster Verein", purpose: "Beitrag" })).toMatchObject({ counterpartyText: "muster verein", amountMin: 800, amountMax: 1200 });
+    expect(suggestionFromBooking({ ...base, amount: 1000, counterparty: "Muster Verein", purpose: "Beitrag" })).toBeNull();
   });
 });

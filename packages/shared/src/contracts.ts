@@ -290,6 +290,19 @@ export function contractGroup(b: Pick<ContractBooking, "counterparty" | "purpose
   return { key: `counterparty:${cp}`, provider: b.counterparty.trim(), match: { ...empty, counterpartyText: cp } };
 }
 
+/**
+ * A contract drafted from one booking (the "new contract" button of a booking): its group's
+ * conditions, its amount monthly, its category and account. Without a mandate an amount range keeps
+ * other payments to the same counterparty out, as for suggestions.
+ */
+export function suggestionFromBooking(b: Pick<ContractBooking, "id" | "date" | "amount" | "counterparty" | "purpose" | "categoryId" | "accountId">): ContractSuggestionDto | null {
+  const g = contractGroup(b);
+  if (!g || b.amount >= 0) return null;
+  const amount = -b.amount;
+  const range = g.match.mandateRef ? {} : { amountMin: Math.floor(amount * 0.8), amountMax: Math.ceil(amount * 1.2) };
+  return { ...g.match, ...range, key: "", name: g.provider, provider: g.provider, interval: 1, amount, yearly: amount * 12, first: b.date, last: b.date, count: 1, categoryId: b.categoryId, accountId: b.accountId, bookingIds: [b.id], bookings: [] };
+}
+
 /** The interval most gaps between the dates (ascending) fit, or null. */
 export function rhythm(dates: string[]): 1 | 3 | 6 | 12 | null {
   if (dates.length < 2) return null;
@@ -515,7 +528,7 @@ export function widenRange(m: Pick<ContractMatch, "amountMin" | "amountMax">, am
  * first; a run counts from two bookings (half-yearly and yearly ones: from one), so a single
  * correction or extra charge does not start a price. Irregular contracts have none.
  */
-export function priceSteps(bookings: { date: string; amount: number }[], interval: number): { fromDate: string; amount: number }[] {
+export function priceSteps(bookings: { date: string; amount: number }[], interval: number, current?: number): { fromDate: string; amount: number }[] {
   if (interval <= 0) return [];
   const asc = [...bookings].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const runs: { fromDate: string; amount: number; n: number }[] = [];
@@ -528,6 +541,9 @@ export function priceSteps(bookings: { date: string; amount: number }[], interva
   for (const r of runs.filter((r) => r.n >= (interval >= 6 ? 1 : 2))) {
     if (steps.at(-1)?.amount !== r.amount) steps.push({ fromDate: r.fromDate, amount: r.amount });
   }
+  // The latest bookings at the contract's current price start it, even when there is only one so far
+  const latest = runs.at(-1);
+  if (current !== undefined && latest?.amount === current && steps.at(-1)?.amount !== current) steps.push({ fromDate: latest.fromDate, amount: current });
   return steps;
 }
 

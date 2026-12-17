@@ -186,6 +186,10 @@ month and year, the number of running contracts and the next cancellation deadli
   from the bookings, earlier raises included.
 - **Add contract** also works by hand, e.g. for a contract without a debit. Without conditions
   under "Linking bookings" it gets no bookings.
+- **Contract from a booking:** when detection misses a contract (say its first debit was lower
+  because of a credit), open one of its bookings and choose **New contract from this booking**. The
+  form comes with the provider, amount, category, account and the booking's conditions (mandate,
+  else counterparty and amount range). Saving links all matching bookings.
 - **Linking:** new bookings that meet a contract's conditions are linked to it; the booking list
   then shows its name. In the booking dialog, **Contract** lets you choose another one or "No
   contract"; that choice stays.
@@ -196,14 +200,15 @@ month and year, the number of running contracts and the next cancellation deadli
   part's amount is what counts.
 - **Notices:** **Debit missing** when a payment is clearly overdue. **Price changed** when the
   latest bookings have another amount; the new price only applies after **Take over**, the old one
-  stays in the history. **Read the price history from the bookings** (below a contract's bookings)
+  stays in the history. **Read the price history from the bookings** (in the "… prices" dialog)
   builds the history again from the bookings; a planned price stays. A line below says what it
   found, such as “No price change found”.
 - **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
   **New price** and **from** in the contract. The card shows it, highlighted from 60 days before;
   the yearly cost already counts it from its day, and on that day it becomes the contract's price.
-- **Bookings:** up to five bookings unfold in the card; with more, "… bookings" opens the list in
-  a dialog. Clicking a booking opens it.
+- **Bookings and prices:** "… bookings" and "… prices" in the card each open a dialog: the
+  bookings as on the bookings page (clicking one opens it), the price history with delete and
+  **Read the price history from the bookings**.
 - **Cancellation:** with minimum term, renewal and notice period (in months, to the end of the
   term, a month or any day) the card shows by when you must cancel. From 60 days before, the
   notice is highlighted.

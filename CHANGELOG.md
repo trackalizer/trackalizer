@@ -20,9 +20,10 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   reads the price history from its bookings (a raise years ago included), and a button reads it
   again later (keeping a planned price and saying what it found). Collective debits split by hand count per part: a part whose note names a contract
   belongs to it with its own amount. A planned price (a cheaper first year, an announced raise)
-  shows on the card, counts into the yearly cost and takes over on its day. Bookings open from the
-  card; more than five open as a list in a dialog. Suggestions without a SEPA mandate always get an
-  amount range, so older payments to the same counterparty stay out. MCP tool `get_contracts`.
+  shows on the card, counts into the yearly cost and takes over on its day. A contract's bookings and
+  prices open in dialogs from its card. Suggestions without a SEPA mandate always get an
+  amount range, so older payments to the same counterparty stay out. A booking can start a new
+  contract ("New contract from this booking", the form filled from it). MCP tool `get_contracts`.
 
 - **Image provenance:** every published Docker image carries a signed build provenance
   attestation; check it with

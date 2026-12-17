@@ -14,8 +14,10 @@ import {
   type ContractKind,
   type ContractSuggestionDto,
   type NoticeTo,
+  suggestionFromBooking,
 } from "@trackalizer/shared";
-import { useState, type InputHTMLAttributes } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { Modal } from "../components/Modal.tsx";
@@ -57,11 +59,32 @@ export function BudgetContractsPage() {
   const [booking, setBooking] = useState<BudgetBookingDto | null>(null);
   // A contract whose bookings are listed in a dialog (more than fit in its card)
   const [listing, setListing] = useState<ContractDto | null>(null);
+  // A suggestion whose bookings are shown, and the contract whose price history is open
+  const [showing, setShowing] = useState<ContractSuggestionDto | null>(null);
+  const [pricing, setPricing] = useState<string | null>(null);
   const { data: bookingAccounts = [] } = useQuery({ queryKey: [...BUDGET, "accounts"], queryFn: api.budgetAccounts });
   const openBooking = async (b: { id: string; date: string; accountId?: string }) => {
     const list = await api.budgetBookings({ month: b.date.slice(0, 7), ...(b.accountId ? { accountId: b.accountId } : {}) });
     setBooking(list.find((x) => x.id === b.id) ?? null);
   };
+  // "New contract from this booking" (booking dialog): opens the form filled from that booking
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { fromBooking?: string; month?: string; account?: string };
+  useEffect(() => {
+    const { fromBooking, month, account } = search;
+    if (!fromBooking || !month) return;
+    void navigate({ to: "/finance/contracts", search: {} as never, replace: true });
+    void api.budgetBookings({ month, ...(account ? { accountId: account } : {}) }).then((list) => {
+      const b = list.find((x) => x.id === fromBooking);
+      const draft = b && suggestionFromBooking(b);
+      if (!draft) return;
+      setBooking(null);
+      setListing(null);
+      setShowing(null);
+      setPricing(null);
+      setEditing(draft);
+    });
+  }, [search.fromBooking]);
   const [showEnded, setShowEnded] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
@@ -87,6 +110,7 @@ export function BudgetContractsPage() {
   const removePrice = useMutation({ mutationFn: (x: { id: string; priceId: string }) => api.deleteContractPrice(x.id, x.priceId), onSuccess: refresh });
   const day = today();
   const contracts = data?.contracts ?? [];
+  const pricingContract = contracts.find((c) => c.id === pricing);
   const running = contracts.filter((c) => !ended(c, day));
   const endedCount = contracts.length - running.length;
   const deadline = running
@@ -150,63 +174,21 @@ export function BudgetContractsPage() {
           </p>
         )}
         {c.notes && <p className="text-sm text-stone-500">{c.notes}</p>}
-        {c.bookingCount > INLINE_BOOKINGS && (
-          <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 dark:text-brand-500" onClick={() => setListing(c)}>
-            <Icon name="receipt_long" className="size-4" />
-            {k.bookings(c.bookingCount)}
-          </button>
-        )}
-        {(c.bookingCount > 0 || c.prices.length > 1) && (
-          <details className="text-sm">
-            <summary className="cursor-pointer text-stone-500">
-              {c.bookingCount > INLINE_BOOKINGS
-                ? c.prices.length > 1
-                  ? k.prices(c.prices.length)
-                  : k.priceHistory
-                : [c.bookingCount ? k.bookings(c.bookingCount) : "", c.prices.length > 1 ? k.prices(c.prices.length) : ""].filter(Boolean).join(" · ")}
-            </summary>
-            {c.prices.length > 1 && (
-              <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
-                {c.prices.map((p) => (
-                  <li key={p.id} className="flex items-center gap-2 py-1">
-                    <span className="flex-1 text-stone-500">{k.priceFrom(dateText(locale, p.fromDate))}</span>
-                    <span className="tabular-nums">{money(locale, p.amount)}</span>
-                    <button className="text-stone-400 hover:text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(k.confirmDeletePrice)) && removePrice.mutate({ id: c.id, priceId: p.id })}>
-                      <Icon name="delete" className="size-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {c.bookingCount > 0 && c.interval > 0 && (
-              <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(c)}>
-                <Icon name="history" className="size-3.5" />
-                {k.rebuildPrices}
+        {(c.bookingCount > 0 || c.prices.length > 0) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-700 dark:text-brand-500">
+            {c.bookingCount > 0 && (
+              <button type="button" className="inline-flex items-center gap-1" onClick={() => setListing(c)}>
+                <Icon name="receipt_long" className="size-4" />
+                {k.bookings(c.bookingCount)}
               </button>
             )}
-            {rebuilt?.id === c.id && (
-              <p className="text-xs text-stone-500" role="status">
-                {rebuilt.text}
-              </p>
+            {c.prices.length > 0 && (
+              <button type="button" className="inline-flex items-center gap-1" onClick={() => setPricing(c.id)}>
+                <Icon name="history" className="size-4" />
+                {k.prices(c.prices.length)}
+              </button>
             )}
-            {c.bookings.length > 0 && c.bookingCount <= INLINE_BOOKINGS && (
-              <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
-                {c.bookings.map((b) => (
-                  <li key={b.splitId ?? b.id}>
-                    <button type="button" className="flex w-full items-center gap-2 rounded py-1 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => void openBooking(b)}>
-                      <span className="flex-1 text-stone-500">{dateText(locale, b.date)}</span>
-                      {b.splitId && (
-                        <span title={k.part} aria-label={k.part}>
-                          <Icon name="call_split" className="size-4 text-stone-400" />
-                        </span>
-                      )}
-                      <span className="tabular-nums">{money(locale, b.amount)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
+          </div>
         )}
         <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => setEditing(c)}>
@@ -268,27 +250,10 @@ export function BudgetContractsPage() {
                     {k.dismiss}
                   </button>
                 </div>
-                <details className="w-full text-sm">
-                  <summary className="cursor-pointer text-stone-500">{k.showBookings}</summary>
-                  <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
-                    {s.bookings.map((b) => (
-                      <li key={b.splitId ?? b.id}>
-                        <button type="button" className="flex w-full items-start gap-2 rounded py-1 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => void openBooking(b)}>
-                          <span className="w-20 shrink-0 text-stone-500">{dateText(locale, b.date)}</span>
-                          {b.splitId && (
-                            <span className="shrink-0" title={k.part} aria-label={k.part}>
-                              <Icon name="call_split" className="size-4 text-stone-400" />
-                            </span>
-                          )}
-                          <span className="min-w-0 flex-1 truncate text-stone-500" title={`${b.counterparty} ${b.purpose}`.trim()}>
-                            {b.purpose || b.counterparty}
-                          </span>
-                          <span className="tabular-nums">{money(locale, b.amount)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                <button type="button" className="inline-flex w-full items-center gap-1 text-sm font-medium text-brand-700 dark:text-brand-500" onClick={() => setShowing(s)}>
+                  <Icon name="receipt_long" className="size-4" />
+                  {k.showBookings}
+                </button>
               </li>
             ))}
           </ul>
@@ -326,6 +291,58 @@ export function BudgetContractsPage() {
           <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
         </Modal>
       )}
+      {showing && !booking && (
+        <Modal title={`${showing.name} · ${k.bookings(showing.bookings.length)}`} onClose={() => setShowing(null)}>
+          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+            {showing.bookings.map((b) => (
+              <li key={b.splitId ?? b.id}>
+                <button type="button" className="flex w-full items-start gap-2 rounded px-1 py-1.5 text-left text-sm hover:bg-stone-50 dark:hover:bg-stone-800/50" onClick={() => void openBooking(b)}>
+                  <span className="w-20 shrink-0 text-stone-500">{dateText(locale, b.date)}</span>
+                  {b.splitId && (
+                    <span className="shrink-0" title={k.part} aria-label={k.part}>
+                      <Icon name="call_split" className="size-4 text-stone-400" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-stone-500" title={`${b.counterparty} ${b.purpose}`.trim()}>
+                    {b.purpose || b.counterparty}
+                  </span>
+                  <span className="tabular-nums">{money(locale, b.amount)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
+      {pricing && pricingContract && (
+        <Modal title={`${pricingContract.name} · ${k.priceHistory}`} onClose={() => setPricing(null)}>
+          <div className="space-y-2 text-sm">
+            <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+              {pricingContract.prices.map((p) => (
+                <li key={p.id} className="flex items-center gap-2 py-1.5">
+                  <span className="flex-1 text-stone-500">{k.priceFrom(dateText(locale, p.fromDate))}</span>
+                  <span className="tabular-nums">{money(locale, p.amount)}</span>
+                  {pricingContract.prices.length > 1 && (
+                    <button className="text-stone-400 hover:text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(k.confirmDeletePrice)) && removePrice.mutate({ id: pricingContract.id, priceId: p.id })}>
+                      <Icon name="delete" className="size-4" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {pricingContract.bookingCount > 0 && pricingContract.interval > 0 && (
+              <button className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(pricingContract)}>
+                <Icon name="history" className="size-3.5" />
+                {k.rebuildPrices}
+              </button>
+            )}
+            {rebuilt?.id === pricingContract.id && (
+              <p className="text-xs text-stone-500" role="status">
+                {rebuilt.text}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
       {listing && !booking && (
         <Modal title={`${listing.name} · ${k.bookings(listing.bookingCount)}`} onClose={() => setListing(null)}>
           <ContractBookings contractId={listing.id} accounts={bookingAccounts} onOpen={setBooking} />
@@ -359,8 +376,6 @@ const KIND_WORDS: [RegExp, ContractKind][] = [
   [/mitglied|verein|membership/i, "membership"],
   [/kredit|darlehen|loan/i, "loan"],
 ];
-/** Up to this many bookings show in a contract's card; more open in a dialog. */
-const INLINE_BOOKINGS = 5;
 
 /** All bookings of a contract, as in the booking list (a booking paid in part shows whole). */
 function ContractBookings({ contractId, accounts, onOpen }: { contractId: string; accounts: { id: string; name: string }[]; onOpen: (b: BudgetBookingDto) => void }) {

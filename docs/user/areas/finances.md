@@ -188,12 +188,17 @@ und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
 - **Vorschläge aus den Buchungen:** Trackalizer sucht wiederkehrende Abbuchungen, die etwa gleich
   hoch sind und monatlich, vierteljährlich, halbjährlich oder jährlich kommen. Lastschriften
   erkennt es an Mandatsreferenz und Gläubiger-ID, PayPal-Zahlungen am Händler, sonst am Empfänger.
-  Unter **Buchungen anzeigen** siehst du, aus welchen Buchungen ein Vorschlag stammt.
+  **Buchungen anzeigen** zeigt in einem Fenster, aus welchen Buchungen ein Vorschlag stammt.
   **Übernehmen** öffnet den Vertrag schon ausgefüllt, **Ausblenden** blendet den Vorschlag dauerhaft
   aus. Beim Übernehmen liest Trackalizer den Preisverlauf aus den Buchungen, frühere Erhöhungen
   eingeschlossen.
 - **Vertrag anlegen** geht auch von Hand, etwa für einen Vertrag ohne Abbuchung. Ohne Bedingungen
   unter „Zuordnung der Buchungen“ bekommt er keine Buchungen.
+- **Vertrag aus einer Buchung:** Findet die Erkennung einen Vertrag nicht (etwa weil die erste
+  Abbuchung wegen einer Gutschrift niedriger war), öffne eine seiner Buchungen und wähle **Vertrag
+  aus dieser Buchung anlegen**. Das Formular kommt mit Anbieter, Betrag, Kategorie, Konto und den
+  Bedingungen der Buchung (Mandat, sonst Gegenpartei und Betragsspanne). Beim Speichern holt der
+  Vertrag alle passenden Buchungen.
 - **Zuordnung:** Neue Buchungen, die zu den Bedingungen eines Vertrags passen, ordnet Trackalizer
   ihm zu; in der Buchungsliste trägt die Buchung dann seinen Namen. Im Buchungsdialog wählst du
   unter **Vertrag** einen anderen oder „Kein Vertrag“; das bleibt dann so.
@@ -204,15 +209,16 @@ und Jahr, die Zahl der laufenden Verträge und die nächste Kündigungsfrist.
   im Verwendungszweck, der in der Notiz des Teils steht; gezählt wird der Betrag des Teils.
 - **Hinweise:** **Abbuchung fehlt**, wenn eine Zahlung deutlich überfällig ist. **Preis geändert**,
   wenn die letzten Buchungen einen anderen Betrag haben; erst mit **Übernehmen** gilt der neue
-  Preis, der alte bleibt im Verlauf. **Preisverlauf aus den Buchungen lesen** (unter den Buchungen
-  eines Vertrags) baut den Verlauf neu aus den Buchungen auf; ein geplanter Preis bleibt stehen.
+  Preis, der alte bleibt im Verlauf. **Preisverlauf aus den Buchungen lesen** (im Fenster
+  „… Preise“) baut den Verlauf neu aus den Buchungen auf; ein geplanter Preis bleibt stehen.
   Darunter steht, was dabei herauskam, etwa „Keine Preisänderung gefunden“.
 - **Geplanter Preis:** Kostet ein Vertrag im ersten Jahr weniger oder ist eine Erhöhung
   angekündigt, trägst du im Vertrag **Neuer Preis** und **gilt ab** ein. Die Karte zeigt ihn an,
   ab 60 Tage vorher hervorgehoben; die Jahreskosten rechnen ihn ab seinem Tag schon ein, und an dem
   Tag wird er zum Preis des Vertrags.
-- **Buchungen:** Bis fünf Buchungen stehen aufklappbar in der Karte, bei mehr öffnet ein Klick auf
-  „… Buchungen“ die Liste in einem Fenster. Ein Klick auf eine Buchung öffnet sie.
+- **Buchungen und Preise:** „… Buchungen“ und „… Preise“ in der Karte öffnen je ein Fenster: die
+  Buchungen wie auf der Buchungsseite (ein Klick öffnet eine Buchung), den Preisverlauf mit Löschen
+  und **Preisverlauf aus den Buchungen lesen**.
 - **Kündigung:** Mit Mindestlaufzeit, Verlängerung und Kündigungsfrist (in Monaten, zum
   Laufzeitende, Monatsende oder beliebigen Tag) zeigt die Karte, bis wann du kündigen musst. Ab
   60 Tagen vorher ist der Hinweis hervorgehoben.
