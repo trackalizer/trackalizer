@@ -106,6 +106,85 @@ export const budgetRule = sqliteTable(
   (t) => [index("budget_rule_user_idx").on(t.userId)],
 );
 
+/**
+ * A running contract of a user (insurance, phone, subscription …) – outgoing money only. Bookings
+ * are linked by its matching conditions (all set ones must hold; none set = entered by hand, never
+ * matched) or by hand.
+ */
+export const contract = sqliteTable(
+  "contract",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    provider: text().notNull().default(""),
+    /** "insurance" | "telecom" | "energy" | "subscription" | "membership" | "donation" | "loan" | "other" */
+    kind: text().notNull().default("other"),
+    categoryId: text().references(() => budgetCategory.id, { onDelete: "set null" }),
+    accountId: text().references(() => budgetAccount.id, { onDelete: "set null" }),
+    /** Expected amount per interval, in cents (positive); changes only by hand or a confirmed price change. */
+    amount: integer().notNull(),
+    /** Months between payments: 1, 3, 6, 12; 0 = irregular. */
+    interval: integer().notNull().default(1),
+    startDate: text(),
+    /** Ended on this day (null = running). */
+    endDate: text(),
+    /** End of the minimum term. */
+    minTermUntil: text(),
+    /** Notice period in months (null = unknown) and what it runs to: "term" | "month" | "any". */
+    noticeMonths: integer(),
+    noticeTo: text().notNull().default("term"),
+    /** Renewal after the minimum term in months; null = cancellable monthly after it. */
+    autoRenewMonths: integer(),
+    contractNumber: text().notNull().default(""),
+    notes: text().notNull().default(""),
+    /* Matching conditions; "" / null = none. */
+    mandateRef: text().notNull().default(""),
+    creditorId: text().notNull().default(""),
+    counterpartyIban: text().notNull().default(""),
+    /** Lower case, "contains". */
+    counterpartyText: text().notNull().default(""),
+    purposeText: text().notNull().default(""),
+    /** Amount range in cents without sign. */
+    amountMin: integer(),
+    amountMax: integer(),
+    archived: integer({ mode: "boolean" }).notNull().default(false),
+    createdAt: timestamp(),
+  },
+  (t) => [index("contract_user_idx").on(t.userId)],
+);
+
+/** A confirmed price of a contract from a day on (the history; the current one is `contract.amount`). */
+export const contractPrice = sqliteTable(
+  "contract_price",
+  {
+    id: id(),
+    contractId: text()
+      .notNull()
+      .references(() => contract.id, { onDelete: "cascade" }),
+    fromDate: text().notNull(),
+    amount: integer().notNull(),
+    createdAt: timestamp(),
+  },
+  (t) => [index("contract_price_contract_idx").on(t.contractId)],
+);
+
+/** A contract suggestion the user dismissed (by its detection key), so it stays away. */
+export const contractDismissed = sqliteTable(
+  "contract_dismissed",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text().notNull(),
+    createdAt: timestamp(),
+  },
+  (t) => [uniqueIndex("contract_dismissed_user_key_idx").on(t.userId, t.key)],
+);
+
 /** A booking on an account; amount signed (negative = money out). */
 export const budgetBooking = sqliteTable(
   "budget_booking",
@@ -130,9 +209,14 @@ export const budgetBooking = sqliteTable(
     importId: text().references(() => budgetImport.id, { onDelete: "cascade" }),
     /** Recognises the same booking in a later, overlapping export. */
     importKey: text(),
+    /** The contract it pays (null = none). */
+    contractId: text().references((): AnySQLiteColumn => contract.id, { onDelete: "set null" }),
+    /** "match" (by the contract's conditions) | "manual" (linked or unlinked by hand: never changed by matching) | null */
+    contractSource: text(),
     createdAt: timestamp(),
   },
   (t) => [
+    index("budget_booking_contract_idx").on(t.contractId),
     index("budget_booking_account_date_idx").on(t.accountId, t.date),
     index("budget_booking_category_idx").on(t.categoryId),
     uniqueIndex("budget_booking_import_key_idx").on(t.accountId, t.importKey),

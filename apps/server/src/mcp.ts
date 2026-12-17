@@ -329,6 +329,17 @@ export function createMcpServer(db: Db, auth: TokenAuth, get: InternalGet, versi
   );
 
   server.registerTool(
+    "get_contracts",
+    {
+      description:
+        "The user's running contracts with outgoing money (insurance, phone and internet, energy, subscriptions, memberships, donations, loans), amounts in positive cents per interval (`interval` in months: 1, 3, 6, 12; 0 = irregular). Each with cost per month and year, the latest and next payment, `missing` (expected debit not booked), `priceChange` (the latest bookings differ from the amount; waits for the user to confirm), the cancellation deadline (`cancelBy`, earliest end `endsAt`; from the notice period in months to the end of the term, a month or any day, the minimum term and the renewal), its matching conditions (SEPA mandate and creditor id, counterparty IBAN, texts, amount range) and its latest linked bookings. Also `suggestions`: recurring debits found in the bookings that no contract covers yet, and the totals of the running contracts. Provider names and suggestions come from bank booking texts." + UNTRUSTED,
+      inputSchema: z.object({}),
+      annotations: thirdParty,
+    },
+    async () => answer("/budget/contracts"),
+  );
+
+  server.registerTool(
     "get_assets",
     {
       description:

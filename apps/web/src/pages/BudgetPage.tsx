@@ -64,6 +64,7 @@ const TABS: { key: keyof Messages["budget"]["tabs"]; to: string; icon: IconName;
   { key: "limits", to: "/finance/limits", icon: "speed" },
   { key: "accounts", to: "/finance/accounts", icon: "account_balance" },
   { key: "assets", to: "/finance/assets", icon: "real_estate_agent" },
+  { key: "contracts", to: "/finance/contracts", icon: "contract" },
   { key: "portfolios", to: "/finance/portfolios", icon: "candlestick_chart" },
   { key: "categories", to: "/finance/categories", icon: "category" },
   { key: "rules", to: "/finance/rules", icon: "rule" },
@@ -857,6 +858,12 @@ export function BudgetBookingsPage() {
                         {x.counterparty && x.purpose && <span className="block truncate text-xs text-stone-500">{x.purpose}</span>}
                         <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs">
                           <CategoryChip x={x} categories={categories} />
+                          {x.contract && (
+                            <span className="inline-flex items-center gap-1 rounded bg-stone-100 px-1.5 py-0.5 text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                              <Icon name="contract" className="size-3.5" />
+                              {x.contract.name}
+                            </span>
+                          )}
                           {!search.account && accounts.length > 1 && <span className="text-stone-400">{accountName.get(x.accountId)}</span>}
                           {x.note && <span className="truncate text-stone-400">· {x.note}</span>}
                         </span>
@@ -904,6 +911,44 @@ function CategoryChip({ x, categories }: { x: BudgetBookingDto; categories: Cate
       {x.categorySource === "rule" && <Icon name="rule" className="size-3.5 opacity-60" />}
       {receipt}
     </span>
+  );
+}
+
+/** The contract a booking pays: by the contracts' conditions, or chosen by hand (also "none"). */
+function ContractLink({ booking }: { booking: BudgetBookingDto }) {
+  const { t } = useI18n();
+  const k = t.budget.contracts;
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: [...BUDGET, "contracts"], queryFn: api.contracts });
+  const [value, setValue] = useState(booking.contractSource === "manual" ? (booking.contract?.id ?? "none") : "auto");
+  const link = useMutation({
+    mutationFn: (v: string) => api.linkBookingContract(booking.id, v === "auto" ? { contractId: null, auto: true } : { contractId: v === "none" ? null : v }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: BUDGET }),
+  });
+  const contracts = data?.contracts ?? [];
+  if (!contracts.length) return null;
+  return (
+    <div>
+      <label className="label" htmlFor="bk-contract">{k.bookingContract}</label>
+      <select
+        id="bk-contract"
+        className="input"
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          link.mutate(e.target.value);
+        }}
+      >
+        <option value="auto">{k.bookingAuto}{booking.contractSource === "match" && booking.contract ? `: ${booking.contract.name}` : ""}</option>
+        <option value="none">{k.bookingNone}</option>
+        {contracts
+          .filter((c) => !c.archived || c.id === booking.contract?.id)
+          .map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+      </select>
+      {link.error && <p className="text-sm text-red-600">{errorText(t, link.error)}</p>}
+    </div>
   );
 }
 
@@ -1204,6 +1249,7 @@ function BookingForm({ booking, accounts, defaultAccount, categories, onDone }: 
         </>
       )}
       {booking && booking.amount < 0 && <BookingLinks booking={booking} onDone={onDone} />}
+      {booking && booking.amount < 0 && !booking.transfer && <ContractLink booking={booking} />}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.transfer} onChange={(e) => setForm({ ...form, transfer: e.target.checked })} />
         <Icon name="swap_horiz" className="size-4 text-stone-500" />

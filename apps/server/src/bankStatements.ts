@@ -1,3 +1,4 @@
+import { matchContracts } from "./contracts.ts";
 import { budgetAccount, budgetBooking, budgetImport, type Db } from "@trackalizer/db";
 import { ibanAccountNumber, type BankStatementImportDto, type BankStatementReadDto, type BankStatementsDto, type bankStatementImportSchema } from "@trackalizer/shared";
 import { and, asc, between, eq, inArray, isNull, like, not, or } from "drizzle-orm";
@@ -223,6 +224,7 @@ export function importBankStatement(db: Db, me: string, accountId: string, input
     return imp.id;
   });
   applyRules(db, me, db.select({ id: budgetBooking.id }).from(budgetBooking).where(eq(budgetBooking.importId, importId)).all().map((b) => b.id));
+  matchContracts(db, me);
   matchBookings(db, me);
   return { added: fresh.length, importId, openingBalance: account.openingBalance - added };
 }

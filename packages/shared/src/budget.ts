@@ -257,6 +257,9 @@ export interface BudgetBookingDto {
   fuelStops: { id: string; vehicleId: string; vehicleName: string; date: string; kind: "fuel" | "charging"; quantity: number | null }[];
   /** Inventory items it paid for. */
   inventory: { id: string; name: string }[];
+  /** The contract it pays; `contractSource` "manual" = linked or unlinked by hand (matching leaves it alone). */
+  contract: { id: string; name: string } | null;
+  contractSource: "match" | "manual" | null;
 }
 
 export interface BudgetRuleDto {

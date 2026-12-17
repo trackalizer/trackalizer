@@ -12,6 +12,9 @@ import type {
   BudgetAccountDto,
   BudgetAccountInput,
   BudgetAssetDto,
+  ContractDto,
+  ContractInput,
+  ContractsDto,
   BudgetAssetInput,
   BudgetAssetValueInput,
   BudgetNetWorthDto,
@@ -565,6 +568,15 @@ export const api = {
   deleteBudgetAsset: (id: string) => request<void>(`/budget/assets/${id}`, { method: "DELETE" }),
   addBudgetAssetValue: (id: string, input: BudgetAssetValueInput) => request<BudgetAssetDto>(`/budget/assets/${id}/values`, { method: "POST", body: JSON.stringify(input) }),
   deleteBudgetAssetValue: (id: string, valueId: string) => request<BudgetAssetDto>(`/budget/assets/${id}/values/${valueId}`, { method: "DELETE" }),
+  contracts: () => request<ContractsDto>("/budget/contracts"),
+  saveContract: (id: string | null, input: ContractInput) =>
+    request<ContractDto>(id ? `/budget/contracts/${id}` : "/budget/contracts", { method: id ? "PUT" : "POST", body: JSON.stringify(input) }),
+  deleteContract: (id: string) => request<void>(`/budget/contracts/${id}`, { method: "DELETE" }),
+  confirmContractPrice: (id: string, input: { date: string; amount: number }) => request<ContractDto>(`/budget/contracts/${id}/price`, { method: "POST", body: JSON.stringify(input) }),
+  deleteContractPrice: (id: string, priceId: string) => request<ContractDto>(`/budget/contracts/${id}/prices/${priceId}`, { method: "DELETE" }),
+  dismissContractSuggestion: (key: string) => request<void>("/budget/contracts/dismiss", { method: "POST", body: JSON.stringify({ key }) }),
+  linkBookingContract: (bookingId: string, input: { contractId: string | null; auto?: boolean }) =>
+    request<{ contractId: string | null; contractSource: string | null }>(`/budget/contracts/bookings/${bookingId}`, { method: "PUT", body: JSON.stringify(input) }),
   portfolios: () => request<PortfolioDto[]>("/budget/portfolios"),
   savePortfolio: (id: string | null, input: PortfolioInput) =>
     request<PortfolioDto>(id ? `/budget/portfolios/${id}` : "/budget/portfolios", { method: id ? "PUT" : "POST", body: JSON.stringify(input) }),

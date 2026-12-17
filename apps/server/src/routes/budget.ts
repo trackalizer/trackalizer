@@ -1,4 +1,4 @@
-import { inventoryItem, budgetAccount, budgetAsset, budgetAssetValue, budgetBooking, budgetCategory, budgetImport, budgetLimit, budgetRule, budgetSplit, receipt, vehicle, vehicleCost, type Db } from "@trackalizer/db";
+import { contract, inventoryItem, budgetAccount, budgetAsset, budgetAssetValue, budgetBooking, budgetCategory, budgetImport, budgetLimit, budgetRule, budgetSplit, receipt, vehicle, vehicleCost, type Db } from "@trackalizer/db";
 import {
   budgetAssetInputSchema,
   budgetAssetValueInputSchema,
@@ -54,6 +54,7 @@ import { and, asc, between, count, desc, eq, inArray, isNull, like, or, sql } fr
 import { Hono } from "hono";
 import { z } from "zod";
 import { assetDtos, netWorth, ownAsset } from "../assets.ts";
+import { matchContracts } from "../contracts.ts";
 import { bookingFuelCandidates, categoriseByLinks, matchBookings, receiptCandidates } from "../bookingMatch.ts";
 import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
@@ -149,6 +150,8 @@ function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
   const receipts = new Map<string, BudgetBookingDto["receipts"]>();
   const fuelStops = new Map<string, BudgetBookingDto["fuelStops"]>();
   const inventory = new Map<string, BudgetBookingDto["inventory"]>();
+  const contractIds = [...new Set(rows.flatMap((r) => (r.contractId ? [r.contractId] : [])))];
+  const contractNames = new Map(contractIds.length ? db.select({ id: contract.id, name: contract.name }).from(contract).where(inArray(contract.id, contractIds)).all().map((x) => [x.id, x.name]) : []);
   for (let i = 0; i < rows.length; i += 5000) {
     const ids = rows.slice(i, i + 5000).map((r) => r.id);
     splits.push(...db.select().from(budgetSplit).where(inArray(budgetSplit.bookingId, ids)).orderBy(asc(budgetSplit.position)).all());
@@ -183,6 +186,8 @@ function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
     receipts: receipts.get(r.id) ?? [],
     fuelStops: fuelStops.get(r.id) ?? [],
     inventory: inventory.get(r.id) ?? [],
+    contract: r.contractId ? { id: r.contractId, name: contractNames.get(r.contractId) ?? "" } : null,
+    contractSource: r.contractSource as BudgetBookingDto["contractSource"],
   }));
 }
 
@@ -559,6 +564,7 @@ export const budgetRoutes = new Hono<AppEnv>()
     });
     const added = db.select({ id: budgetBooking.id }).from(budgetBooking).where(eq(budgetBooking.importId, importId)).all();
     applyRules(db, me, added.map((b) => b.id));
+    matchContracts(db, me, added.map((b) => b.id));
     matchBookings(db, me);
     return c.json({ ...summary, importId }, 201);
   })
@@ -785,6 +791,7 @@ export const budgetRoutes = new Hono<AppEnv>()
       return r;
     });
     if (!manual) applyRules(db, me, [row.id]);
+    matchContracts(db, me, [row.id]);
     matchBookings(db, me);
     const fresh = db.select().from(budgetBooking).where(eq(budgetBooking.id, row.id)).get()!;
     return c.json(bookingDtos(db, [fresh])[0], 201);
@@ -831,6 +838,8 @@ export const budgetRoutes = new Hono<AppEnv>()
     const row = db.select().from(budgetBooking).where(eq(budgetBooking.id, booking.id)).get()!;
     // Cleared by hand: back to its receipts' split, else to the rules
     if (!row.categorySource && !categoriseByLinks(db, me, row.id, false)) applyRules(db, me, [row.id]);
+    // Amount or texts of a booking entered by hand may have changed
+    matchContracts(db, me, [row.id]);
     return c.json(bookingDtos(db, [db.select().from(budgetBooking).where(eq(budgetBooking.id, booking.id)).get()!])[0]);
   })
   // Receipts the booking may have paid

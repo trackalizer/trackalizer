@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { cancellation, contractGroup, contractMatches, contractStatus, detectContracts, rhythm, sepaRefs, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { addMonths } from "./vehicles.ts";
+
+const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
+let n = 0;
+const booking = (date: string, amount: number, counterparty: string, purpose = "", extra: Partial<ContractBooking> = {}): ContractBooking => ({
+  id: `b${++n}`,
+  accountId: "acc",
+  date,
+  amount,
+  counterparty,
+  counterpartyIban: null,
+  purpose,
+  transfer: false,
+  categoryId: null,
+  contractId: null,
+  ...extra,
+});
+const debit = (mandate: string) => `Beitrag EREF: X1 MREF: ${mandate} CRED: DE00ZZZ00000000001 IBAN: DE00 BIC: TESTDEFF`;
+
+describe("dates", () => {
+  it("adds months clamped to the month's end", () => {
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-03-15", -3)).toBe("2025-12-15");
+    expect(addMonths("2026-12-31", 12)).toBe("2027-12-31");
+  });
+});
+
+describe("matching", () => {
+  it("reads mandate and creditor from a SEPA purpose", () => {
+    expect(sepaRefs(debit("M-42"))).toEqual({ mandate: "M-42", creditor: "DE00ZZZ00000000001" });
+    expect(sepaRefs("Kartenzahlung")).toEqual({ mandate: "", creditor: "" });
+  });
+
+  it("needs all set conditions, outgoing money and at least one condition", () => {
+    const m = { ...none, mandateRef: "M-42", amountMax: 5000 };
+    expect(contractMatches(m, booking("2026-01-01", -4000, "Muster Versicherung", debit("M-42")))).toBe(true);
+    expect(contractMatches(m, booking("2026-01-01", -6000, "Muster Versicherung", debit("M-42")))).toBe(false);
+    expect(contractMatches(m, booking("2026-01-01", -4000, "Muster Versicherung", debit("M-43")))).toBe(false);
+    expect(contractMatches(m, booking("2026-01-01", 4000, "Muster Versicherung", debit("M-42")))).toBe(false);
+    expect(contractMatches(none, booking("2026-01-01", -4000, "Muster Versicherung", debit("M-42")))).toBe(false);
+    expect(contractMatches({ ...none, counterpartyText: "streamco" }, booking("2026-01-01", -999, "StreamCo Ltd"))).toBe(true);
+  });
+
+  it("groups PayPal debits by merchant, SEPA debits by mandate, the rest by counterparty", () => {
+    expect(contractGroup({ counterparty: "PayPal Europe S.a.r.l. et Cie S.C.A", purpose: "123/. Muster Musik, Ihr Einkauf bei Muster Musik EREF: 1 MREF: PP1" })).toMatchObject({
+      key: "merchant:muster musik",
+      match: { counterpartyText: "paypal", purposeText: "muster musik" },
+    });
+    expect(contractGroup({ counterparty: "Muster Versicherung", purpose: debit("M-42") })).toMatchObject({ key: "mandate:DE00ZZZ00000000001:M-42", match: { mandateRef: "M-42" } });
+    expect(contractGroup({ counterparty: "Vermieter  Muster", purpose: "Miete" })).toMatchObject({ key: "counterparty:vermieter muster" });
+    expect(contractGroup({ counterparty: "", purpose: "Abschluss" })).toBeNull();
+  });
+});
+
+describe("detection", () => {
+  it("finds the interval most gaps fit", () => {
+    expect(rhythm(["2026-01-01", "2026-02-01", "2026-03-02", "2026-04-01"])).toBe(1);
+    expect(rhythm(["2025-01-15", "2025-04-15", "2025-07-14"])).toBe(3);
+    expect(rhythm(["2025-03-01", "2026-03-02"])).toBe(12);
+    expect(rhythm(["2026-01-01", "2026-01-08", "2026-01-15"])).toBeNull();
+    expect(rhythm(["2026-01-01", "2026-02-01"])).toBeNull();
+  });
+
+  it("suggests steady recurring debits and leaves shops, dismissed and linked groups out", () => {
+    const today = "2026-06-10";
+    const rows = [
+      ...["2026-01-02", "2026-02-02", "2026-03-02", "2026-04-02", "2026-05-04", "2026-06-02"].map((d) => booking(d, -1999, "Muster Telefon GmbH", debit("TEL-1"), { categoryId: "phone" })),
+      // A shop sharing one mandate: different amounts on irregular days
+      ...["2026-01-05", "2026-01-09", "2026-02-20", "2026-04-01", "2026-05-30"].map((d, i) => booking(d, -(1000 + i * 1777), "Muster Shop", debit("SHOP"))),
+      // Yearly
+      booking("2025-03-01", -12000, "Muster Haftpflicht", debit("H-1")),
+      booking("2026-03-02", -12500, "Muster Haftpflicht", debit("H-1")),
+      // Weekly groceries
+      ...["2026-05-02", "2026-05-09", "2026-05-16", "2026-05-23"].map((d) => booking(d, -5000, "Muster Markt")),
+      // Ended a year ago
+      ...["2025-01-01", "2025-02-01", "2025-03-01"].map((d) => booking(d, -500, "Alter Dienst")),
+    ];
+    const found = detectContracts(rows, today, new Set());
+    expect(found.map((s) => [s.provider, s.interval, s.amount, s.count])).toEqual([
+      ["Muster Telefon GmbH", 1, 1999, 6],
+      ["Muster Haftpflicht", 12, 12500, 2],
+    ]);
+    expect(found[0]).toMatchObject({ mandateRef: "TEL-1", categoryId: "phone", accountId: "acc", first: "2026-01-02", last: "2026-06-02", yearly: 23988, amountMin: null });
+    expect(detectContracts(rows, today, new Set([found[0]!.key])).map((s) => s.provider)).toEqual(["Muster Haftpflicht"]);
+    const linked = rows.map((b) => (b.counterparty === "Muster Haftpflicht" ? { ...b, contractId: "c1" } : b));
+    expect(detectContracts(linked, today, new Set()).map((s) => s.provider)).toEqual(["Muster Telefon GmbH"]);
+  });
+
+  it("separates a subscription from other purchases at the same merchant by its amount", () => {
+    const pp = (d: string, amount: number) => booking(d, amount, "PayPal Europe", `1/. Muster Apps, Ihr Einkauf bei Muster Apps EREF: 1 MREF: PP1`);
+    const rows = [pp("2026-03-24", -799), pp("2026-04-24", -799), pp("2026-04-28", -299), pp("2026-05-24", -799), pp("2026-06-01", -4999)];
+    const [s] = detectContracts(rows, "2026-06-05", new Set());
+    expect(s).toMatchObject({ provider: "Muster Apps", amount: 799, count: 3, amountMin: 639, amountMax: 959 });
+  });
+});
+
+describe("status", () => {
+  const base = { ...none, mandateRef: "M", amount: 1000, interval: 1, startDate: null, endDate: null, archived: false, noticeMonths: null, noticeTo: "term" as const, minTermUntil: null, autoRenewMonths: null };
+
+  it("computes cost, next payment and a missing debit", () => {
+    const s = contractStatus(base, [{ date: "2026-05-01", amount: -1000 }], "2026-06-05");
+    expect(s).toMatchObject({ monthly: 1000, yearly: 12000, lastDate: "2026-05-01", nextDue: "2026-06-01", missing: false, priceChange: null });
+    expect(contractStatus(base, [{ date: "2026-04-01", amount: -1000 }], "2026-06-05").missing).toBe(true);
+    // Entered by hand: next payment from the start, never missing
+    expect(contractStatus({ ...base, mandateRef: "", startDate: "2026-01-15" }, [], "2026-06-20")).toMatchObject({ nextDue: "2026-07-15", missing: false });
+    expect(contractStatus({ ...base, interval: 3, amount: 3000 }, [], "2026-06-05")).toMatchObject({ monthly: 1000, yearly: 12000 });
+    expect(contractStatus({ ...base, interval: 0 }, [{ date: "2026-05-01", amount: -500 }, { date: "2025-01-01", amount: -900 }], "2026-06-05")).toMatchObject({ yearly: 500, nextDue: null });
+  });
+
+  it("shows a price change once the new amount is booked twice (yearly: once)", () => {
+    expect(contractStatus(base, [{ date: "2026-06-01", amount: -1100 }, { date: "2026-05-01", amount: -1000 }], "2026-06-05").priceChange).toBeNull();
+    expect(contractStatus(base, [{ date: "2026-06-01", amount: -1100 }, { date: "2026-05-01", amount: -1100 }], "2026-06-05").priceChange).toEqual({ date: "2026-06-01", from: 1000, to: 1100 });
+    expect(contractStatus({ ...base, interval: 12 }, [{ date: "2026-06-01", amount: -1100 }], "2026-06-05").priceChange).toEqual({ date: "2026-06-01", from: 1000, to: 1100 });
+  });
+
+  it("finds the cancellation deadline", () => {
+    const c = { noticeMonths: 3, noticeTo: "term" as const, minTermUntil: "2026-12-31", autoRenewMonths: 12, endDate: null };
+    expect(cancellation(c, "2026-08-15")).toEqual({ cancelBy: "2026-09-30", endsAt: "2026-12-31", deadline: true, soon: true });
+    expect(cancellation(c, "2026-06-01")).toMatchObject({ cancelBy: "2026-09-30", soon: false });
+    // Deadline missed: renewed by a year
+    expect(cancellation(c, "2026-10-01")).toMatchObject({ cancelBy: "2027-09-30", endsAt: "2027-12-31" });
+    // Monthly after the minimum term
+    expect(cancellation({ ...c, autoRenewMonths: null, noticeMonths: 1 }, "2027-03-10")).toMatchObject({ cancelBy: "2027-03-31", endsAt: "2027-04-30" });
+    expect(cancellation({ ...c, noticeTo: "month", minTermUntil: null, noticeMonths: 1 }, "2026-06-10")).toEqual({ cancelBy: "2026-06-10", endsAt: "2026-07-31", deadline: false, soon: false });
+    expect(cancellation({ ...c, noticeTo: "any", minTermUntil: null, noticeMonths: 0 }, "2026-06-10")).toMatchObject({ endsAt: "2026-06-10", deadline: false });
+    expect(cancellation({ ...c, noticeMonths: null }, "2026-06-10")).toBeNull();
+    expect(cancellation({ ...c, minTermUntil: null }, "2026-06-10")).toBeNull();
+  });
+});

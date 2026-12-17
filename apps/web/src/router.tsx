@@ -13,6 +13,7 @@ import { InventoryItemPage, InventoryPage } from "./pages/InventoryPage.tsx";
 import { BudgetAccountsPage, BudgetBookingsPage, BudgetCategoriesPage, BudgetPage, BudgetRulesPage } from "./pages/BudgetPage.tsx";
 import { BudgetLimitsPage } from "./pages/BudgetLimitsPage.tsx";
 import { BudgetAssetsPage } from "./pages/BudgetAssetsPage.tsx";
+import { BudgetContractsPage } from "./pages/BudgetContractsPage.tsx";
 import { BudgetPortfoliosPage, DEPOT_VIEWS, type DepotView } from "./pages/BudgetPortfoliosPage.tsx";
 import { ShoppingPage } from "./pages/ShoppingPage.tsx";
 import { ReceiptsPage } from "./pages/ReceiptsPage.tsx";
@@ -142,6 +143,7 @@ const budgetBookingsRoute = createRoute({
 const budgetLimitsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/limits", component: BudgetLimitsPage, validateSearch: (s: Record<string, unknown>): { month?: string } => strings(s, ["month"]) });
 const budgetAccountsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/accounts", component: BudgetAccountsPage });
 const budgetAssetsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/assets", component: BudgetAssetsPage });
+const budgetContractsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/contracts", component: BudgetContractsPage });
 const budgetPortfoliosRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/finance/portfolios",
@@ -250,7 +252,7 @@ const routeTree = rootRoute.addChildren([
     dashboardRoute,
     nutritionRoute, weekRoute, monthRoute, foodsRoute, recipeRoute, goalsRoute, bodyRoute, activityRoute,
     insightsRoute,
-    calendarRoute, calendarSettingsRoute, contactsRoute, ledgersRoute, shoppingRoute, receiptsRoute, receiptRoute, stockRoute, pricesRoute, vehiclesRoute, vehicleRoute, inventoryRoute, inventoryItemRoute, budgetRoute, budgetBookingsRoute, budgetLimitsRoute, budgetAccountsRoute, budgetAssetsRoute, budgetPortfoliosRoute, budgetCategoriesRoute, budgetRulesRoute, legacyBudgetRootRoute, legacyBudgetRoute,
+    calendarRoute, calendarSettingsRoute, contactsRoute, ledgersRoute, shoppingRoute, receiptsRoute, receiptRoute, stockRoute, pricesRoute, vehiclesRoute, vehicleRoute, inventoryRoute, inventoryItemRoute, budgetRoute, budgetBookingsRoute, budgetLimitsRoute, budgetAccountsRoute, budgetAssetsRoute, budgetContractsRoute, budgetPortfoliosRoute, budgetCategoriesRoute, budgetRulesRoute, legacyBudgetRootRoute, legacyBudgetRoute,
     profileRoute.addChildren([
       profileIndexRoute, profileAccountRoute, profileAreasRoute, profileBodyRoute, profileSecurityRoute,
       profileSessionsRoute,

@@ -12,6 +12,12 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
+- **Contracts:** a new tab in Finances lists running contracts (insurance, phone, energy,
+  subscriptions …) with costs per month and year. Suggestions come from recurring debits (SEPA
+  mandate, PayPal merchant or payee); new bookings are linked by the contract's conditions. Shows
+  missing debits, price changes to confirm and the cancellation deadline from the minimum term,
+  renewal and notice period. MCP tool `get_contracts`.
+
 - **Image provenance:** every published Docker image carries a signed build provenance
   attestation; check it with
   `gh attestation verify oci://ghcr.io/trackalizer/trackalizer:<version> -R trackalizer/trackalizer`.

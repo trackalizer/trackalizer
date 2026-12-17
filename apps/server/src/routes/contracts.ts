@@ -1,0 +1,124 @@
+import { budgetAccount, budgetBooking, contract, contractPrice } from "@trackalizer/db";
+import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema } from "@trackalizer/shared";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { Hono } from "hono";
+import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract } from "../contracts.ts";
+import { requireUser } from "../middleware.ts";
+import type { AppEnv } from "../types.ts";
+import { zodValidator } from "../validation.ts";
+import { categoryExists } from "./budget.ts";
+import { serverToday } from "./goals.ts";
+
+/** Contracts (mounted at /budget/contracts): list with suggestions, add, change, price changes, links to bookings. */
+export const contractRoutes = new Hono<AppEnv>()
+  .use(requireUser)
+  .get("/", (c) => c.json(contractsOverview(c.get("db"), c.get("user")!.id, serverToday())))
+  .post("/", zodValidator("json", contractInputSchema), (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const { bookingIds, suggestionKey, ...input } = c.req.valid("json");
+    if (!categoryExists(db, input.categoryId)) return c.json({ error: "not_found" }, 404);
+    if (input.accountId && !db.select({ id: budgetAccount.id }).from(budgetAccount).where(and(eq(budgetAccount.id, input.accountId), eq(budgetAccount.userId, me))).get()) return c.json({ error: "not_found" }, 404);
+    const row = db.transaction((tx) => {
+      const r = tx.insert(contract).values({ ...input, userId: me }).returning().get();
+      tx.insert(contractPrice).values({ contractId: r.id, fromDate: input.startDate ?? serverToday(), amount: input.amount }).run();
+      if (bookingIds?.length) {
+        const own = tx
+          .select({ id: budgetBooking.id })
+          .from(budgetBooking)
+          .innerJoin(budgetAccount, eq(budgetAccount.id, budgetBooking.accountId))
+          .where(and(inArray(budgetBooking.id, bookingIds), eq(budgetAccount.userId, me)))
+          .all()
+          .map((b) => b.id);
+        // Linked as found; matching may take them over later, as for any other booking
+        if (own.length) tx.update(budgetBooking).set({ contractId: r.id, contractSource: "match" }).where(inArray(budgetBooking.id, own)).run();
+      }
+      return r;
+    });
+    if (suggestionKey) dismissSuggestion(db, me, suggestionKey);
+    matchContracts(db, me);
+    // The first booking gives the start when none is set
+    if (!row.startDate) {
+      const oldest = db.select({ date: budgetBooking.date }).from(budgetBooking).where(eq(budgetBooking.contractId, row.id)).orderBy(asc(budgetBooking.date)).limit(1).get();
+      if (oldest) {
+        db.update(contract).set({ startDate: oldest.date }).where(eq(contract.id, row.id)).run();
+        db.update(contractPrice).set({ fromDate: oldest.date }).where(eq(contractPrice.contractId, row.id)).run();
+      }
+    }
+    return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, row.id)!])[0], 201);
+  })
+  .put("/:id", zodValidator("json", contractInputSchema), (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const current = ownContract(db, me, c.req.param("id"));
+    if (!current) return c.json({ error: "not_found" }, 404);
+    const { bookingIds: _, suggestionKey: __, ...input } = c.req.valid("json");
+    if (!categoryExists(db, input.categoryId)) return c.json({ error: "not_found" }, 404);
+    if (input.accountId && !db.select({ id: budgetAccount.id }).from(budgetAccount).where(and(eq(budgetAccount.id, input.accountId), eq(budgetAccount.userId, me))).get()) return c.json({ error: "not_found" }, 404);
+    db.transaction((tx) => {
+      tx.update(contract).set(input).where(eq(contract.id, current.id)).run();
+      // An amount changed by hand counts as a price from today
+      if (input.amount !== current.amount) tx.insert(contractPrice).values({ contractId: current.id, fromDate: serverToday(), amount: input.amount }).run();
+    });
+    matchContracts(db, me);
+    return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, current.id)!])[0]);
+  })
+  .delete("/:id", (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const current = ownContract(db, me, c.req.param("id"));
+    if (!current) return c.json({ error: "not_found" }, 404);
+    db.transaction((tx) => {
+      // Its bookings go back to matching (also those linked by hand)
+      tx.update(budgetBooking).set({ contractId: null, contractSource: null }).where(eq(budgetBooking.contractId, current.id)).run();
+      tx.delete(contract).where(eq(contract.id, current.id)).run();
+    });
+    matchContracts(db, me);
+    return c.body(null, 204);
+  })
+  .post("/:id/price", zodValidator("json", contractPriceInputSchema), (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const current = ownContract(db, me, c.req.param("id"));
+    if (!current) return c.json({ error: "not_found" }, 404);
+    const { date, amount } = c.req.valid("json");
+    db.transaction((tx) => {
+      tx.insert(contractPrice).values({ contractId: current.id, fromDate: date, amount }).run();
+      tx.update(contract).set({ amount }).where(eq(contract.id, current.id)).run();
+    });
+    return c.json(contractDtos(db, me, serverToday(), [ownContract(db, me, current.id)!])[0]);
+  })
+  .delete("/:id/prices/:priceId", (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const current = ownContract(db, me, c.req.param("id"));
+    if (!current) return c.json({ error: "not_found" }, 404);
+    const res = db.delete(contractPrice).where(and(eq(contractPrice.id, c.req.param("priceId")), eq(contractPrice.contractId, current.id))).run();
+    if (!res.changes) return c.json({ error: "not_found" }, 404);
+    return c.json(contractDtos(db, me, serverToday(), [current])[0]);
+  })
+  .post("/dismiss", zodValidator("json", contractDismissSchema), (c) => {
+    dismissSuggestion(c.get("db"), c.get("user")!.id, c.req.valid("json").key);
+    return c.body(null, 204);
+  })
+  .put("/bookings/:bookingId", zodValidator("json", contractLinkSchema), (c) => {
+    const db = c.get("db");
+    const me = c.get("user")!.id;
+    const booking = db
+      .select({ id: budgetBooking.id })
+      .from(budgetBooking)
+      .innerJoin(budgetAccount, eq(budgetAccount.id, budgetBooking.accountId))
+      .where(and(eq(budgetBooking.id, c.req.param("bookingId")), eq(budgetAccount.userId, me)))
+      .get();
+    if (!booking) return c.json({ error: "not_found" }, 404);
+    const { contractId, auto } = c.req.valid("json");
+    if (contractId && !ownContract(db, me, contractId)) return c.json({ error: "not_found" }, 404);
+    if (auto) {
+      db.update(budgetBooking).set({ contractId: null, contractSource: null }).where(eq(budgetBooking.id, booking.id)).run();
+      matchContracts(db, me, [booking.id]);
+    } else {
+      db.update(budgetBooking).set({ contractId, contractSource: "manual" }).where(eq(budgetBooking.id, booking.id)).run();
+    }
+    const row = db.select({ contractId: budgetBooking.contractId, contractSource: budgetBooking.contractSource }).from(budgetBooking).where(eq(budgetBooking.id, booking.id)).get()!;
+    return c.json(row);
+  });

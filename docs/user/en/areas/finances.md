@@ -172,6 +172,28 @@ history at each month's end over 12 or 24 months.
 - Items from the [inventory](./inventory#net-worth) with **Count in net worth** appear here as
   assets.
 
+## Contracts
+
+The **Contracts** tab collects running contracts with outgoing money: insurance, phone and
+internet, energy, subscriptions, memberships, donations, loans. At the top are the fixed costs per
+month and year, the number of running contracts and the next cancellation deadline.
+
+- **Suggestions from the bookings:** Trackalizer looks for recurring debits of about the same
+  amount that come monthly, quarterly, half-yearly or yearly. It recognises direct debits by
+  mandate reference and creditor ID, PayPal payments by the merchant, otherwise by the payee.
+  **Take over** opens the contract already filled in, **Hide** hides the suggestion for good.
+- **Add contract** also works by hand, e.g. for a contract without a debit. Without conditions
+  under "Linking bookings" it gets no bookings.
+- **Linking:** new bookings that meet a contract's conditions are linked to it; the booking list
+  then shows its name. In the booking dialog, **Contract** lets you choose another one or "No
+  contract"; that choice stays.
+- **Notices:** **Debit missing** when a payment is clearly overdue. **Price changed** when the
+  latest bookings have another amount; the new price only applies after **Take over**, the old one
+  stays in the history.
+- **Cancellation:** with minimum term, renewal and notice period (in months, to the end of the
+  term, a month or any day) the card shows by when you must cancel. From 60 days before, the
+  notice is highlighted.
+
 ## In the app
 
 The app's **Finances** tab shows the overview with period, tiles, money flow (scroll sideways, tap

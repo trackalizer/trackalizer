@@ -265,7 +265,7 @@ describe("mcp", () => {
     // Every tool whose result carries text the account did not type itself (banks, shops, Open Food
     // Facts, calendars, documents, broker files, outside services, requests from the network)
     const marked = [
-      ...["get_bookings", "get_booking_matches", "get_budget_rule_suggestions", "get_receipts", "get_prices", "get_stock", "get_shopping_list"],
+      ...["get_bookings", "get_booking_matches", "get_budget_rule_suggestions", "get_contracts", "get_receipts", "get_prices", "get_stock", "get_shopping_list"],
       ...["search_foods", "get_food", "get_diary", "get_recipe", "get_dishes", "get_off_contributions"],
       ...["get_calendar", "get_paperless_documents", "get_inventory", "get_vehicles"],
       ...["get_portfolios", "get_portfolio_dashboard", "get_portfolio_taxes", "get_price_fetch"],

@@ -1,0 +1,411 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CONTRACT_INTERVALS,
+  CONTRACT_KINDS,
+  formatMoney,
+  moneyInputValue,
+  NOTICE_TO,
+  parseMoney,
+  type ContractDto,
+  type ContractInput,
+  type ContractInterval,
+  type ContractKind,
+  type ContractSuggestionDto,
+  type NoticeTo,
+} from "@trackalizer/shared";
+import { useState, type InputHTMLAttributes } from "react";
+import { useDialogs } from "../components/Confirm.tsx";
+import { Icon, type IconName } from "../components/Icon.tsx";
+import { Modal } from "../components/Modal.tsx";
+import { errorText } from "../i18n/errors.ts";
+import { useI18n } from "../i18n/index.tsx";
+import { api } from "../lib/api.ts";
+import { dayDate } from "../lib/calendar.ts";
+import { today } from "../lib/nutrition.ts";
+import { BUDGET, CategorySelect, Frame, useCategories } from "./BudgetPage.tsx";
+
+const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
+const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
+export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
+  insurance: "shield",
+  telecom: "wifi",
+  energy: "bolt",
+  subscription: "subscriptions",
+  membership: "card_membership",
+  donation: "volunteer_activism",
+  loan: "request_quote",
+  other: "contract",
+};
+
+const ended = (c: ContractDto, day: string) => c.archived || (!!c.endDate && c.endDate <= day);
+
+/** Running contracts with their costs, warnings and cancellation dates, and suggestions from the bookings. */
+export function BudgetContractsPage() {
+  const { t, locale } = useI18n();
+  const k = t.budget.contracts;
+  const { confirm } = useDialogs();
+  const queryClient = useQueryClient();
+  const categories = useCategories();
+  const { data, isLoading, error } = useQuery({ queryKey: [...BUDGET, "contracts"], queryFn: api.contracts });
+  const [editing, setEditing] = useState<ContractDto | ContractSuggestionDto | "new" | null>(null);
+  const [showEnded, setShowEnded] = useState(false);
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
+  const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
+  const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
+  const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount }), onSuccess: refresh });
+  const removePrice = useMutation({ mutationFn: (x: { id: string; priceId: string }) => api.deleteContractPrice(x.id, x.priceId), onSuccess: refresh });
+  const day = today();
+  const contracts = data?.contracts ?? [];
+  const running = contracts.filter((c) => !ended(c, day));
+  const endedCount = contracts.length - running.length;
+  const deadline = running
+    .filter((c) => c.status.cancellation?.deadline)
+    .sort((a, b) => (a.status.cancellation!.cancelBy < b.status.cancellation!.cancelBy ? -1 : 1))[0];
+
+  const card = (c: ContractDto) => {
+    const s = c.status;
+    const isEnded = ended(c, day);
+    return (
+      <section key={c.id} className={`card space-y-2 ${isEnded ? "opacity-60" : ""}`}>
+        <div className="flex items-start gap-2">
+          <Icon name={CONTRACT_ICONS[c.kind]} className="mt-0.5 size-5 text-brand-700 dark:text-brand-500" />
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate font-semibold">{c.name}</h3>
+            <p className="truncate text-xs text-stone-500">{[c.provider !== c.name ? c.provider : "", c.contractNumber, categories.label(c.categoryId)].filter(Boolean).join(" · ")}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-lg font-semibold tabular-nums">{money(locale, c.interval ? c.amount : s.yearly)}</p>
+            <p className="text-xs text-stone-500">{c.interval ? k.intervals[c.interval] : `${k.intervals[0]} · ${t.budget.contracts.yearlyTotal}`}</p>
+            {c.interval > 1 && <p className="text-xs text-stone-500 tabular-nums">{money(locale, s.monthly)} {k.perMonth}</p>}
+          </div>
+        </div>
+        <p className="text-xs text-stone-500">
+          {[
+            isEnded && c.endDate ? k.ended(dateText(locale, c.endDate)) : "",
+            s.lastDate ? k.lastPayment(dateText(locale, s.lastDate)) : "",
+            s.nextDue && !s.missing ? k.nextDue(dateText(locale, s.nextDue)) : "",
+            hasConditions(c) ? "" : k.byHand,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {s.missing && s.nextDue && (
+          <p className="flex items-start gap-1.5 rounded bg-red-500/10 px-2 py-1 text-sm text-red-700 dark:text-red-400" title={k.missingHint(dateText(locale, s.nextDue))}>
+            <Icon name="event_busy" className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {k.missing} – {k.missingHint(dateText(locale, s.nextDue))}
+            </span>
+          </p>
+        )}
+        {s.priceChange && (
+          <div className="flex flex-wrap items-center gap-2 rounded bg-amber-500/10 px-2 py-1 text-sm text-amber-800 dark:text-amber-400">
+            <Icon name="trending_up" className="size-4 shrink-0" />
+            <span className="flex-1">{k.priceChange(money(locale, s.priceChange.from), money(locale, s.priceChange.to), dateText(locale, s.priceChange.date))}</span>
+            <button className="btn-secondary py-0.5" disabled={confirmPrice.isPending} onClick={() => confirmPrice.mutate({ id: c.id, date: s.priceChange!.date, amount: s.priceChange!.to })}>
+              {k.confirmPrice}
+            </button>
+          </div>
+        )}
+        {s.cancellation && (
+          <p className={`flex items-center gap-1.5 text-sm ${s.cancellation.soon ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-600 dark:text-stone-300"}`}>
+            <Icon name={s.cancellation.soon ? "warning" : "schedule"} className="size-4 shrink-0" />
+            {s.cancellation.deadline ? k.cancelBy(dateText(locale, s.cancellation.cancelBy), dateText(locale, s.cancellation.endsAt)) : k.cancelAnytime(dateText(locale, s.cancellation.endsAt))}
+          </p>
+        )}
+        {c.notes && <p className="text-sm text-stone-500">{c.notes}</p>}
+        {(c.bookingCount > 0 || c.prices.length > 1) && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-stone-500">{[c.bookingCount ? k.bookings(c.bookingCount) : "", c.prices.length > 1 ? k.prices(c.prices.length) : ""].filter(Boolean).join(" · ")}</summary>
+            {c.prices.length > 1 && (
+              <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+                {c.prices.map((p) => (
+                  <li key={p.id} className="flex items-center gap-2 py-1">
+                    <span className="flex-1 text-stone-500">{k.priceFrom(dateText(locale, p.fromDate))}</span>
+                    <span className="tabular-nums">{money(locale, p.amount)}</span>
+                    <button className="text-stone-400 hover:text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(k.confirmDeletePrice)) && removePrice.mutate({ id: c.id, priceId: p.id })}>
+                      <Icon name="delete" className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.bookings.length > 0 && (
+              <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+                {c.bookings.map((b) => (
+                  <li key={b.id} className="flex items-center gap-2 py-1">
+                    <span className="flex-1 text-stone-500">{dateText(locale, b.date)}</span>
+                    <span className="tabular-nums">{money(locale, b.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-secondary" onClick={() => setEditing(c)}>
+            <Icon name="edit" className="size-4" />
+            {t.budget.edit}
+          </button>
+          <button className="btn-secondary text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(k.confirmDelete(c.name))) && remove.mutate(c.id)}>
+            <Icon name="delete" className="size-4" />
+          </button>
+        </div>
+      </section>
+    );
+  };
+
+  const visible = contracts.filter((c) => showEnded || !ended(c, day));
+  const groups = CONTRACT_KINDS.map((kind) => ({ kind, items: visible.filter((c) => c.kind === kind) })).filter((g) => g.items.length);
+
+  return (
+    <Frame>
+      {data && (
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {[
+            { label: k.monthlyTotal, value: money(locale, data.totals.monthly), strong: true },
+            { label: k.yearlyTotal, value: money(locale, data.totals.yearly) },
+            { label: k.count, value: String(data.totals.count) },
+            { label: k.nextDeadline, value: deadline ? dateText(locale, deadline.status.cancellation!.cancelBy) : k.noDeadline, sub: deadline?.name },
+          ].map((x) => (
+            <div key={x.label} className="card py-3 sm:py-4">
+              <p className="text-xs text-stone-500">{x.label}</p>
+              <p className={`tabular-nums ${x.strong ? "text-xl" : "text-lg"} font-semibold`}>{x.value}</p>
+              {x.sub && <p className="truncate text-xs text-stone-500">{x.sub}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      {data && data.suggestions.length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="font-semibold">{k.suggestions}</h2>
+          <p className="text-sm text-stone-500">{k.suggestionsHint}</p>
+          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+            {data.suggestions.map((s) => (
+              <li key={s.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{s.provider}</p>
+                  <p className="truncate text-xs text-stone-500">
+                    {[k.suggestionLine(s.count, dateText(locale, s.first)), categories.label(s.categoryId)].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-semibold tabular-nums">{money(locale, s.amount)}</p>
+                  <p className="text-xs text-stone-500">{k.intervals[s.interval]}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button className="btn-primary" onClick={() => setEditing(s)}>
+                    <Icon name="add" className="size-4" />
+                    {k.takeOver}
+                  </button>
+                  <button className="btn-secondary" disabled={dismiss.isPending} onClick={() => dismiss.mutate(s.key)}>
+                    {k.dismiss}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm text-stone-500">{k.hint}</p>
+        <button className="btn-primary" onClick={() => setEditing("new")}>
+          <Icon name="add" className="size-4" />
+          {k.add}
+        </button>
+      </div>
+      {isLoading ? (
+        <p className="text-sm text-stone-500">{t.common.loading}</p>
+      ) : error ? (
+        <p className="text-sm text-red-600">{errorText(t, error)}</p>
+      ) : !contracts.length ? (
+        <p className="card text-sm text-stone-500">{k.none}</p>
+      ) : (
+        groups.map((g) => (
+          <div key={g.kind} className="space-y-2">
+            <h2 className="font-semibold">{k.kinds[g.kind]}</h2>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{g.items.map(card)}</div>
+          </div>
+        ))
+      )}
+      {endedCount > 0 && (
+        <button className="inline-flex items-center gap-1 text-sm font-medium text-stone-500" onClick={() => setShowEnded(!showEnded)}>
+          <Icon name={showEnded ? "expand_less" : "expand_more"} className="size-4" />
+          {k.showEnded(endedCount)}
+        </button>
+      )}
+      {editing && (
+        <Modal title={editing !== "new" && "id" in editing ? k.edit : k.add} onClose={() => setEditing(null)}>
+          <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+        </Modal>
+      )}
+    </Frame>
+  );
+}
+
+const hasConditions = (c: ContractDto) => !!(c.mandateRef || c.creditorId || c.counterpartyIban || c.counterpartyText || c.purposeText);
+
+/** Kinds guessed from the category of a suggestion's bookings. */
+const KIND_OF_CATEGORY: Record<string, ContractKind> = {
+  "preset-insurance": "insurance",
+  "preset-internet_phone": "telecom",
+  "preset-utilities": "energy",
+  "preset-subscriptions": "subscription",
+  "preset-gifts": "donation",
+};
+
+function ContractForm({ source, onDone }: { source: ContractDto | ContractSuggestionDto | null; onDone: () => void }) {
+  const { t, locale } = useI18n();
+  const k = t.budget.contracts;
+  const queryClient = useQueryClient();
+  const categories = useCategories();
+  const { data: accounts = [] } = useQuery({ queryKey: [...BUDGET, "accounts"], queryFn: api.budgetAccounts });
+  const contract = source && "id" in source ? source : null;
+  const suggestion = source && !("id" in source) ? source : null;
+  const cents = (v: number | null | undefined) => (v === null || v === undefined ? "" : moneyInputValue(v, locale));
+  const [form, setForm] = useState({
+    name: source?.name ?? "",
+    provider: source?.provider ?? "",
+    kind: contract?.kind ?? (suggestion?.categoryId ? (KIND_OF_CATEGORY[categories.topOf(suggestion.categoryId) ?? ""] ?? KIND_OF_CATEGORY[suggestion.categoryId] ?? "other") : "other"),
+    categoryId: source?.categoryId ?? null,
+    accountId: source?.accountId ?? "",
+    amount: cents(source?.amount),
+    interval: (source?.interval ?? 1) as ContractInterval,
+    startDate: contract?.startDate ?? "",
+    endDate: contract?.endDate ?? "",
+    minTermUntil: contract?.minTermUntil ?? "",
+    noticeMonths: contract?.noticeMonths?.toString() ?? "",
+    noticeTo: (contract?.noticeTo ?? "term") as NoticeTo,
+    autoRenewMonths: contract?.autoRenewMonths?.toString() ?? "",
+    contractNumber: contract?.contractNumber ?? "",
+    notes: contract?.notes ?? "",
+    mandateRef: source?.mandateRef ?? "",
+    creditorId: source?.creditorId ?? "",
+    counterpartyIban: source?.counterpartyIban ?? "",
+    counterpartyText: source?.counterpartyText ?? "",
+    purposeText: source?.purposeText ?? "",
+    amountMin: cents(source?.amountMin),
+    amountMax: cents(source?.amountMax),
+    archived: contract?.archived ?? false,
+  });
+  const amount = parseMoney(form.amount);
+  const optionalCents = (v: string) => (v.trim() ? parseMoney(v) : null);
+  const optionalInt = (v: string) => (v.trim() ? Math.max(0, Math.round(Number(v))) : null);
+  const save = useMutation({
+    mutationFn: () => {
+      const input: ContractInput = {
+        ...form,
+        accountId: form.accountId || null,
+        amount: Math.abs(amount ?? 0),
+        startDate: form.startDate || null,
+        endDate: form.endDate || null,
+        minTermUntil: form.minTermUntil || null,
+        noticeMonths: optionalInt(form.noticeMonths),
+        autoRenewMonths: optionalInt(form.autoRenewMonths) || null,
+        amountMin: optionalCents(form.amountMin),
+        amountMax: optionalCents(form.amountMax),
+        ...(suggestion ? { bookingIds: suggestion.bookingIds, suggestionKey: suggestion.key } : {}),
+      };
+      return api.saveContract(contract?.id ?? null, input);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: BUDGET });
+      onDone();
+    },
+  });
+  const field = (key: keyof typeof form, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
+      <label className="label" htmlFor={`ct-${key}`}>{label}</label>
+      <input id={`ct-${key}`} className="input" value={String(form[key])} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...props} />
+    </div>
+  );
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (form.name.trim() && amount !== null) save.mutate();
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        {field("name", k.name, { required: true, maxLength: 100, autoFocus: !contract })}
+        {field("provider", k.provider, { maxLength: 100 })}
+        <div>
+          <label className="label" htmlFor="ct-kind">{k.kind}</label>
+          <select id="ct-kind" className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as ContractKind })}>
+            {CONTRACT_KINDS.map((x) => (
+              <option key={x} value={x}>{k.kinds[x]}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="ct-category">{k.category}</label>
+          <CategorySelect id="ct-category" value={form.categoryId} onChange={(categoryId) => setForm({ ...form, categoryId })} categories={categories} />
+        </div>
+        {field("amount", k.amount, { required: true, inputMode: "decimal", placeholder: "0,00" })}
+        <div>
+          <label className="label" htmlFor="ct-interval">{k.interval}</label>
+          <select id="ct-interval" className="input" value={form.interval} onChange={(e) => setForm({ ...form, interval: Number(e.target.value) as ContractInterval })}>
+            {CONTRACT_INTERVALS.map((x) => (
+              <option key={x} value={x}>{k.intervals[x]}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="ct-account">{k.account}</label>
+          <select id="ct-account" className="input" value={form.accountId} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+            <option value="">{k.anyAccount}</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+        </div>
+        {field("contractNumber", k.contractNumber, { maxLength: 100 })}
+        {field("startDate", k.startDate, { type: "date" })}
+        {field("endDate", k.endDate, { type: "date" })}
+      </div>
+      <fieldset className="space-y-3 rounded-lg border border-stone-200 p-3 dark:border-stone-800">
+        <legend className="px-1 text-sm font-medium">{k.term}</legend>
+        <div className="grid grid-cols-2 gap-3">
+          {field("minTermUntil", k.minTermUntil, { type: "date" })}
+          {field("autoRenewMonths", k.autoRenewMonths, { type: "number", min: 1, max: 120 })}
+          {field("noticeMonths", k.noticeMonths, { type: "number", min: 0, max: 120 })}
+          <div>
+            <label className="label" htmlFor="ct-noticeTo">{k.noticeTo}</label>
+            <select id="ct-noticeTo" className="input" value={form.noticeTo} onChange={(e) => setForm({ ...form, noticeTo: e.target.value as NoticeTo })}>
+              {NOTICE_TO.map((x) => (
+                <option key={x} value={x}>{k.noticeToOptions[x]}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <p className="text-xs text-stone-500">{k.autoRenewHint}</p>
+      </fieldset>
+      <details className="rounded-lg border border-stone-200 p-3 dark:border-stone-800" open={!contract && !suggestion}>
+        <summary className="cursor-pointer text-sm font-medium">{k.matching}</summary>
+        <p className="mt-2 text-xs text-stone-500">{k.matchingHint}</p>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {field("mandateRef", k.mandateRef, { maxLength: 100 })}
+          {field("creditorId", k.creditorId, { maxLength: 50 })}
+          {field("counterpartyText", k.counterpartyText, { maxLength: 100 })}
+          {field("purposeText", k.purposeText, { maxLength: 100 })}
+          {field("counterpartyIban", k.iban, { maxLength: 50 })}
+          <div />
+          {field("amountMin", k.amountMin, { inputMode: "decimal" })}
+          {field("amountMax", k.amountMax, { inputMode: "decimal" })}
+        </div>
+      </details>
+      <div>
+        <label className="label" htmlFor="ct-notes">{k.notes}</label>
+        <textarea id="ct-notes" className="input" rows={2} maxLength={1000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+      </div>
+      {contract && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.archived} onChange={(e) => setForm({ ...form, archived: e.target.checked })} />
+          {k.archived}
+        </label>
+      )}
+      {save.error && <p className="text-sm text-red-600">{errorText(t, save.error)}</p>}
+      <button className="btn-primary" disabled={save.isPending || !form.name.trim() || amount === null}>{t.common.save}</button>
+    </form>
+  );
+}

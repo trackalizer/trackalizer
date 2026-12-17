@@ -414,6 +414,13 @@
       "when": 1797337979271,
       "tag": "0058_security_price_user",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797532740938,
+      "tag": "0059_contracts",
+      "breakpoints": true
     }
   ]
 }

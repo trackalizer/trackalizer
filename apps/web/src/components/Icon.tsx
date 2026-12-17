@@ -126,7 +126,25 @@ import ruleIcon from "@material-symbols/svg-400/outlined/rule.svg?raw";
 import swapHoriz from "@material-symbols/svg-400/outlined/swap_horiz.svg?raw";
 import callSplit from "@material-symbols/svg-400/outlined/call_split.svg?raw";
 import uploadIcon from "@material-symbols/svg-400/outlined/upload.svg?raw";
+import contractIcon from "@material-symbols/svg-400/outlined/contract.svg?raw";
+import shieldIcon from "@material-symbols/svg-400/outlined/shield.svg?raw";
+import wifiIcon from "@material-symbols/svg-400/outlined/wifi.svg?raw";
+import subscriptionsIcon from "@material-symbols/svg-400/outlined/subscriptions.svg?raw";
+import cardMembership from "@material-symbols/svg-400/outlined/card_membership.svg?raw";
+import volunteerActivism from "@material-symbols/svg-400/outlined/volunteer_activism.svg?raw";
+import trendingUp from "@material-symbols/svg-400/outlined/trending_up.svg?raw";
+import eventBusy from "@material-symbols/svg-400/outlined/event_busy.svg?raw";
+import scheduleIcon from "@material-symbols/svg-400/outlined/schedule.svg?raw";
 const ICONS = {
+  contract: contractIcon,
+  shield: shieldIcon,
+  wifi: wifiIcon,
+  subscriptions: subscriptionsIcon,
+  card_membership: cardMembership,
+  volunteer_activism: volunteerActivism,
+  trending_up: trendingUp,
+  event_busy: eventBusy,
+  schedule: scheduleIcon,
   add,
   arrow_back: arrowBack,
   arrow_forward: arrowForward,
