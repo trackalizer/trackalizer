@@ -212,7 +212,10 @@ fixed costs.
   **New price** and **from** when creating it; for an existing contract use the "… prices" dialog
   (from the edit dialog via **Edit prices and planned prices**). The card shows it, highlighted from 60 days before;
   the yearly cost already counts it from its day, and on that day it becomes the contract's price.
-  **Add price** there also takes several announced raises and older prices.
+  **Add price** there also takes several announced raises and older prices. When the debit comes
+  at the planned amount a few days later, the price applies from that debit; when it comes at
+  another amount, **Take over** replaces the planned price. The price history says where each price
+  comes from: **planned**, **from a debit** or **by hand**.
 - **Bookings and prices:** "… bookings" and "… prices" in the card each open a dialog: the
   bookings as on the bookings page (clicking one opens it), the price history with delete and
   **Read the price history from the bookings**.

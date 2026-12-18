@@ -94,7 +94,7 @@ export function BudgetContractsPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
   const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
-  const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount }), onSuccess: refresh });
+  const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount, fromBooking: true }), onSuccess: refresh });
   // What the last "read the price history" click found, shown under its button
   const [rebuilt, setRebuilt] = useState<{ id: string; text: string } | null>(null);
   const rebuildPrices = useMutation({
@@ -348,7 +348,10 @@ export function BudgetContractsPage() {
             <ul className="divide-y divide-stone-100 dark:divide-stone-800">
               {pricingContract.prices.map((p) => (
                 <li key={p.id} className="flex items-center gap-2 py-1.5">
-                  <span className="flex-1 text-stone-500">{k.priceFrom(dateText(locale, p.fromDate))}</span>
+                  <span className="flex-1 text-stone-500">
+                    {k.priceFrom(dateText(locale, p.fromDate))}
+                    <span className="ml-2 text-xs text-stone-400">{k.priceSources[p.source]}</span>
+                  </span>
                   <span className="tabular-nums">{money(locale, p.amount)}</span>
                   {pricingContract.prices.length > 1 && (
                     <button className="text-stone-400 hover:text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(k.confirmDeletePrice)) && removePrice.mutate({ id: pricingContract.id, priceId: p.id })}>

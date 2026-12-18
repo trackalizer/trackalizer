@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, priceSource, replacedByDebit, settledPrices, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -231,5 +231,31 @@ describe("suggestionFromBooking", () => {
   it("adds an amount range without a mandate, and skips income", () => {
     expect(suggestionFromBooking({ ...base, amount: -1000, counterparty: "Muster Verein", purpose: "Beitrag" })).toMatchObject({ counterpartyText: "muster verein", amountMin: 800, amountMax: 1200 });
     expect(suggestionFromBooking({ ...base, amount: 1000, counterparty: "Muster Verein", purpose: "Beitrag" })).toBeNull();
+  });
+});
+
+describe("prices and debits", () => {
+  const debits = [
+    { date: "2026-05-04", amount: -2000 },
+    { date: "2026-06-03", amount: -2500 },
+  ];
+  it("moves a price to the debit within half an interval, not further", () => {
+    const prices = [
+      { id: "a", fromDate: "2026-05-04", amount: 2000 },
+      { id: "b", fromDate: "2026-06-01", amount: 2500 },
+      { id: "c", fromDate: "2026-07-01", amount: 2500 },
+    ];
+    expect(settledPrices(prices, debits, 1)).toEqual([{ id: "b", fromDate: "2026-06-03" }]);
+    expect(settledPrices(prices, debits, 0)).toEqual([]);
+  });
+  it("replaces only unconfirmed prices near the debit and names the source", () => {
+    const prices = [
+      { id: "a", fromDate: "2026-05-04", amount: 2000 },
+      { id: "b", fromDate: "2026-06-10", amount: 2400 },
+    ];
+    expect(replacedByDebit(prices, debits, 1, "2026-06-03").map((p) => p.id)).toEqual(["b"]);
+    expect(priceSource(prices[0]!, debits, "2026-06-05")).toBe("booking");
+    expect(priceSource(prices[1]!, debits, "2026-06-05")).toBe("planned");
+    expect(priceSource(prices[1]!, debits, "2026-06-20")).toBe("manual");
   });
 });

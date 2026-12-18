@@ -206,5 +206,50 @@ describe("contracts", () => {
     const listed = await json<BudgetBookingDto[]>(send("GET", `/api/budget/bookings?contractId=${created.id}`));
     expect(listed.map((b) => b.date)).toEqual(["2026-05-15", "2026-04-15", "2026-03-15"]);
   });
+
+  it("lets a debit settle or replace the price planned for its payment", async () => {
+    const yearly = async (mandate: string) => {
+      await book("2025-06-02", -48000, "Muster Tierversicherung", debit(mandate));
+      return json<ContractDto>(send("POST", "/api/budget/contracts", { name: mandate, interval: 12, amount: 48000, mandateRef: mandate, creditorId: "DE00ZZZ00000000001" }));
+    };
+    const contractOf = async (id: string) => (await json<ContractsDto>(send("GET", "/api/budget/contracts"))).contracts.find((c) => c.id === id)!;
+    const prices = (c: ContractDto) => c.prices.map((p) => [p.fromDate, p.amount, p.source]);
+
+    // Debited at the planned amount two days late: the planned price becomes that debit's price
+    const late = await yearly("TIER-A");
+    await send("POST", `/api/budget/contracts/${late.id}/price`, { date: "2026-06-01", amount: 52000 });
+    await book("2026-06-03", -52000, "Muster Tierversicherung", debit("TIER-A"));
+    const settled = await contractOf(late.id);
+    expect(prices(settled)).toEqual([
+      ["2026-06-03", 52000, "booking"],
+      ["2025-06-02", 48000, "booking"],
+    ]);
+    expect(settled).toMatchObject({ amount: 52000, status: { priceChange: null, upcomingPrice: null } });
+
+    // Debited early at another amount: confirming it replaces the planned price, which no longer takes over
+    const early = await yearly("TIER-B");
+    await send("POST", `/api/budget/contracts/${early.id}/price`, { date: "2026-06-15", amount: 52000 });
+    await book("2026-06-08", -53000, "Muster Tierversicherung", debit("TIER-B"));
+    const asked = await contractOf(early.id);
+    expect(asked.status.priceChange).toEqual({ date: "2026-06-08", from: 48000, to: 53000 });
+    await send("POST", `/api/budget/contracts/${early.id}/price`, { date: "2026-06-08", amount: 53000, fromBooking: true });
+    const confirmed = await contractOf(early.id);
+    expect(prices(confirmed)).toEqual([
+      ["2026-06-08", 53000, "booking"],
+      ["2025-06-02", 48000, "booking"],
+    ]);
+    expect(confirmed).toMatchObject({ amount: 53000, status: { priceChange: null, upcomingPrice: null } });
+
+    // Prices entered by hand: a later one is planned, an earlier one without a debit stays by hand;
+    // a price added by hand replaces no planned one
+    await send("POST", `/api/budget/contracts/${early.id}/price`, { date: "2027-06-15", amount: 56000 });
+    const manual = await json<ContractDto>(send("POST", `/api/budget/contracts/${early.id}/price`, { date: "2024-06-01", amount: 45000 }));
+    expect(prices(manual)).toEqual([
+      ["2027-06-15", 56000, "planned"],
+      ["2026-06-08", 53000, "booking"],
+      ["2025-06-02", 48000, "booking"],
+      ["2024-06-01", 45000, "manual"],
+    ]);
+  });
 });
 

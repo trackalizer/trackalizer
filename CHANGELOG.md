@@ -15,11 +15,16 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Contracts:** the price history dialog takes new prices, so several announced raises (or an
   older price) can be entered. Editing a contract links to it instead of showing a field for the
   next planned price; a new contract still takes one.
+- **Contracts:** the price history says where each price comes from (planned, from a debit, by
+  hand). A planned price that is debited a few days later moves to that debit; confirming a debit
+  at another amount replaces the planned price instead of keeping both.
 
 ### Fixed
 
 - **Contracts:** a SEPA debit whose premium rises by more than 20 % from one payment to the next
   (e.g. a yearly pet insurance) is suggested as a contract again.
+- **Contracts:** a price change confirmed before the day of a planned price no longer falls back
+  to the planned price on that day.
 
 ## [0.2.0] - 2026-12-17
 

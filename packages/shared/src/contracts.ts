@@ -77,7 +77,8 @@ export const contractInputSchema = z
 export type ContractInput = z.input<typeof contractInputSchema>;
 
 /** Confirms a price change: the new amount from a day on. */
-export const contractPriceInputSchema = z.object({ date: day, amount: positiveCents });
+/** A price from a day; `fromBooking`: confirms a debit, which replaces the price planned for that payment. */
+export const contractPriceInputSchema = z.object({ date: day, amount: positiveCents, fromBooking: z.boolean().default(false) });
 export type ContractPriceInput = z.input<typeof contractPriceInputSchema>;
 
 /** Links a booking to a contract by hand (null = no contract, also kept against matching), or hands it back to matching. */
@@ -96,10 +97,15 @@ export interface ContractMatch {
   amountMax: number | null;
 }
 
+/** Where a price comes from: a later day (planned), a linked debit of that day and amount, or by hand. */
+export const PRICE_SOURCES = ["planned", "booking", "manual"] as const;
+export type PriceSource = (typeof PRICE_SOURCES)[number];
+
 export interface ContractPriceDto {
   id: string;
   fromDate: string;
   amount: number;
+  source: PriceSource;
 }
 
 export interface ContractDto extends ContractMatch {
@@ -512,6 +518,50 @@ export function priceOn<P extends { fromDate: string; amount: number }>(prices: 
   let best: P | null = null;
   for (const p of prices) if (p.fromDate <= day && (!best || p.fromDate > best.fromDate)) best = p;
   return best;
+}
+
+type Debit = { date: string; amount: number };
+
+/** Days a debit may lie from the day of its price: half the longest gap of the interval. */
+const priceWindow = (interval: number) => (interval === 1 || interval === 3 || interval === 6 || interval === 12 ? Math.round(INTERVAL_GAPS[interval][1] / 2) : 0);
+
+const bookedOn = (p: { fromDate: string; amount: number }, debits: Debit[]) => debits.some((b) => b.date === p.fromDate && -b.amount === p.amount);
+
+export function priceSource(p: { fromDate: string; amount: number }, debits: Debit[], today: string): PriceSource {
+  if (p.fromDate > today) return "planned";
+  return bookedOn(p, debits) ? "booking" : "manual";
+}
+
+/**
+ * Prices a debit has come for: a price not yet booked on its own day whose amount was debited
+ * within half an interval of that day moves to the day of that debit (a planned raise, debited two
+ * days later, becomes the price of that debit). The moves, by price id.
+ */
+export function settledPrices<P extends { id: string; fromDate: string; amount: number }>(prices: P[], debits: Debit[], interval: number): { id: string; fromDate: string }[] {
+  const window = priceWindow(interval);
+  if (!window) return [];
+  const taken = new Set(prices.map((p) => p.fromDate));
+  const moves: { id: string; fromDate: string }[] = [];
+  for (const p of prices) {
+    if (bookedOn(p, debits)) continue;
+    const hit = debits
+      .filter((b) => -b.amount === p.amount && Math.abs(dayNumber(b.date) - dayNumber(p.fromDate)) <= window && !taken.has(b.date))
+      .sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    if (!hit) continue;
+    taken.delete(p.fromDate);
+    taken.add(hit.date);
+    moves.push({ id: p.id, fromDate: hit.date });
+  }
+  return moves;
+}
+
+/**
+ * The prices a confirmed debit replaces: those within half an interval of its day that no debit
+ * has confirmed (the price planned for this payment, which came at another amount).
+ */
+export function replacedByDebit<P extends { id: string; fromDate: string; amount: number }>(prices: P[], debits: Debit[], interval: number, date: string): P[] {
+  const window = priceWindow(interval);
+  return prices.filter((p) => p.fromDate !== date && Math.abs(dayNumber(p.fromDate) - dayNumber(date)) <= window && !bookedOn(p, debits));
 }
 
 /** The next price planned after `today` that differs from the current amount. */

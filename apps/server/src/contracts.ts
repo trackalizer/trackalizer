@@ -2,6 +2,8 @@ import { budgetAccount, budgetBooking, budgetSplit, contract, contractDismissed,
 import {
   priceSteps,
   priceOn,
+  priceSource,
+  settledPrices,
   widenRange,
   matchBooking,
   type ContractBooking,
@@ -148,7 +150,7 @@ export function contractDtos(db: Db, me: string, today: string, rows?: ContractR
       amountMin: c.amountMin,
       amountMax: c.amountMax,
       archived: c.archived,
-      prices: ownPrices.map((p) => ({ id: p.id, fromDate: p.fromDate, amount: p.amount })),
+      prices: ownPrices.map((p) => ({ id: p.id, fromDate: p.fromDate, amount: p.amount, source: priceSource(p, own, today) })),
       bookings: own.slice(0, 24).map(({ contractId: _, splitId, ...b }) => (splitId ? { ...b, splitId } : b)),
       bookingCount: own.length,
       status: contractStatus(base, own, today, ownPrices),
@@ -205,12 +207,38 @@ export function contractsOverview(db: Db, me: string, today: string): ContractsD
 }
 
 /**
- * Makes a planned price the contract's amount once its day has come: the amount is always the
- * latest price from today or before (its amount range widened to take it).
+ * Moves a price a debit has come for to that debit's day (`settledPrices`), then makes a planned
+ * price the contract's amount once its day has come: the amount is always the latest price from
+ * today or before (its amount range widened to take it).
  */
 export function applyDuePrices(db: Db, me: string, today: string) {
   const contracts = db.select().from(contract).where(eq(contract.userId, me)).all();
   if (!contracts.length) return;
+  const debits = linkedBookings(
+    db,
+    contracts.map((c) => c.id),
+  );
+  const stored = db
+    .select()
+    .from(contractPrice)
+    .where(
+      inArray(
+        contractPrice.contractId,
+        contracts.map((c) => c.id),
+      ),
+    )
+    .all();
+  db.transaction((tx) => {
+    for (const c of contracts) {
+      const own = debits.filter((b) => b.contractId === c.id);
+      for (const move of settledPrices(
+        stored.filter((p) => p.contractId === c.id),
+        own,
+        c.interval,
+      ))
+        tx.update(contractPrice).set({ fromDate: move.fromDate }).where(eq(contractPrice.id, move.id)).run();
+    }
+  });
   const prices = db
     .select()
     .from(contractPrice)

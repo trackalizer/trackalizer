@@ -1279,6 +1279,7 @@ export const en: Messages = {
       showBookings: "Show bookings",
       part: "Part of a split booking",
       priceHistory: "Price history",
+      priceSources: { planned: "planned", booking: "from a debit", manual: "by hand" },
       addPrice: "Add price",
       addPriceAmount: "Price",
       addPriceHint: "E.g. several announced raises. A price for a day that already has one replaces it.",

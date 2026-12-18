@@ -1281,6 +1281,7 @@ export const de = {
       showBookings: "Buchungen anzeigen",
       part: "Teil einer aufgeteilten Buchung",
       priceHistory: "Preisverlauf",
+      priceSources: { planned: "geplant", booking: "aus Buchung", manual: "von Hand" },
       addPrice: "Preis eintragen",
       addPriceAmount: "Preis",
       addPriceHint: "Etwa mehrere angekündigte Erhöhungen. Ein Preis zu einem Tag, der schon einen hat, ersetzt ihn.",

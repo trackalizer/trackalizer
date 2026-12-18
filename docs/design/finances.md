@@ -312,11 +312,18 @@ dismisses the key.
   links to. `soon` within 60 days. A price for a day that has one replaces it. The amount is always
   the latest price from today or before (`applyDuePrices` on every
   `GET`), so a planned price takes over on its day; adding a price widens an amount range to take
-  it (`widenRange`). A debit at the planned price shows no price change.
+  it (`widenRange`). A debit at the planned price shows no price change; `applyDuePrices` first
+  moves a price no debit has confirmed on its own day to a linked debit of its amount within half
+  an interval (`settledPrices`), so a raise debited two days after the announced day becomes that
+  debit's price.
+- **Price source** (`source` per price, derived, no column): `planned` (after today), `booking` (a
+  linked debit of that day and amount), `manual` (all else, e.g. an old price added by hand).
 - Next payment: last booking + interval; for contracts kept by hand, the start stepped forward.
   **Missing** when overdue by more than a third of the interval (only with conditions).
 - **Price change**: the latest booking differs from `amount` – for monthly and quarterly ones only
-  when the two latest agree; shown until confirmed (`POST …/:id/price`).
+  when the two latest agree; shown until confirmed (`POST …/:id/price` with `fromBooking`), which
+  also deletes the prices within half an interval that no debit has confirmed (the price planned
+  for this payment, which came at another amount; `replacedByDebit`).
 - **Cancellation** (`cancellation`): to the term's end – the first end (minimum term, then steps of
   the renewal, month ends kept) whose deadline (end − notice) is today or later; to a month's end or
   any day – "now", ending after the notice, not before the minimum term. `soon` within 60 days of a
