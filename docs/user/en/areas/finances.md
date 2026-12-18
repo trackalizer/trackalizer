@@ -183,10 +183,11 @@ The **Contracts** tab collects running contracts with outgoing money: housing (r
 phone and internet, energy, subscriptions, hosting and domains, memberships, donations, loans, taxes and levies (vehicle
 tax, dog tax, broadcasting fee). At the top are the fixed costs per
 month and year, the number of running contracts and the next cancellation deadline. Clicking the
-fixed costs opens the **breakdown**: a ring and a list by kind with the contracts below (clicking
+fixed costs opens the **breakdown**: a ring and a list by kind or by category with the contracts below (clicking
 one scrolls to its card), per month or per year (the next 12 months, planned prices included),
 plus the **fixed cost ratio**: the share of your income over the last 12 months that goes into
-fixed costs.
+fixed costs. The contracts themselves are grouped **by kind** or **by category** (the top
+category, e.g. everything under "Housing"); the switch above the list remembers your choice.
 
 - **Suggestions from the bookings:** Trackalizer looks for recurring debits of about the same
   amount that come monthly, quarterly, half-yearly or yearly. It recognises direct debits by

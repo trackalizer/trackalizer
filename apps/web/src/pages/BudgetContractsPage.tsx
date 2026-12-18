@@ -22,14 +22,45 @@ import { useEffect, useState, type InputHTMLAttributes } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { Modal } from "../components/Modal.tsx";
+import { Segmented } from "../components/Segmented.tsx";
 import { errorText } from "../i18n/errors.ts";
 import { useI18n } from "../i18n/index.tsx";
 import { api } from "../lib/api.ts";
 import { dayDate } from "../lib/calendar.ts";
 import { addDays, today } from "../lib/nutrition.ts";
-import { BookingForm, BookingList, BUDGET, CategorySelect, Donut, Frame, useCategories } from "./BudgetPage.tsx";
+import { BookingForm, BookingList, BUDGET, CategorySelect, Donut, Frame, useCategories, type Categories } from "./BudgetPage.tsx";
 
 const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
+
+/** How the contracts page and its fixed costs breakdown group the contracts; remembered in the browser. */
+type GroupBy = "kind" | "category";
+const GROUP_KEY = "trackalizer.contractsGroupBy";
+function savedGroupBy(): GroupBy {
+  try {
+    return localStorage.getItem(GROUP_KEY) === "category" ? "category" : "kind";
+  } catch {
+    return "kind";
+  }
+}
+
+type ContractGroup<T> = { key: string; label: string; icon?: IconName; items: T[] };
+
+/** Contracts by kind (fixed order) or by top category (in the categories' order, those without one last). */
+function groupContracts<T extends { kind: ContractKind; categoryId: string | null }>(
+  list: T[],
+  by: GroupBy,
+  categories: Categories,
+  k: { kinds: Record<ContractKind, string>; groupNoCategory: string },
+): ContractGroup<T>[] {
+  const groups: ContractGroup<T>[] =
+    by === "kind"
+      ? CONTRACT_KINDS.map((kind) => ({ key: kind, label: k.kinds[kind], icon: CONTRACT_ICONS[kind], items: list.filter((c) => c.kind === kind) }))
+      : [
+          ...categories.tops.map((top) => ({ key: top.id, label: categories.name(top), items: list.filter((c) => categories.topOf(c.categoryId) === top.id) })),
+          { key: "__none", label: k.groupNoCategory, items: list.filter((c) => !categories.topOf(c.categoryId)) },
+        ];
+  return groups.filter((g) => g.items.length);
+}
 const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
 export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
   housing: "house",
@@ -92,6 +123,15 @@ export function BudgetContractsPage() {
     });
   }, [search.fromBooking]);
   const [showEnded, setShowEnded] = useState(false);
+  const [groupBy, setGroupByState] = useState<GroupBy>(savedGroupBy);
+  const setGroupBy = (by: GroupBy) => {
+    setGroupByState(by);
+    try {
+      localStorage.setItem(GROUP_KEY, by);
+    } catch {
+      // private mode: the choice holds until the page is left
+    }
+  };
   const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
   const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
@@ -210,7 +250,7 @@ export function BudgetContractsPage() {
   };
 
   const visible = contracts.filter((c) => showEnded || !ended(c, day));
-  const groups = CONTRACT_KINDS.map((kind) => ({ kind, items: visible.filter((c) => c.kind === kind) })).filter((g) => g.items.length);
+  const groups = groupContracts(visible, groupBy, categories, k);
 
   return (
     <Frame>
@@ -283,6 +323,16 @@ export function BudgetContractsPage() {
           {k.add}
         </button>
       </div>
+      {contracts.length > 0 && (
+        <Segmented
+          value={groupBy}
+          options={[
+            { value: "kind", label: k.groupByKind },
+            { value: "category", label: k.groupByCategory },
+          ]}
+          onChange={setGroupBy}
+        />
+      )}
       {isLoading ? (
         <p className="text-sm text-stone-500">{t.common.loading}</p>
       ) : error ? (
@@ -291,8 +341,8 @@ export function BudgetContractsPage() {
         <p className="card text-sm text-stone-500">{k.none}</p>
       ) : (
         groups.map((g) => (
-          <div key={g.kind} className="space-y-2">
-            <h2 className="font-semibold">{k.kinds[g.kind]}</h2>
+          <div key={g.key} className="space-y-2">
+            <h2 className="font-semibold">{g.label}</h2>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{g.items.map(card)}</div>
           </div>
         ))
@@ -314,6 +364,8 @@ export function BudgetContractsPage() {
             contracts={running}
             unit={breakdown}
             onUnit={setBreakdown}
+            groupBy={groupBy}
+            onGroupBy={setGroupBy}
             onOpen={(id) => {
               setBreakdown(null);
               document.getElementById(`contract-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -477,20 +529,37 @@ function guessKind(categoryId: string | null, categories: ReturnType<typeof useC
   return "other";
 }
 
-/** The running contracts' fixed costs by kind: ring, list with each kind's contracts, share of income. */
-function FixedCosts({ contracts, unit, onUnit, onOpen }: { contracts: ContractDto[]; unit: "month" | "year"; onUnit: (u: "month" | "year") => void; onOpen: (id: string) => void }) {
+/** The running contracts' fixed costs by kind or top category: ring, list with each group's contracts, share of income. */
+function FixedCosts({
+  contracts,
+  unit,
+  onUnit,
+  groupBy,
+  onGroupBy,
+  onOpen,
+}: {
+  contracts: ContractDto[];
+  unit: "month" | "year";
+  onUnit: (u: "month" | "year") => void;
+  groupBy: GroupBy;
+  onGroupBy: (by: GroupBy) => void;
+  onOpen: (id: string) => void;
+}) {
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
+  const categories = useCategories();
   const [hover, setHover] = useState<string | null>(null);
   const value = (c: ContractDto) => (unit === "month" ? c.status.monthly : c.status.yearly);
-  const kinds = CONTRACT_KINDS.map((kind) => {
-    const items = contracts.filter((c) => c.kind === kind && value(c) > 0).sort((a, b) => value(b) - value(a));
-    return { kind, items, total: items.reduce((s, c) => s + value(c), 0) };
-  })
-    .filter((g) => g.items.length)
+  const kinds = groupContracts(
+    contracts.filter((c) => value(c) > 0),
+    groupBy,
+    categories,
+    k,
+  )
+    .map((g) => ({ ...g, items: g.items.sort((a, b) => value(b) - value(a)), total: g.items.reduce((s, c) => s + value(c), 0) }))
     .sort((a, b) => b.total - a.total);
   const total = kinds.reduce((s, g) => s + g.total, 0);
-  const color = new Map(kinds.map((g, i) => [g.kind, FLOW_PALETTE[i % FLOW_PALETTE.length]!]));
+  const color = new Map(kinds.map((g, i) => [g.key, FLOW_PALETTE[i % FLOW_PALETTE.length]!]));
   const share = (v: number) => (total ? v / total : 0).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
   // Income of the last four whole quarters, for the share fixed costs take of it
   const quarters = Array.from({ length: 4 }, (_, i) => {
@@ -503,20 +572,26 @@ function FixedCosts({ contracts, unit, onUnit, onOpen }: { contracts: ContractDt
     queryFn: async () => (await Promise.all(quarters.map((quarter) => api.budgetPeriod({ quarter })))).reduce((s, p) => s + p.income, 0) / 12,
   });
   const monthlyTotal = contracts.reduce((s, c) => s + c.status.monthly, 0);
-  const active = hover ? kinds.find((g) => g.kind === hover) : null;
+  const active = hover ? kinds.find((g) => g.key === hover) : null;
   return (
     <div className="space-y-4">
-      <div className="flex justify-center gap-1 text-sm">
+      <div className="flex flex-wrap justify-center gap-1 text-sm">
         {(["month", "year"] as const).map((u) => (
           <button key={u} type="button" className={`rounded-full px-3 py-1 ${u === unit ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"}`} onClick={() => onUnit(u)}>
             {u === "month" ? k.unitMonth : k.unitYear}
           </button>
         ))}
+        <span className="mx-1 w-px self-stretch bg-stone-200 dark:bg-stone-700" />
+        {(["kind", "category"] as const).map((by) => (
+          <button key={by} type="button" className={`rounded-full px-3 py-1 ${by === groupBy ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"}`} onClick={() => onGroupBy(by)}>
+            {by === "kind" ? k.groupByKind : k.groupByCategory}
+          </button>
+        ))}
       </div>
       <Donut
-        slices={kinds.map((g) => ({ key: g.kind, value: g.total, color: color.get(g.kind)! }))}
+        slices={kinds.map((g) => ({ key: g.key, value: g.total, color: color.get(g.key)! }))}
         center={money(locale, active ? active.total : total)}
-        sub={active ? `${k.kinds[active.kind]} · ${share(active.total)}` : unit === "month" ? k.monthlyTotal : k.yearlyTotal}
+        sub={active ? `${active.label} · ${share(active.total)}` : unit === "month" ? k.monthlyTotal : k.yearlyTotal}
         active={hover}
         onHover={setHover}
       />
@@ -526,16 +601,16 @@ function FixedCosts({ contracts, unit, onUnit, onOpen }: { contracts: ContractDt
       </p>
       <ul className="space-y-3">
         {kinds.map((g) => (
-          <li key={g.kind} onMouseEnter={() => setHover(g.kind)} onMouseLeave={() => setHover(null)}>
+          <li key={g.key} onMouseEnter={() => setHover(g.key)} onMouseLeave={() => setHover(null)}>
             <div className="flex items-center gap-2 text-sm">
-              <span className="size-3 shrink-0 rounded-full" style={{ background: color.get(g.kind) }} />
-              <Icon name={CONTRACT_ICONS[g.kind]} className="size-4 text-stone-500" />
-              <span className="flex-1 font-medium">{k.kinds[g.kind]}</span>
+              <span className="size-3 shrink-0 rounded-full" style={{ background: color.get(g.key) }} />
+              {g.icon && <Icon name={g.icon} className="size-4 text-stone-500" />}
+              <span className="flex-1 font-medium">{g.label}</span>
               <span className="text-xs text-stone-500 tabular-nums">{share(g.total)}</span>
               <span className="w-24 text-right font-semibold tabular-nums">{money(locale, g.total)}</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-stone-100 dark:bg-stone-800">
-              <div className="h-1.5 rounded-full" style={{ width: `${total ? (g.total / total) * 100 : 0}%`, background: color.get(g.kind) }} />
+              <div className="h-1.5 rounded-full" style={{ width: `${total ? (g.total / total) * 100 : 0}%`, background: color.get(g.key) }} />
             </div>
             <ul className="mt-1">
               {g.items.map((c) => (

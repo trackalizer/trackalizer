@@ -343,10 +343,11 @@ dismisses the key.
 ### UI and MCP
 
 - Tab "Contracts": tiles fixed costs per month and year, running contracts, next cancellation
-  deadline; the fixed cost tiles open a breakdown dialog (`Donut` by kind, list with the contracts,
+  deadline; the fixed cost tiles open a breakdown dialog (`Donut` by the page's grouping, list with the contracts,
   month/year, share of the average monthly income of the last four whole quarters, via
   `/budget/period`); suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
-  by kind with amount, interval, last/next payment, warnings (missing, price change with "take
+  by kind or by top category (switch "By kind / By category", kept in `localStorage`; contracts
+  without a category last) with amount, interval, last/next payment, warnings (missing, price change with "take
   over", planned price, cancellation deadline, amber within 60 days), bookings and price history
   behind two buttons, each a dialog (the booking list, `GET /budget/bookings?contractId=`, a booking
   opens the booking dialog; the prices with delete and rebuild), edit, delete; a suggestion's
