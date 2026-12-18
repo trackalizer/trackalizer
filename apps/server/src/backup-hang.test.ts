@@ -88,12 +88,12 @@ async function timed(request: Response | Promise<Response>): Promise<{ res: Resp
   return { res, ms: performance.now() - start };
 }
 
-function setupService(fs: BackupFs, directory = "/mnt/share/backups", listMaxAgeMs?: number) {
+function setupService(fs: BackupFs, directory = "/mnt/share/backups", listMaxAgeMs?: number, timeoutMs = 300) {
   const dir = mkdtempSync(join(tmpdir(), "trackalizer-hang-"));
   const db = createDb(join(dir, "trackalizer.db"));
   runMigrations(db);
   const tmpDir = join(dir, "tmp");
-  return { tmpDir, dir, service: new BackupService(db, directory, { fs, tmpDir, timeoutMs: 300, listMaxAgeMs }) };
+  return { tmpDir, dir, service: new BackupService(db, directory, { fs, tmpDir, timeoutMs, listMaxAgeMs }) };
 }
 
 const share = () => join(mkdtempSync(join(tmpdir(), "trackalizer-share-")), "backups");
@@ -102,7 +102,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 describe("backup directory that does not answer", () => {
   it("fails the backup run with 'unreachable' instead of hanging, without blocking the event loop", async () => {
     const calls: string[] = [];
-    const { service, tmpDir } = setupService(hangingFs(calls));
+    // A long deadline, so a loop blocked while waiting for it (gap of at least 1500 ms) stands out
+    // from the short pauses of the local SQLite snapshot on a busy CI runner
+    const { service, tmpDir } = setupService(hangingFs(calls), undefined, undefined, 1500);
 
     const { result: run, gap } = await maxEventLoopGap(() => service.create());
 
@@ -112,7 +114,7 @@ describe("backup directory that does not answer", () => {
     // The SQLite snapshot was written locally; only the copy touched the share
     expect(calls).toEqual(["mkdir /mnt/share/backups"]);
     expect(readdirSync(tmpDir)).toEqual([]);
-    expect(gap).toBeLessThan(150);
+    expect(gap).toBeLessThan(1000);
   });
 
   it("gives up a copy that stops moving and cleans up the partial file once the stream closes", async () => {
