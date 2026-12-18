@@ -287,8 +287,9 @@ text = the note), and a whole booking of the group whose purpose contains such a
 (the longest note wins) – so the monthly debits of one contract and its parts in the quarterly
 collective debit form one series. Its suggestion is named after the note; `bookingIds` holds only
 whole bookings, the parts are linked by the conditions.
-Within a group, the bookings within 20 % (at least 1 €) of one of the five latest amounts are tried;
-a suggestion needs ≥ 3 of them (yearly ≥ 2) whose gaps fit an interval for at least 75 % (monthly
+Within a group, the bookings within 20 % (at least 1 €) of one of the five latest amounts are tried,
+and in a mandate group finally all its debits (one mandate is one contract; a premium may rise by
+more than 20 % a year); a suggestion needs ≥ 3 of them (yearly ≥ 2) whose gaps fit an interval for at least 75 % (monthly
 25–35 days, quarterly 80–100, half-yearly 170–195, yearly 350–380), and the latest not later than
 1.5 × the interval's longest gap. Groups with a booking linked to a contract (or unlinked by hand)
 and dismissed keys (`<group>|<interval>`) are left out. A group with other amounts as well (a

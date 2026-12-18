@@ -329,7 +329,8 @@ const mostCommon = <T>(values: T[]): T | null => {
 /**
  * Contract suggestions from the bookings: per group the bookings with about the same amount as one
  * of the latest ones (within 20 %), when their dates follow an interval and the latest is not
- * overdue by more than half an interval. Groups with a booking already linked to a contract and
+ * overdue by more than half an interval; a SEPA mandate group also with all its debits, whatever
+ * their amounts (a premium that rises faster than 20 %). Groups with a booking already linked to a contract and
  * dismissed keys are left out. Largest yearly sum first.
  */
 export function detectContracts(bookings: ContractBooking[], today: string, dismissed: Set<string>): ContractSuggestionDto[] {
@@ -374,8 +375,11 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
     if (g.rows.some((b) => b.contractId)) continue;
     const rows = [...g.rows].sort((a, b) => (a.date < b.date ? 1 : -1));
     const anchors = [...new Set(rows.slice(0, 5).map((b) => b.amount))];
-    for (const anchor of anchors) {
-      const subset = rows.filter((b) => near(b.amount, anchor));
+    const subsets = anchors.map((anchor) => rows.filter((b) => near(b.amount, anchor)));
+    // One mandate is one contract: when no amount band has a rhythm (a premium raised by more than
+    // the band, e.g. a pet insurance going up each year), all its debits together may still have one
+    if (g.match.mandateRef) subsets.push(rows);
+    for (const subset of subsets) {
       const asc = subset.map((b) => b.date).reverse();
       const interval = rhythm(asc);
       if (!interval) continue;

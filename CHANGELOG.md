@@ -10,6 +10,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Contracts:** a SEPA debit whose premium rises by more than 20 % from one payment to the next
+  (e.g. a yearly pet insurance) is suggested as a contract again.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

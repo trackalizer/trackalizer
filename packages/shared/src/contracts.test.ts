@@ -88,6 +88,15 @@ describe("detection", () => {
     expect(detectContracts(linked, today, new Set()).map((s) => s.provider)).toEqual(["Muster Telefon GmbH"]);
   });
 
+  it("keeps the debits of one mandate together when the premium rises by more than 20 %", () => {
+    const rows = [booking("2025-05-02", -48000, "Muster Tierversicherung", debit("TIER-1")), booking("2026-05-04", -72500, "Muster Tierversicherung", debit("TIER-1"))];
+    const [s] = detectContracts(rows, "2026-12-18", new Set());
+    expect(s).toMatchObject({ provider: "Muster Tierversicherung", interval: 12, amount: 72500, count: 2, mandateRef: "TIER-1", amountMin: null, amountMax: null });
+    // Without a mandate the 20 % band still decides
+    const plain = rows.map((b) => ({ ...b, purpose: "Beitrag" }));
+    expect(detectContracts(plain, "2026-12-18", new Set())).toEqual([]);
+  });
+
   it("separates a subscription from other purchases at the same merchant by its amount", () => {
     const pp = (d: string, amount: number) => booking(d, amount, "PayPal Europe", `1/. Muster Apps, Ihr Einkauf bei Muster Apps EREF: 1 MREF: PP1`);
     const rows = [pp("2026-03-24", -799), pp("2026-04-24", -799), pp("2026-04-28", -299), pp("2026-05-24", -799), pp("2026-06-01", -4999)];
