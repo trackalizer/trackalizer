@@ -42,6 +42,7 @@ import dateRange from "@material-symbols/svg-400/outlined/date_range.svg?raw";
 import calendarMonth from "@material-symbols/svg-400/outlined/calendar_month.svg?raw";
 import monitorWeight from "@material-symbols/svg-400/outlined/monitor_weight.svg?raw";
 import edit from "@material-symbols/svg-400/outlined/edit.svg?raw";
+import driveFileMove from "@material-symbols/svg-400/outlined/drive_file_move.svg?raw";
 import calculate from "@material-symbols/svg-400/outlined/calculate.svg?raw";
 import monitoring from "@material-symbols/svg-400/outlined/monitoring.svg?raw";
 import backup from "@material-symbols/svg-400/outlined/cloud_upload.svg?raw"; // "backup" was renamed in 0.50
@@ -182,6 +183,7 @@ const ICONS = {
   calendar_month: calendarMonth,
   monitor_weight: monitorWeight,
   edit,
+  drive_file_move: driveFileMove,
   calculate,
   monitoring,
   backup,

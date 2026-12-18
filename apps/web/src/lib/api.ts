@@ -548,6 +548,8 @@ export const api = {
   createBudgetCategory: (name: string, parentId: string | null) =>
     request<BudgetCategoryDto>("/budget/categories", { method: "POST", body: JSON.stringify({ name, parentId }) }),
   renameBudgetCategory: (id: string, name: string | null) => request<BudgetCategoryDto>(`/budget/categories/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  moveBudgetCategory: (c: BudgetCategoryDto, parentId: string | null) =>
+    request<BudgetCategoryDto>(`/budget/categories/${c.id}`, { method: "PUT", body: JSON.stringify({ name: c.name, parentId }) }),
   setBudgetCategoryNeutral: (c: BudgetCategoryDto, neutral: boolean) => request<BudgetCategoryDto>(`/budget/categories/${c.id}`, { method: "PUT", body: JSON.stringify({ name: c.name, neutral }) }),
   deleteBudgetCategory: (id: string) => request<void>(`/budget/categories/${id}`, { method: "DELETE" }),
   budgetRules: () => request<BudgetRuleDto[]>("/budget/rules"),

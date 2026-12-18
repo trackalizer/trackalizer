@@ -49,7 +49,12 @@ export const budgetAccountInputSchema = z.object({
 });
 export type BudgetAccountInput = z.input<typeof budgetAccountInputSchema>;
 
-export const budgetCategoryUpdateSchema = z.object({ name: z.string().trim().max(60).nullable(), neutral: z.boolean().optional() });
+/** `parentId` moves the category: a top category (or null = a top category of its own); left out = stays. */
+export const budgetCategoryUpdateSchema = z.object({
+  name: z.string().trim().max(60).nullable(),
+  neutral: z.boolean().optional(),
+  parentId: z.string().min(1).nullable().optional(),
+});
 
 /** Accounts grouped by kind in the order of `BUDGET_ACCOUNT_KINDS`, with the balance per group. */
 export function accountsByKind<A extends { kind: BudgetAccountKind; balance: number }>(accounts: A[]): { kind: BudgetAccountKind; accounts: A[]; balance: number }[] {

@@ -1827,6 +1827,7 @@ export function BudgetCategoriesPage() {
   const rename = useMutation({ mutationFn: (x: { id: string; name: string | null }) => api.renameBudgetCategory(x.id, x.name), onSuccess: invalidate });
   const remove = useMutation({ mutationFn: api.deleteBudgetCategory, onSuccess: invalidate });
   const neutral = useMutation({ mutationFn: (c: BudgetCategoryDto) => api.setBudgetCategoryNeutral(c, !c.neutral), onSuccess: invalidate });
+  const [moving, setMoving] = useState<BudgetCategoryDto | null>(null);
   // Categories are shared by all accounts: everyone adds, only admins change or delete them
   const isAdmin = authClient.useSession().data?.user.role === "admin";
 
@@ -1850,6 +1851,12 @@ export function BudgetCategoriesPage() {
           onClick={() => neutral.mutate(c)}
         >
           <Icon name="block" className="size-4" />
+        </button>
+      )}
+      {/* Two levels only: a top category with subcategories stays where it is */}
+      {isAdmin && (c.parentId || !categories.children(c.id).length) && (
+        <button className="rounded p-1 text-stone-400 hover:text-stone-900 dark:hover:text-stone-100" title={b.moveCategory} aria-label={b.moveCategory} onClick={() => setMoving(c)}>
+          <Icon name="drive_file_move" className="size-4" />
         </button>
       )}
       {isAdmin && (
@@ -1903,7 +1910,35 @@ export function BudgetCategoriesPage() {
           </section>
         ))}
       </div>
+      {moving && (
+        <Modal title={`${b.moveCategory}: ${categories.name(moving)}`} onClose={() => setMoving(null)}>
+          <MoveCategoryForm category={moving} categories={categories} onDone={() => { setMoving(null); invalidate(); }} />
+        </Modal>
+      )}
     </Frame>
+  );
+}
+
+function MoveCategoryForm({ category, categories, onDone }: { category: BudgetCategoryDto; categories: Categories; onDone: () => void }) {
+  const { t } = useI18n();
+  const b = t.budget;
+  const [parentId, setParentId] = useState(category.parentId ?? "");
+  const move = useMutation({ mutationFn: () => api.moveBudgetCategory(category, parentId || null), onSuccess: onDone });
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); move.mutate(); }}>
+      <div>
+        <label className="label" htmlFor="move-parent">{b.moveTo}</label>
+        <select id="move-parent" className="input" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+          <option value="">{b.ownTop}</option>
+          {categories.tops.filter((top) => top.id !== category.id).map((top) => (
+            <option key={top.id} value={top.id}>{categories.name(top)}</option>
+          ))}
+        </select>
+      </div>
+      <p className="text-sm text-stone-500">{b.moveHint}</p>
+      {move.error && <p className="text-sm text-red-600">{errorText(t, move.error)}</p>}
+      <button className="btn-primary" disabled={move.isPending || parentId === (category.parentId ?? "")}>{t.common.save}</button>
+    </form>
   );
 }
 

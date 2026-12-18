@@ -384,6 +384,29 @@ describe("budget", () => {
     expect((await get<BudgetCategoryDto[]>("/api/budget/categories")).some((c) => c.id === sub.id)).toBe(false);
   });
 
+  it("moves a category under another top category, keeping its bookings", async () => {
+    const home = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "Wohnen" }));
+    const tech = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "IT" }));
+    const hosting = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "Hosting", parentId: home.id }));
+    const account = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro" }));
+    await send("POST", "/api/budget/bookings", { accountId: account.id, date: "2026-03-05", amount: -1188, counterparty: "Muster Hosting", categoryId: hosting.id });
+    expect(await json(send("PUT", `/api/budget/categories/${hosting.id}`, { name: "Hosting", parentId: tech.id }))).toMatchObject({ parentId: tech.id, position: 0 });
+    expect((await get<BudgetBookingDto[]>("/api/budget/bookings"))[0]!.categoryId).toBe(hosting.id);
+    // Left out, the parent stays; a rename alone does not move it
+    expect(await json(send("PUT", `/api/budget/categories/${hosting.id}`, { name: "Server" }))).toMatchObject({ parentId: tech.id });
+    // Two levels only: not under a subcategory or itself, and a top category with subcategories stays
+    const sub = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "Domains", parentId: tech.id }));
+    expect((await send("PUT", `/api/budget/categories/${hosting.id}`, { name: "Server", parentId: sub.id })).status).toBe(400);
+    expect((await send("PUT", `/api/budget/categories/${tech.id}`, { name: "IT", parentId: tech.id })).status).toBe(400);
+    expect((await send("PUT", `/api/budget/categories/${tech.id}`, { name: "IT", parentId: home.id })).status).toBe(400);
+    expect((await send("PUT", `/api/budget/categories/${hosting.id}`, { name: "Server", parentId: "missing" })).status).toBe(400);
+    // Up to a top category of its own, and an empty top category down under another
+    expect(await json(send("PUT", `/api/budget/categories/${sub.id}`, { name: "Domains", parentId: null }))).toMatchObject({ parentId: null });
+    expect(await json(send("PUT", `/api/budget/categories/${sub.id}`, { name: "Domains", parentId: home.id }))).toMatchObject({ parentId: home.id });
+    // Only admins
+    expect((await other("PUT", `/api/budget/categories/${hosting.id}`, { name: "Server", parentId: home.id })).status).toBe(403);
+  });
+
   it("plans monthly budgets per category, own and household, against what was spent", async () => {
     const food = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "Essen", parentId: null }));
     const groceries = await json<BudgetCategoryDto>(send("POST", "/api/budget/categories", { name: "Lebensmittel", parentId: food.id }));

@@ -728,13 +728,13 @@ export function createMcpServer(db: Db, auth: TokenAuth, get: InternalGet, versi
     "save_budget_category",
     {
       description:
-        "Creates a category of the household (without `id`; `parentId` = a top category for a subcategory – two levels only) or changes one (with `id`): name (null gives a built-in category back its translated name) and `neutral` (left out of the evaluation – neither income nor expense, e.g. loans; subcategories inherit it). Categories are shared by all accounts of the instance: every account creates them, only admins change them (`forbidden` otherwise).",
+        "Creates a category of the household (without `id`; `parentId` = a top category for a subcategory – two levels only) or changes one (with `id`): name (null gives a built-in category back its translated name), `parentId` (moves it under another top category, null = up to a top category of its own; left out = stays; a top category with subcategories cannot move) and `neutral` (left out of the evaluation – neither income nor expense, e.g. loans; subcategories inherit it). Categories are shared by all accounts of the instance: every account creates them, only admins change them (`forbidden` otherwise).",
       inputSchema: z.object({ id: z.string().optional(), name: z.string().max(60).nullable(), parentId: z.string().nullable().optional(), neutral: z.boolean().optional() }),
       annotations: write,
     },
     async ({ id, name, parentId, neutral }) =>
       id
-        ? answer(`/budget/categories/${encodeURIComponent(id)}`, { method: "PUT", body: { name, neutral } })
+        ? answer(`/budget/categories/${encodeURIComponent(id)}`, { method: "PUT", body: { name, neutral, parentId } })
         : answer("/budget/categories", { method: "POST", body: { name, parentId: parentId ?? null } }),
   );
 

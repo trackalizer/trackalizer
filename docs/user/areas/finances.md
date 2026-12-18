@@ -86,8 +86,13 @@ Ein Klick öffnet die Buchung:
 Kategorien haben zwei Ebenen, etwa **Mobilität › Tanken & Laden**. Eine Auswahl ist vorgegeben
 (Wohnen, Essen, Mobilität, Gesundheit, Einkäufe, Freizeit, Versicherungen, Finanzen, Einnahmen,
 Sonstiges mit Unterkategorien). Neue legt jeder an. Umbenennen (eine vorgegebene kann zu ihrem
-ursprünglichen Namen zurück), aus der Auswertung nehmen und löschen können nur Admins, weil die
-Kategorien allen gehören. Beim Löschen verlieren die Buchungen aller diese Kategorie.
+ursprünglichen Namen zurück), verschieben, aus der Auswertung nehmen und löschen können nur Admins,
+weil die Kategorien allen gehören. Beim Löschen verlieren die Buchungen aller diese Kategorie.
+
+**Verschieben** hängt eine Unterkategorie unter einen anderen Bereich oder macht sie zu einem
+eigenen Bereich, etwa „Server & Hosting“ von Wohnen nach „IT & Digitales“. Buchungen, Regeln,
+Verträge und Budgets bleiben bei der Kategorie; nur ihre Summen zählen dann zum neuen Bereich. Ein
+Bereich mit Unterkategorien bleibt, wo er ist.
 
 **Aus der Auswertung nehmen** ist für Geld, das weder Einnahme noch Ausgabe ist, etwa ein Darlehen.
 Solche Kategorien und ihre Unterkategorien zählen in keiner Summe.

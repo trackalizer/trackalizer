@@ -12,6 +12,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
+- **Finances:** categories can be moved: a subcategory goes under another top category or becomes
+  one of its own (admins, also through the MCP tool `save_budget_category`). Bookings, rules,
+  contracts and budgets keep it.
 - **Contracts:** the price history dialog takes new prices, so several announced raises (or an
   older price) can be entered. Editing a contract links to it instead of showing a field for the
   next planned price; a new contract still takes one.

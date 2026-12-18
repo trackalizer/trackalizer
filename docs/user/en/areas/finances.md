@@ -83,9 +83,14 @@ A click opens the booking:
 
 Categories have two levels, such as **Mobility › Fuel & charging**. A set is built in (housing,
 food, mobility, health, shopping, leisure, insurance, finance, income, other, with subcategories).
-Everyone adds new ones. Renaming (a built-in one can go back to its original name), leaving out
-of the evaluation and deleting are for admins only, because the categories belong to everyone.
-Deleting removes the category from everyone's bookings.
+Everyone adds new ones. Renaming (a built-in one can go back to its original name), moving,
+leaving out of the evaluation and deleting are for admins only, because the categories belong to
+everyone. Deleting removes the category from everyone's bookings.
+
+**Move** puts a subcategory under another top category or makes it a top category of its own, such
+as "Server & hosting" from housing to "IT & digital". Bookings, rules, contracts and budgets stay
+with the category; only their sums then count towards the new top category. A top category with
+subcategories stays where it is.
 
 **Leave out of the evaluation** is for money that is neither income nor expense, such as a loan.
 Such categories and their subcategories count in no sum.

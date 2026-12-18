@@ -214,8 +214,10 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   unknown format shows its first rows and a column mapping (date and format, one amount or
   debit/credit, decimal, counterparty, purpose, invert), checked by another dry run.
 - Categories: one card per top category with its subcategories; add, rename (presets can go back
-  to their translated name), delete (confirm: everyone's bookings lose it). Hint that they are
-  shared by the household.
+  to their translated name), move (admins; a dialog picks another top category or a top level of
+  its own; `PUT /api/budget/categories/:id` with `parentId`; a top category with subcategories
+  stays, two levels only; bookings, rules, contracts and budgets keep the category id), delete
+  (confirm: everyone's bookings lose it). Hint that they are shared by the household.
 - Rules: suggestions on top (frequent uncategorised bookings: counterparties, count and sum
   linking to them, an editable rule text, category or transfer – cash machines preselected as
   transfer when there is a cash account – and "create rule"); then the rules as "Counterparty

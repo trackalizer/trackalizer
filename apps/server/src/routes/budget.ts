@@ -647,9 +647,25 @@ export const budgetRoutes = new Hono<AppEnv>()
     const name = input.name || null;
     // Only a preset may go back to its translated name
     if (!name && !row.preset) return c.json({ error: "invalid_input" }, 400);
+    // Moving: under another top category or up to the top level; two levels only, so a top
+    // category with subcategories stays where it is
+    let move: { parentId: string | null; position: number } | undefined;
+    if (input.parentId !== undefined && input.parentId !== row.parentId) {
+      if (input.parentId) {
+        const parent = db.select().from(budgetCategory).where(eq(budgetCategory.id, input.parentId)).get();
+        if (!parent || parent.parentId || parent.id === row.id) return c.json({ error: "invalid_input" }, 400);
+        if (db.select({ id: budgetCategory.id }).from(budgetCategory).where(eq(budgetCategory.parentId, row.id)).get()) return c.json({ error: "invalid_input" }, 400);
+      }
+      const siblings = db
+        .select({ n: count() })
+        .from(budgetCategory)
+        .where(input.parentId ? eq(budgetCategory.parentId, input.parentId) : isNull(budgetCategory.parentId))
+        .get()!.n;
+      move = { parentId: input.parentId, position: siblings };
+    }
     const r = db
       .update(budgetCategory)
-      .set({ name, ...(input.neutral !== undefined ? { neutral: input.neutral } : {}) })
+      .set({ name, ...(input.neutral !== undefined ? { neutral: input.neutral } : {}), ...move })
       .where(eq(budgetCategory.id, row.id))
       .returning()
       .get()!;
