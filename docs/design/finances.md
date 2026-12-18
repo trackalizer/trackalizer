@@ -234,7 +234,7 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
 ## Contracts
 
 Running contracts with outgoing money (housing, insurance, phone and internet, energy,
-subscriptions, memberships, donations, loans, taxes and levies; income such as salary or rent received stays out), found from the
+subscriptions, hosting and domains, memberships, donations, loans, taxes and levies; income such as salary or rent received stays out), found from the
 bookings and kept as records of their own. Code: `packages/shared/src/contracts.ts` (matching,
 detection, derived values), `apps/server/src/contracts.ts`, routes `apps/server/src/routes/contracts.ts`
 under `/api/budget/contracts`, web `/finance/contracts`.

@@ -130,6 +130,7 @@ import uploadIcon from "@material-symbols/svg-400/outlined/upload.svg?raw";
 import contractIcon from "@material-symbols/svg-400/outlined/contract.svg?raw";
 import shieldIcon from "@material-symbols/svg-400/outlined/shield.svg?raw";
 import wifiIcon from "@material-symbols/svg-400/outlined/wifi.svg?raw";
+import dnsIcon from "@material-symbols/svg-400/outlined/dns.svg?raw";
 import subscriptionsIcon from "@material-symbols/svg-400/outlined/subscriptions.svg?raw";
 import cardMembership from "@material-symbols/svg-400/outlined/card_membership.svg?raw";
 import volunteerActivism from "@material-symbols/svg-400/outlined/volunteer_activism.svg?raw";
@@ -140,6 +141,7 @@ const ICONS = {
   contract: contractIcon,
   shield: shieldIcon,
   wifi: wifiIcon,
+  dns: dnsIcon,
   subscriptions: subscriptionsIcon,
   card_membership: cardMembership,
   volunteer_activism: volunteerActivism,

@@ -12,6 +12,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
+- **Contracts:** a kind "Hosting & domains" for servers, web space and domains, with its own group
+  on the contracts page; suggestions from a category named like hosting, server or domain get it.
 - **Finances:** categories can be moved: a subcategory goes under another top category or becomes
   one of its own (admins, also through the MCP tool `save_budget_category`). Bookings, rules,
   contracts and budgets keep it.

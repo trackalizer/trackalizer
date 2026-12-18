@@ -1206,6 +1206,7 @@ export const de = {
         telecom: "Telefon & Internet",
         energy: "Energie",
         subscription: "Abo",
+        hosting: "Hosting & Domains",
         membership: "Mitgliedschaft",
         donation: "Spende",
         loan: "Kredit",

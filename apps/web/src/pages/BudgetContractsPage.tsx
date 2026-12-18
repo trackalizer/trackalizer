@@ -37,6 +37,7 @@ export const CONTRACT_ICONS: Record<ContractKind, IconName> = {
   telecom: "wifi",
   energy: "bolt",
   subscription: "subscriptions",
+  hosting: "dns",
   membership: "card_membership",
   donation: "volunteer_activism",
   loan: "request_quote",
@@ -405,6 +406,7 @@ const KIND_OF_PRESET: Record<string, ContractKind> = {
 };
 const KIND_WORDS: [RegExp, ContractKind][] = [
   [/versicher|insurance/i, "insurance"],
+  [/hosting|server|domain/i, "hosting"],
   [/abo|streaming|subscription/i, "subscription"],
   [/internet|telefon|handy|mobilfunk|phone/i, "telecom"],
   [/strom|energie|heizung|electricity|energy/i, "energy"],

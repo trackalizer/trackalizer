@@ -1204,6 +1204,7 @@ export const en: Messages = {
         telecom: "Phone & internet",
         energy: "Energy",
         subscription: "Subscription",
+        hosting: "Hosting & domains",
         membership: "Membership",
         donation: "Donation",
         loan: "Loan",

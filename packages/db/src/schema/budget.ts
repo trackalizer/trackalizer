@@ -120,7 +120,7 @@ export const contract = sqliteTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text().notNull(),
     provider: text().notNull().default(""),
-    /** "housing" | "insurance" | "telecom" | "energy" | "subscription" | "membership" | "donation" | "loan" | "tax" | "other" */
+    /** "housing" | "insurance" | "telecom" | "energy" | "subscription" | "hosting" | "membership" | "donation" | "loan" | "tax" | "other" */
     kind: text().notNull().default("other"),
     categoryId: text().references(() => budgetCategory.id, { onDelete: "set null" }),
     accountId: text().references(() => budgetAccount.id, { onDelete: "set null" }),
