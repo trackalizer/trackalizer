@@ -1270,6 +1270,7 @@ export const en: Messages = {
       cancelSoon: "Cancellation deadline soon",
       plannedAmount: "New price (optional)",
       plannedFrom: "from",
+      editPrices: "Edit prices and planned prices",
       plannedHint: "E.g. after a cheaper first year or for an announced raise. From that day the new price applies; the yearly cost already counts it.",
       upcomingPrice: (date: string, to: string, from: string) => `from ${date}: ${to} instead of ${from}`,
       bookings: (n: number) => (n === 1 ? "1 booking" : `${n} bookings`),

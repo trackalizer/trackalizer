@@ -304,7 +304,7 @@ export function BudgetContractsPage() {
       )}
       {editing && (
         <Modal title={editing !== "new" && "id" in editing ? k.edit : k.add} onClose={() => setEditing(null)}>
-          <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+          <ContractForm source={editing === "new" ? null : editing} onDone={() => setEditing(null)} onPrices={setPricing} />
         </Modal>
       )}
       {breakdown && (
@@ -549,7 +549,7 @@ function FixedCosts({ contracts, unit, onUnit, onOpen }: { contracts: ContractDt
   );
 }
 
-function ContractForm({ source, onDone }: { source: ContractDto | ContractSuggestionDto | null; onDone: () => void }) {
+function ContractForm({ source, onDone, onPrices }: { source: ContractDto | ContractSuggestionDto | null; onDone: () => void; onPrices: (id: string) => void }) {
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
   const queryClient = useQueryClient();
@@ -583,10 +583,9 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
     amountMax: cents(source?.amountMax),
     archived: contract?.archived ?? false,
   });
-  // A price planned from a later day (a cheaper first year, an announced raise): a price row of its own
-  const planned = contract?.status.upcomingPrice ?? null;
-  const plannedRow = planned ? contract!.prices.find((p) => p.fromDate === planned.date && p.amount === planned.to) : undefined;
-  const [plan, setPlan] = useState({ amount: planned ? cents(planned.to) : "", date: planned?.date ?? "" });
+  // A new contract may start with a price planned from a later day (a cheaper first year); a saved
+  // contract keeps its prices in the price history dialog
+  const [plan, setPlan] = useState({ amount: "", date: "" });
   const amount = parseMoney(form.amount);
   const optionalCents = (v: string) => (v.trim() ? parseMoney(v) : null);
   const optionalInt = (v: string) => (v.trim() ? Math.max(0, Math.round(Number(v))) : null);
@@ -607,9 +606,7 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
       };
       const saved = await api.saveContract(contract?.id ?? null, input);
       const planAmount = plan.amount.trim() ? parseMoney(plan.amount) : null;
-      const changed = planAmount !== (planned?.to ?? null) || (plan.date || null) !== (planned?.date ?? null);
-      if (changed && plannedRow) await api.deleteContractPrice(saved.id, plannedRow.id);
-      if (changed && planAmount !== null && plan.date) await api.confirmContractPrice(saved.id, { date: plan.date, amount: Math.abs(planAmount) });
+      if (!contract && planAmount !== null && plan.date) await api.confirmContractPrice(saved.id, { date: plan.date, amount: Math.abs(planAmount) });
       return saved;
     },
     onSuccess: () => {
@@ -668,19 +665,26 @@ function ContractForm({ source, onDone }: { source: ContractDto | ContractSugges
         {field("startDate", k.startDate, DATE)}
         {field("endDate", k.endDate, DATE)}
       </div>
-      <div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="label" htmlFor="ct-plan-amount">{k.plannedAmount}</label>
-            <input id="ct-plan-amount" className="input" inputMode="decimal" placeholder="0,00" value={plan.amount} onChange={(e) => setPlan({ ...plan, amount: e.target.value })} />
+      {contract ? (
+        <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 dark:text-brand-500" onClick={() => onPrices(contract.id)}>
+          <Icon name="history" className="size-4" />
+          {k.editPrices}
+        </button>
+      ) : (
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label" htmlFor="ct-plan-amount">{k.plannedAmount}</label>
+              <input id="ct-plan-amount" className="input" inputMode="decimal" placeholder="0,00" value={plan.amount} onChange={(e) => setPlan({ ...plan, amount: e.target.value })} />
+            </div>
+            <div>
+              <label className="label" htmlFor="ct-plan-date">{k.plannedFrom}</label>
+              <input id="ct-plan-date" className="input" {...DATE} min={addDays(today(), 1)} required={!!plan.amount.trim()} value={plan.date} onChange={(e) => setPlan({ ...plan, date: e.target.value })} />
+            </div>
           </div>
-          <div>
-            <label className="label" htmlFor="ct-plan-date">{k.plannedFrom}</label>
-            <input id="ct-plan-date" className="input" {...DATE} min={addDays(today(), 1)} required={!!plan.amount.trim()} value={plan.date} onChange={(e) => setPlan({ ...plan, date: e.target.value })} />
-          </div>
+          <p className="mt-1 text-xs text-stone-500">{k.plannedHint}</p>
         </div>
-        <p className="mt-1 text-xs text-stone-500">{k.plannedHint}</p>
-      </div>
+      )}
       <fieldset className="space-y-3 rounded-lg border border-stone-200 p-3 dark:border-stone-800">
         <legend className="px-1 text-sm font-medium">{k.term}</legend>
         <div className="grid grid-cols-2 gap-3">

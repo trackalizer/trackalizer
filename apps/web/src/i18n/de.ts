@@ -1272,6 +1272,7 @@ export const de = {
       cancelSoon: "Kündigungsfrist bald",
       plannedAmount: "Neuer Preis (optional)",
       plannedFrom: "gilt ab",
+      editPrices: "Preise und geplante Preise bearbeiten",
       plannedHint: "Etwa nach einem günstigeren ersten Jahr oder bei einer angekündigten Erhöhung. Ab dem Tag gilt der neue Preis; die Jahreskosten rechnen ihn schon ein.",
       upcomingPrice: (date: string, to: string, from: string) => `ab ${date}: ${to} statt ${from}`,
       bookings: (n: number) => (n === 1 ? "1 Buchung" : `${n} Buchungen`),

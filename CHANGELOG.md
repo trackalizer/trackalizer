@@ -13,7 +13,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 ### Added
 
 - **Contracts:** the price history dialog takes new prices, so several announced raises (or an
-  older price) can be entered; the contract form still edits the next planned price.
+  older price) can be entered. Editing a contract links to it instead of showing a field for the
+  next planned price; a new contract still takes one.
 
 ### Fixed
 

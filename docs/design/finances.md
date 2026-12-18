@@ -307,9 +307,9 @@ dismisses the key.
   its day on; irregular: the bookings of the last 12 months. Totals over running contracts (not
   archived, not ended).
 - **Planned price** (`upcomingPrice`): a `contract_price` row after today with another amount (a
-  cheaper first year, an announced raise), set in the form ("new price from"), which edits only the
-  next one; more prices (a raise after the next, an old price) are added in the price history
-  dialog. `soon` within 60 days. A price for a day that has one replaces it. The amount is always
+  cheaper first year, an announced raise). A new contract takes one in its form ("new price from");
+  a saved contract keeps all its prices in the price history dialog (add, delete), which its form
+  links to. `soon` within 60 days. A price for a day that has one replaces it. The amount is always
   the latest price from today or before (`applyDuePrices` on every
   `GET`), so a planned price takes over on its day; adding a price widens an amount range to take
   it (`widenRange`). A debit at the planned price shows no price change.

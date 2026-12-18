@@ -209,10 +209,10 @@ fixed costs.
   builds the history again from the bookings; a planned price stays. A line below says what it
   found, such as “No price change found”.
 - **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
-  **New price** and **from** in the contract. The card shows it, highlighted from 60 days before;
+  **New price** and **from** when creating it; for an existing contract use the "… prices" dialog
+  (from the edit dialog via **Edit prices and planned prices**). The card shows it, highlighted from 60 days before;
   the yearly cost already counts it from its day, and on that day it becomes the contract's price.
-  When several raises are announced, enter the further ones in the "… prices" dialog under **Add
-  price**; older prices can be added there too.
+  **Add price** there also takes several announced raises and older prices.
 - **Bookings and prices:** "… bookings" and "… prices" in the card each open a dialog: the
   bookings as on the bookings page (clicking one opens it), the price history with delete and
   **Read the price history from the bookings**.
