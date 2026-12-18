@@ -280,8 +280,11 @@ under `/api/budget/contracts`, web `/finance/contracts`.
 
 ### Detection (suggestions)
 
-`detectContracts` over the outgoing non-transfer bookings of the last 24 months: grouped by
-`contractGroup` – PayPal merchant, else mandate + creditor id, else the normalised counterparty.
+`detectContracts` over the outgoing non-transfer bookings of the last 24 months (a booking with a
+transfer part, e.g. a savings plan order with its fee split off, is left out): grouped by
+`contractGroup` – PayPal merchant, else mandate + creditor id, else the normalised counterparty,
+and without a counterparty (a bank's own fee, "Abschluss per 30.11.2026") the leading words of the
+purpose up to the first one with a digit (purpose text condition; at least one word of four letters).
 A split booking counts by its noted parts instead: each part goes to `<group>|note:<note>` (purpose
 text = the note), and a whole booking of the group whose purpose contains such a note joins it
 (the longest note wins) – so the monthly debits of one contract and its parts in the quarterly
@@ -291,7 +294,13 @@ Within a group, the bookings within 20 % (at least 1 €) of one of the five lat
 and in a mandate group finally all its debits (one mandate is one contract; a premium may rise by
 more than 20 % a year); a suggestion needs ≥ 3 of them (yearly ≥ 2) whose gaps fit an interval for at least 75 % (monthly
 25–35 days, quarterly 80–100, half-yearly 170–195, yearly 350–380), and the latest not later than
-1.5 × the interval's longest gap. Groups with a booking linked to a contract (or unlinked by hand)
+1.5 × the interval's longest gap; the first subset with a rhythm decides the group's contract.
+Besides it, every amount that comes at least twice to the cent and is not in that contract's subset
+is tried on its own (key `<group>|amount:<cents>|<interval>`, amount range exactly that amount): a
+yearly fee among many other payments of the group (a shop's subscription on its shopping mandate, a
+card fee next to other debits of the bank). Of those debits only the longest run whose steps each
+fit the interval counts (`rhythmRun`), so a purchase of the same amount does not break the rhythm.
+Groups with a booking linked to a contract (or unlinked by hand)
 and dismissed keys (`<group>|<interval>`) are left out. A group with other amounts as well (a
 subscription among purchases at the same merchant), and every group without a mandate (a
 counterparty or merchant text alone would also catch older payments outside the 24 months), gets an

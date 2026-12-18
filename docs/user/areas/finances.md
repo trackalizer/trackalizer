@@ -192,7 +192,10 @@ letzten 12 Monate in Fixkosten geht.
 
 - **Vorschläge aus den Buchungen:** Trackalizer sucht wiederkehrende Abbuchungen, die etwa gleich
   hoch sind und monatlich, vierteljährlich, halbjährlich oder jährlich kommen. Lastschriften
-  erkennt es an Mandatsreferenz und Gläubiger-ID, PayPal-Zahlungen am Händler, sonst am Empfänger.
+  erkennt es an Mandatsreferenz und Gläubiger-ID, PayPal-Zahlungen am Händler, sonst am Empfänger,
+  und Gebühren der Bank ohne Empfänger am Anfang des Verwendungszwecks. Eine Jahresgebühr, die
+  zwischen vielen anderen Zahlungen an denselben Empfänger auf den Cent gleich wiederkommt (etwa
+  ein Abo beim Versandhändler), schlägt es als eigenen Vertrag mit genau diesem Betrag vor.
   **Buchungen anzeigen** zeigt in einem Fenster, aus welchen Buchungen ein Vorschlag stammt.
   **Übernehmen** öffnet den Vertrag schon ausgefüllt, **Ausblenden** blendet den Vorschlag dauerhaft
   aus. Beim Übernehmen liest Trackalizer den Preisverlauf aus den Buchungen, frühere Erhöhungen

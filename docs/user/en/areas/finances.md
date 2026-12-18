@@ -185,7 +185,10 @@ fixed costs.
 
 - **Suggestions from the bookings:** Trackalizer looks for recurring debits of about the same
   amount that come monthly, quarterly, half-yearly or yearly. It recognises direct debits by
-  mandate reference and creditor ID, PayPal payments by the merchant, otherwise by the payee.
+  mandate reference and creditor ID, PayPal payments by the merchant, otherwise by the payee, and
+  the bank's own fees without a payee by the start of the purpose. A yearly fee that comes back at
+  the same amount to the cent among many other payments to the same payee (such as a subscription
+  at an online shop) becomes a suggestion of its own with exactly that amount.
   **Show bookings** lists the bookings a suggestion comes from. **Take over** opens the contract
   already filled in, **Hide** hides the suggestion for good. Taking it over reads the price history
   from the bookings, earlier raises included.

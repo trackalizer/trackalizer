@@ -282,8 +282,22 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const INTERVAL_GAPS: Record<1 | 3 | 6 | 12, [number, number]> = { 1: [25, 35], 3: [80, 100], 6: [170, 195], 12: [350, 380] };
 
 /**
+ * The leading words of a purpose up to the first one with a digit ("Abschluss per 31.01.2026" →
+ * "Abschluss per"), when one of them has at least four letters; else empty.
+ */
+function purposeStem(purpose: string): string {
+  const words: string[] = [];
+  for (const w of purpose.trim().split(/\s+/)) {
+    if (!w || /\d/.test(w) || words.length === 4) break;
+    words.push(w);
+  }
+  return words.some((w) => /\p{L}{4}/u.test(w)) ? words.join(" ") : "";
+}
+
+/**
  * What groups a booking with the others of the same contract, and the conditions that find them:
- * a PayPal debit by its merchant, a SEPA debit by mandate and creditor, else the counterparty.
+ * a PayPal debit by its merchant, a SEPA debit by mandate and creditor, else the counterparty;
+ * without a counterparty (a bank's own fee) by the leading words of the purpose.
  */
 export function contractGroup(b: Pick<ContractBooking, "counterparty" | "purpose">): { key: string; provider: string; match: ContractMatch } | null {
   const empty: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -292,8 +306,9 @@ export function contractGroup(b: Pick<ContractBooking, "counterparty" | "purpose
   const { mandate, creditor } = sepaRefs(b.purpose);
   if (mandate) return { key: `mandate:${creditor}:${mandate}`, provider: b.counterparty.trim(), match: { ...empty, mandateRef: mandate, creditorId: creditor } };
   const cp = norm(b.counterparty);
-  if (!cp) return null;
-  return { key: `counterparty:${cp}`, provider: b.counterparty.trim(), match: { ...empty, counterpartyText: cp } };
+  if (cp) return { key: `counterparty:${cp}`, provider: b.counterparty.trim(), match: { ...empty, counterpartyText: cp } };
+  const stem = purposeStem(b.purpose);
+  return stem ? { key: `purpose:${norm(stem)}`, provider: stem, match: { ...empty, purposeText: norm(stem) } } : null;
 }
 
 /**
@@ -321,6 +336,28 @@ export function rhythm(dates: string[]): 1 | 3 | 6 | 12 | null {
   return null;
 }
 
+/**
+ * The longest run of dates (ascending) whose steps each fit one interval, skipping dates between
+ * them: the yearly debits among purchases of the same amount. Null without a run of three (two
+ * for a year).
+ */
+export function rhythmRun(dates: string[]): { interval: 1 | 3 | 6 | 12; dates: string[] } | null {
+  for (const interval of [1, 3, 6, 12] as const) {
+    const [lo, hi] = INTERVAL_GAPS[interval];
+    let best: string[] = [];
+    for (let i = 0; i < dates.length; i++) {
+      const run = [dates[i]!];
+      for (const d of dates.slice(i + 1)) {
+        const gap = dayNumber(d) - dayNumber(run[run.length - 1]!);
+        if (gap >= lo && gap <= hi) run.push(d);
+      }
+      if (run.length > best.length) best = run;
+    }
+    if (best.length >= (interval === 12 ? 2 : 3)) return { interval, dates: best };
+  }
+  return null;
+}
+
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(Math.abs(b) * 0.2, 100);
 
 const mostCommon = <T>(values: T[]): T | null => {
@@ -334,7 +371,8 @@ const mostCommon = <T>(values: T[]): T | null => {
 
 /**
  * Contract suggestions from the bookings: per group the bookings with about the same amount as one
- * of the latest ones (within 20 %), when their dates follow an interval and the latest is not
+ * of the latest ones (within 20 %), or with exactly an amount that comes more than once, when
+ * their dates follow an interval and the latest is not
  * overdue by more than half an interval; a SEPA mandate group also with all its debits, whatever
  * their amounts (a premium that rises faster than 20 %). Groups with a booking already linked to a contract and
  * dismissed keys are left out. Largest yearly sum first.
@@ -353,7 +391,8 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
   const notes = new Map<string, Map<string, string>>();
   const whole: { b: ContractBooking; g: NonNullable<ReturnType<typeof contractGroup>> }[] = [];
   for (const b of bookings) {
-    if (b.amount >= 0 || b.transfer || b.date < since) continue;
+    // Partly a transfer between own accounts (a savings plan order with its fee split off): no contract
+    if (b.amount >= 0 || b.transfer || b.date < since || b.parts?.some((p) => p.transfer)) continue;
     const g = contractGroup(b);
     if (!g) continue;
     const parts = (b.parts ?? []).filter((p) => p.note.trim() && p.amount < 0 && !p.transfer);
@@ -381,27 +420,35 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
     if (g.rows.some((b) => b.contractId)) continue;
     const rows = [...g.rows].sort((a, b) => (a.date < b.date ? 1 : -1));
     const anchors = [...new Set(rows.slice(0, 5).map((b) => b.amount))];
-    const subsets = anchors.map((anchor) => rows.filter((b) => near(b.amount, anchor)));
-    // One mandate is one contract: when no amount band has a rhythm (a premium raised by more than
-    // the band, e.g. a pet insurance going up each year), all its debits together may still have one
-    if (g.match.mandateRef) subsets.push(rows);
-    for (const subset of subsets) {
-      const asc = subset.map((b) => b.date).reverse();
-      const interval = rhythm(asc);
-      if (!interval) continue;
-      const key = `${groupKey}|${interval}`;
-      if (dismissed.has(key)) break;
+    // A subset of the group as a suggestion: undefined without a rhythm, null when dismissed or
+    // overdue (the group's contract has ended), else the suggestion
+    const suggest = (subset: Unit[], key: string, exact?: number): ContractSuggestionDto | null | undefined => {
+      let asc = subset.map((b) => b.date).reverse();
+      let interval = rhythm(asc);
+      // Of an exact amount only the run that keeps the rhythm, without purchases of that amount
+      if (exact !== undefined) {
+        const run = rhythmRun(asc);
+        if (run) {
+          interval = run.interval;
+          const keep = new Set(run.dates);
+          subset = subset.filter((b) => keep.has(b.date));
+          asc = run.dates;
+        }
+      }
+      if (!interval) return undefined;
+      if (dismissed.has(`${key}|${interval}`)) return null;
       const last = subset[0]!;
-      if (dayNumber(today) - dayNumber(last.date) > INTERVAL_GAPS[interval][1] * 1.5) break;
+      if (dayNumber(today) - dayNumber(last.date) > INTERVAL_GAPS[interval][1] * 1.5) return null;
       const amount = -last.amount;
       // An amount range tells this contract apart from other bookings in the group – and, without a
       // mandate, from older ones with the same counterparty or merchant that matching would also find
       const mixed = subset.length < rows.length || !g.match.mandateRef;
       const amounts = subset.map((b) => -b.amount);
-      out.push({
+      const range = exact !== undefined ? { amountMin: exact, amountMax: exact } : mixed ? { amountMin: Math.floor(Math.min(...amounts) * 0.8), amountMax: Math.ceil(Math.max(...amounts) * 1.2) } : {};
+      return {
         ...g.match,
-        ...(mixed ? { amountMin: Math.floor(Math.min(...amounts) * 0.8), amountMax: Math.ceil(Math.max(...amounts) * 1.2) } : {}),
-        key,
+        ...range,
+        key: `${key}|${interval}`,
         name: g.name,
         provider: g.provider,
         interval,
@@ -416,8 +463,36 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
         bookings: subset
           .map((b) => ({ id: b.id, date: b.date, amount: b.amount, counterparty: b.counterparty, purpose: b.purpose.slice(0, 140), ...(b.splitId ? { splitId: b.splitId } : {}) }))
           .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
-      });
+      };
+    };
+    const subsets = anchors.map((anchor) => rows.filter((b) => near(b.amount, anchor)));
+    // One mandate is one contract: when no amount band has a rhythm (a premium raised by more than
+    // the band, e.g. a pet insurance going up each year), all its debits together may still have one
+    if (g.match.mandateRef) subsets.push(rows);
+    // The first subset with a rhythm decides the group's contract
+    let taken = new Set<Unit>();
+    for (const subset of subsets) {
+      const s = suggest(subset, groupKey);
+      if (s === undefined) continue;
+      if (s) out.push(s);
+      taken = new Set(subset);
       break;
+    }
+    // Besides it, an amount that comes again to the cent, outside that contract: a yearly
+    // fee in a group with many other payments (a shop's subscription on its shopping mandate, a
+    // bank's card fee next to its savings plans). Only debits of exactly that amount count, as a
+    // band would take the purchases around it.
+    const counts = new Map<number, number>();
+    for (const b of rows) counts.set(b.amount, (counts.get(b.amount) ?? 0) + 1);
+    for (const [amount, count] of counts) {
+      const same = rows.filter((b) => b.amount === amount);
+      if (count < 2 || same.some((b) => taken.has(b))) continue;
+      const s = suggest(
+        same,
+        `${groupKey}|amount:${-amount}`,
+        -amount,
+      );
+      if (s) out.push(s);
     }
   }
   return out.sort((a, b) => b.yearly - a.yearly);

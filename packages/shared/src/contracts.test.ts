@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, priceSource, replacedByDebit, settledPrices, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, priceSource, replacedByDebit, settledPrices, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, rhythmRun, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -43,14 +43,15 @@ describe("matching", () => {
     expect(contractMatches({ ...none, counterpartyText: "streamco" }, booking("2026-01-01", -999, "StreamCo Ltd"))).toBe(true);
   });
 
-  it("groups PayPal debits by merchant, SEPA debits by mandate, the rest by counterparty", () => {
+  it("groups PayPal debits by merchant, SEPA debits by mandate, the rest by counterparty or purpose", () => {
     expect(contractGroup({ counterparty: "PayPal Europe S.a.r.l. et Cie S.C.A", purpose: "123/. Muster Musik, Ihr Einkauf bei Muster Musik EREF: 1 MREF: PP1" })).toMatchObject({
       key: "merchant:muster musik",
       match: { counterpartyText: "paypal", purposeText: "muster musik" },
     });
     expect(contractGroup({ counterparty: "Muster Versicherung", purpose: debit("M-42") })).toMatchObject({ key: "mandate:DE00ZZZ00000000001:M-42", match: { mandateRef: "M-42" } });
     expect(contractGroup({ counterparty: "Vermieter  Muster", purpose: "Miete" })).toMatchObject({ key: "counterparty:vermieter muster" });
-    expect(contractGroup({ counterparty: "", purpose: "Abschluss" })).toBeNull();
+    expect(contractGroup({ counterparty: "", purpose: "Abschluss per 30.11.2026" })).toMatchObject({ key: "purpose:abschluss per", provider: "Abschluss per", match: { purposeText: "abschluss per" } });
+    expect(contractGroup({ counterparty: "", purpose: "" })).toBeNull();
   });
 });
 
@@ -95,6 +96,42 @@ describe("detection", () => {
     // Without a mandate the 20 % band still decides
     const plain = rows.map((b) => ({ ...b, purpose: "Beitrag" }));
     expect(detectContracts(plain, "2026-12-18", new Set())).toEqual([]);
+  });
+
+  it("finds a yearly fee among many other debits of the same mandate by its exact amount", () => {
+    const shop = (d: string, amount: number) => booking(d, amount, "Muster Versand", debit("SHOP-1"));
+    const rows = [
+      shop("2025-03-10", -4990),
+      shop("2026-03-11", -4990),
+      // A purchase of the same amount, and the latest ones far from it
+      shop("2026-10-20", -4990),
+      ...["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"].map((d, i) => shop(d, -(500 + i * 333))),
+      ...["2026-02-11", "2026-05-20", "2026-08-02"].map((d, i) => shop(d, -(4100 + i * 450))),
+    ];
+    const found = detectContracts(rows, "2026-12-18", new Set());
+    expect(found.map((s) => [s.provider, s.interval, s.amount, s.count, s.amountMin, s.amountMax, s.last])).toEqual([["Muster Versand", 12, 4990, 2, 4990, 4990, "2026-03-11"]]);
+    expect(detectContracts(rows, "2026-12-18", new Set([found[0]!.key]))).toEqual([]);
+  });
+
+  it("keeps the yearly run of dates among extra ones", () => {
+    expect(rhythmRun(["2025-03-10", "2026-03-11", "2026-10-20"])).toEqual({ interval: 12, dates: ["2025-03-10", "2026-03-11"] });
+    expect(rhythmRun(["2026-01-03", "2026-01-20", "2026-02-03", "2026-03-04"])).toEqual({ interval: 1, dates: ["2026-01-03", "2026-02-03", "2026-03-04"] });
+    expect(rhythmRun(["2026-01-03", "2026-05-20"])).toBeNull();
+  });
+
+  it("groups a bank's own fee without counterparty by the start of its purpose", () => {
+    const rows = ["2026-08-31", "2026-09-30", "2026-10-30", "2026-11-30"].map((d, i) => booking(d, -(900 + i * 40), "", `Abschluss per ${d.split("-").reverse().join(".")}`));
+    const [s] = detectContracts(rows, "2026-12-18", new Set());
+    expect(s).toMatchObject({ provider: "Abschluss per", interval: 1, amount: 1020, count: 4, purposeText: "abschluss per", counterpartyText: "", amountMin: 720, amountMax: 1224 });
+    expect(contractMatches(s!, rows[0]!)).toBe(true);
+    // Without words to go by, no group
+    expect(contractGroup({ counterparty: "", purpose: "12345 X" })).toBeNull();
+  });
+
+  it("leaves out orders that are partly a transfer between own accounts", () => {
+    const part = (id: string, amount: number, transfer: boolean) => ({ id, amount, note: "", transfer, categoryId: null, contractId: null });
+    const rows = ["2026-09-05", "2026-10-05", "2026-11-05", "2026-12-05"].map((d, i) => booking(d, -10150, "Muster Bank", "Sparplan", { parts: [part(`t${i}`, -10000, true), part(`f${i}`, -150, false)] }));
+    expect(detectContracts(rows, "2026-12-18", new Set())).toEqual([]);
   });
 
   it("separates a subscription from other purchases at the same merchant by its amount", () => {

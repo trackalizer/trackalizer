@@ -25,6 +25,10 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   (e.g. a yearly pet insurance) is suggested as a contract again.
 - **Contracts:** a price change confirmed before the day of a planned price no longer falls back
   to the planned price on that day.
+- **Contracts:** suggestions also find a yearly fee among many other payments to the same payee
+  (a shop subscription on the shopping mandate, a bank's card fee) and the bank's own fees
+  without a payee (grouped by the start of the purpose). Savings plan orders with a transfer part
+  are no longer taken for contracts.
 
 ## [0.2.0] - 2026-12-17
 
