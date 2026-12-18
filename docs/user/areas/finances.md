@@ -220,7 +220,9 @@ letzten 12 Monate in Fixkosten geht.
 - **Geplanter Preis:** Kostet ein Vertrag im ersten Jahr weniger oder ist eine Erhöhung
   angekündigt, trägst du im Vertrag **Neuer Preis** und **gilt ab** ein. Die Karte zeigt ihn an,
   ab 60 Tage vorher hervorgehoben; die Jahreskosten rechnen ihn ab seinem Tag schon ein, und an dem
-  Tag wird er zum Preis des Vertrags.
+  Tag wird er zum Preis des Vertrags. Sind schon mehrere Erhöhungen angekündigt, trägst du die
+  weiteren im Fenster „… Preise“ unter **Preis eintragen** ein; dort lassen sich auch ältere Preise
+  nachtragen.
 - **Buchungen und Preise:** „… Buchungen“ und „… Preise“ in der Karte öffnen je ein Fenster: die
   Buchungen wie auf der Buchungsseite (ein Klick öffnet eine Buchung), den Preisverlauf mit Löschen
   und **Preisverlauf aus den Buchungen lesen**.

@@ -358,6 +358,7 @@ export function BudgetContractsPage() {
                 </li>
               ))}
             </ul>
+            <PriceAdd contractId={pricingContract.id} />
             {pricingContract.bookingCount > 0 && pricingContract.interval > 0 && (
               <button className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-500" title={k.rebuildPricesHint} disabled={rebuildPrices.isPending} onClick={() => rebuildPrices.mutate(pricingContract)}>
                 <Icon name="history" className="size-3.5" />
@@ -412,6 +413,47 @@ const KIND_WORDS: [RegExp, ContractKind][] = [
 ];
 
 /** All bookings of a contract, as in the booking list (a booking paid in part shows whole). */
+/** Adds a price to a contract's history: an announced raise (also one after the next) or an old price. */
+function PriceAdd({ contractId }: { contractId: string }) {
+  const { t } = useI18n();
+  const k = t.budget.contracts;
+  const queryClient = useQueryClient();
+  const [price, setPrice] = useState({ amount: "", date: "" });
+  const amount = price.amount.trim() ? parseMoney(price.amount) : null;
+  const add = useMutation({
+    mutationFn: () => api.confirmContractPrice(contractId, { date: price.date, amount: Math.abs(amount!) }),
+    onSuccess: () => {
+      setPrice({ amount: "", date: "" });
+      void queryClient.invalidateQueries({ queryKey: BUDGET });
+    },
+  });
+  return (
+    <form
+      className="space-y-1 border-t border-stone-100 pt-2 dark:border-stone-800"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (amount !== null && price.date) add.mutate();
+      }}
+    >
+      <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <div>
+          <label className="label" htmlFor="price-add-date">{k.plannedFrom}</label>
+          <input id="price-add-date" className="input" {...DATE} required value={price.date} onChange={(e) => setPrice({ ...price, date: e.target.value })} />
+        </div>
+        <div>
+          <label className="label" htmlFor="price-add-amount">{k.addPriceAmount}</label>
+          <input id="price-add-amount" className="input" inputMode="decimal" placeholder="0,00" required value={price.amount} onChange={(e) => setPrice({ ...price, amount: e.target.value })} />
+        </div>
+        <button className="btn-secondary col-span-2 sm:col-span-1" disabled={add.isPending || amount === null || !price.date}>
+          {k.addPrice}
+        </button>
+      </div>
+      <p className="text-xs text-stone-500">{k.addPriceHint}</p>
+      {add.error && <p className="text-sm text-red-600">{errorText(t, add.error)}</p>}
+    </form>
+  );
+}
+
 function ContractBookings({ contractId, accounts, onOpen }: { contractId: string; accounts: { id: string; name: string }[]; onOpen: (b: BudgetBookingDto) => void }) {
   const { t } = useI18n();
   const categories = useCategories();

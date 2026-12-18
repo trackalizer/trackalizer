@@ -1,5 +1,5 @@
 import { budgetAccount, budgetBooking, contract, contractPrice, budgetSplit } from "@trackalizer/db";
-import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema, widenRange } from "@trackalizer/shared";
+import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema, priceOn, widenRange } from "@trackalizer/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices, linkedBookings } from "../contracts.ts";
@@ -87,11 +87,16 @@ export const contractRoutes = new Hono<AppEnv>()
     const current = ownContract(db, me, c.req.param("id"));
     if (!current) return c.json({ error: "not_found" }, 404);
     const { date, amount } = c.req.valid("json");
-    // A price from a later day is planned: the amount changes when the day has come
+    // A price from a later day is planned: the amount changes when the day has come. A price of a
+    // day that has one already replaces it; one of an earlier day (added to the history) becomes the
+    // amount only when no later price is in force today
     db.transaction((tx) => {
+      tx.delete(contractPrice).where(and(eq(contractPrice.contractId, current.id), eq(contractPrice.fromDate, date))).run();
       tx.insert(contractPrice).values({ contractId: current.id, fromDate: date, amount }).run();
+      const prices = tx.select().from(contractPrice).where(eq(contractPrice.contractId, current.id)).all();
+      const now = priceOn(prices, serverToday());
       tx.update(contract)
-        .set({ ...(date <= serverToday() ? { amount } : {}), ...widenRange(current, amount) })
+        .set({ ...(now ? { amount: now.amount } : {}), ...widenRange(current, amount) })
         .where(eq(contract.id, current.id))
         .run();
     });

@@ -10,6 +10,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Contracts:** the price history dialog takes new prices, so several announced raises (or an
+  older price) can be entered; the contract form still edits the next planned price.
+
 ### Fixed
 
 - **Contracts:** a SEPA debit whose premium rises by more than 20 % from one payment to the next

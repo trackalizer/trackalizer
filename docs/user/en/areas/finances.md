@@ -211,6 +211,8 @@ fixed costs.
 - **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
   **New price** and **from** in the contract. The card shows it, highlighted from 60 days before;
   the yearly cost already counts it from its day, and on that day it becomes the contract's price.
+  When several raises are announced, enter the further ones in the "… prices" dialog under **Add
+  price**; older prices can be added there too.
 - **Bookings and prices:** "… bookings" and "… prices" in the card each open a dialog: the
   bookings as on the bookings page (clicking one opens it), the price history with delete and
   **Read the price history from the bookings**.

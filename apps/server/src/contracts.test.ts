@@ -190,6 +190,19 @@ describe("contracts", () => {
     expect(rebuilt.prices[0]).toMatchObject({ fromDate: "2026-12-01", amount: 1999 });
     expect(rebuilt.status.upcomingPrice).toMatchObject({ date: "2026-12-01", to: 1999 });
 
+    // Several announced raises stay side by side; the same day again replaces its price
+    await send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2027-12-01", amount: 2299 });
+    const raised = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2027-12-01", amount: 2199 }));
+    expect(raised.prices.filter((p) => p.fromDate > "2026-06-10").map((p) => [p.fromDate, p.amount])).toEqual([
+      ["2027-12-01", 2199],
+      ["2026-12-01", 1999],
+    ]);
+    expect(raised.status.upcomingPrice).toMatchObject({ date: "2026-12-01", to: 1999 });
+
+    // A price added to the history before the current one leaves the amount alone
+    const older = await json<ContractDto>(send("POST", `/api/budget/contracts/${created.id}/price`, { date: "2026-01-01", amount: 899 }));
+    expect(older.amount).toBe(1099);
+
     const listed = await json<BudgetBookingDto[]>(send("GET", `/api/budget/bookings?contractId=${created.id}`));
     expect(listed.map((b) => b.date)).toEqual(["2026-05-15", "2026-04-15", "2026-03-15"]);
   });
