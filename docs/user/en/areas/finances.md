@@ -261,8 +261,9 @@ These are forecasts of the providers; they do not count towards the net worth.
 
 The app's **Finances** tab has a switch at the top, **Overview · Bookings · Accounts**. It shows the overview with period, tiles, money flow (scroll sideways, tap
 instead of hover), categories and accounts, the month's budgets (read only), the bookings (assign,
-split, remember as a rule, add by hand), the net worth (enter values, add, edit) and the contracts
+split, remember as a rule, add by hand), the net worth (enter values, add, edit), the contracts
 (read only): fixed costs per month and year with the breakdown by kind or category and the share of
 income, the contracts with their warnings, and for each its term, notice, price history and
-bookings. Accounts, CSV import, budgets, categories, rules, contracts and suggestions, and the
-portfolios are edited in the browser.
+bookings, and the pensions (read only): the monthly pensions together and for each entitlement the
+newest statement, facts and history. Accounts, CSV import, budgets, categories, rules, contracts
+and suggestions, pensions and the portfolios are edited in the browser.

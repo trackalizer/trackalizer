@@ -128,6 +128,13 @@
   and the linked bookings (each opens `budget-booking`); `contract-costs` – month/year and grouping,
   ring, share of the average monthly income of the last four whole quarters, groups with their
   contracts. Adding, editing, prices and suggestions stay on the web.
+- Pensions (read only; tile in the budget area's accounts tab with the count and the guaranteed and
+  projected reachable monthly sums): `pensions` – the four monthly sums, then one card per
+  entitlement not archived (ordered statutory, occupational, private; the pillar as a chip, start
+  of the pension) with the newest statement (monthly values, lump sum and capital value, current
+  capital, reference date in amber when older than 15 months), the linked contract with its monthly
+  contribution, notes, and behind toggles the facts and the statements (bars, capital-only ones
+  pale). CSV import, entry and editing stay on the web.
 - **Reminders as local notifications** (`expo-notifications`, `lib/reminders.tsx`): the app asks
   `GET /api/calendar/reminders` for the next 30 days and schedules them on the phone (channel
   "Calendar reminders", up to 100) – no push service. Rescheduled on start, on coming to the

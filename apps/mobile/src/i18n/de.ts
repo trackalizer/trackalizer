@@ -1,6 +1,6 @@
 import { holidayName, type HolidayKey } from "@trackalizer/shared";
 import type { OffPhotoKind, OffPhotoNeed } from "@trackalizer/shared";
-import type { Area, BudgetAccountKind, BudgetAssetKind, BudgetPreset, ContractInterval, ContractKind, MetricKey, NoticeTo } from "@trackalizer/shared";
+import type { Area, BudgetAccountKind, BudgetAssetKind, BudgetPreset, ContractInterval, ContractKind, MetricKey, NoticeTo, PensionFlag, PensionKind, PensionLevel, PensionPillar } from "@trackalizer/shared";
 
 /** German texts of the app; `en.ts` has the same shape. */
 export const de = {
@@ -1003,6 +1003,40 @@ export const de = {
       firstValueHint: "Den Wert trägst du danach mit „Wert eintragen“ ein.",
     },
     tabs: { overview: "Übersicht", bookings: "Buchungen", accounts: "Konten" },
+    pensions: {
+      title: "Renten",
+      hint: "Was gesetzliche, betriebliche und private Vorsorge später zahlen sollen – Prognosen der Anbieter, sie zählen nicht zum Vermögen. CSV einlesen und Stände eintragen im Browser.",
+      none: "Noch keine Ansprüche. Lies im Browser (Finanzen → Renten) die CSV der Digitalen Rentenübersicht ein oder lege einen Anspruch von Hand an.",
+      pillars: { statutory: "Gesetzlich", occupational: "Betrieblich", private: "Privat" } satisfies Record<PensionPillar, string>,
+      levels: { guaranteedReached: "Garantiert erreicht", projectedReached: "Prognostiziert erreicht", guaranteedReachable: "Garantiert erreichbar", projectedReachable: "Prognostiziert erreichbar" } satisfies Record<PensionLevel, string>,
+      kinds: { pension: "Monatsrente", lumpSum: "Einmalzahlung", capital: "Kapitalwert" } satisfies Record<PensionKind, string>,
+      flags: {
+        adjusted: "In der Rentenphase angepasst",
+        noClaimYet: "Noch kein Anspruch",
+        noContributions: "Keine Beiträge mehr",
+        invalidity: "Invalidität abgesichert",
+        survivors: "Hinterbliebene abgesichert",
+        socialContributions: "Sozialabgabenpflichtig",
+        tax: "Steuerpflichtig",
+        offset: "Wird angerechnet",
+      } satisfies Record<PensionFlag, string>,
+      totalsTitle: "Monatsrenten zusammen",
+      totalsHint: "Bruttowerte. Beginn, Dauer und Häufigkeit der Zahlungen unterscheiden sich – die Summe ist nur ein grober Anhalt.",
+      projected: "Prognostiziert erreichbar",
+      guaranteed: "Garantiert erreichbar",
+      count: (n: number) => (n === 1 ? "1 Anspruch" : `${n} Ansprüche`),
+      start: (date: string) => `Beginn ${date}`,
+      asOf: (date: string) => `Stand ${date}`,
+      stale: (date: string) => `Stand ${date} – älter als 15 Monate`,
+      noValues: "Noch kein Stand eingetragen.",
+      currentCapital: "Aktuelles Kapital (nicht auszahlbar)",
+      contract: (name: string) => `Vertrag: ${name}`,
+      perMonth: (amount: string) => `${amount} im Monat`,
+      flagsTitle: "Merkmale",
+      history: (n: number) => (n === 1 ? "1 Stand" : `${n} Stände`),
+      historyCapital: (amount: string) => `Guthaben ${amount}`,
+      manageInBrowser: "Renten im Browser bearbeiten",
+    },
     contracts: {
       title: "Verträge",
       hint: "Laufende Verträge mit Ausgaben, aus wiederkehrenden Buchungen erkannt oder von Hand angelegt. Anlegen, Bearbeiten und Vorschläge im Browser.",

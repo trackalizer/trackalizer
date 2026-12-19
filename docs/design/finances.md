@@ -436,6 +436,7 @@ are forecasts of the providers and never count towards net worth.
   below the date); the fields refill when the date moves to another source.
 - MCP `get_pensions` (claims with value sets and totals; provider and product texts marked as
   third-party data); no write tool.
+- Android app: read only, see `web-ui.md`.
 - Later: insight "expected pension vs. today's fixed costs", Paperless documents linked by
-  reference, Android read only.
+  reference.
 - Tests use invented rows; the shared test carries the export's header row.

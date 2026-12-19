@@ -9,14 +9,15 @@ import { dayText, nextDeadline, useContracts } from "../../components/budget/con
 import { Button, Card, ErrorText, Icon, Muted, Segmented } from "../../components/ui.tsx";
 import { errorText, useI18n } from "../../i18n/index.ts";
 import { useSession } from "../../lib/session.tsx";
+import { usePensions } from "../../components/budget/pensions.ts";
 import { useTheme } from "../../lib/theme.ts";
 
 type Tab = "overview" | "bookings" | "accounts";
 
 /**
  * Finances: a switch at the top between the overview (period, tiles, money flow, categories,
- * budgets), the month's bookings (tap one to assign its category) and accounts with net worth and
- * contracts. The choice lives in the route (`tab`), as in the nutrition area.
+ * budgets), the month's bookings (tap one to assign its category) and accounts with net worth,
+ * contracts and pensions. The choice lives in the route (`tab`), as in the nutrition area.
  */
 export default function BudgetScreen() {
   const { t, locale } = useI18n();
@@ -40,6 +41,9 @@ export default function BudgetScreen() {
   const contractsQuery = useContracts();
   const contracts = contractsQuery.data;
   const deadline = contracts ? nextDeadline(contracts.contracts) : undefined;
+  const pensionsQuery = usePensions();
+  const pensions = pensionsQuery.data;
+  const pensionCount = pensions?.claims.filter((x) => !x.archived).length ?? 0;
   const accounts = summary.data?.accounts.filter((a) => !a.archived) ?? [];
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const refresh = () => {
@@ -48,6 +52,7 @@ export default function BudgetScreen() {
     void bookings.refetch();
     void limits.refetch();
     void contractsQuery.refetch();
+    void pensionsQuery.refetch();
   };
 
   const row = (x: BudgetBookingDto) => {
@@ -294,6 +299,30 @@ export default function BudgetScreen() {
                       </>
                     ) : (
                       <Muted>{b.contracts.none}</Muted>
+                    )}
+                  </Card>
+                </Pressable>
+                <Pressable onPress={() => router.push("/pensions")} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+                  <Card style={{ gap: 4 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Icon name="elderly" color={c.brand} />
+                      <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>{b.pensions.title}</Text>
+                      {pensionCount > 0 && <Muted style={{ fontSize: 12 }}>{b.pensions.count(pensionCount)}</Muted>}
+                      <Icon name="chevron-right" color={c.muted} />
+                    </View>
+                    {pensions && pensionCount ? (
+                      <>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                          <Text style={{ color: c.text }}>{b.pensions.guaranteed}</Text>
+                          <Text style={{ color: c.text }}>{money(locale, pensions.totals.pension.guaranteedReachable)}</Text>
+                        </View>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                          <Text style={{ color: c.text }}>{b.pensions.projected}</Text>
+                          <Text style={{ color: c.text, fontWeight: "600" }}>{money(locale, pensions.totals.pension.projectedReachable)}</Text>
+                        </View>
+                      </>
+                    ) : (
+                      <Muted>{b.pensions.none}</Muted>
                     )}
                   </Card>
                 </Pressable>
