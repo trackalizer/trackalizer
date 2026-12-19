@@ -136,6 +136,7 @@ export function contractDtos(db: Db, me: string, today: string, rows?: ContractR
       interval: base.interval,
       startDate: c.startDate,
       endDate: c.endDate,
+      retirementMonthly: c.retirementMonthly,
       minTermUntil: c.minTermUntil,
       noticeMonths: c.noticeMonths,
       noticeTo: base.noticeTo,

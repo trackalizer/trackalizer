@@ -111,6 +111,22 @@ describe("pensions", () => {
     expect(saved.paperlessQuery).toBe("tag:rente");
     data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
     expect(data.coverage).toMatchObject({ fixedCosts: 90000, contributions: 4000 });
+    expect(data.coverage.retirement).toMatchObject({ from: "2058-04-01", fixedCosts: 90000, changes: [] });
+
+    // In retirement: a loan ending before the first pension drops out, the rent is entered lower
+    const loan = await json<ContractDto>(send("POST", "/api/budget/contracts", { name: "Autokredit", kind: "loan", amount: 30000, endDate: "2040-12-31" }));
+    const rent = (await json<{ contracts: ContractDto[] }>(send("GET", "/api/budget/contracts"))).contracts.find((c) => c.name === "Miete")!;
+    const { id: rentId, prices: _p, bookings: _b, bookingCount: _c, status: _s, ...rentFields } = rent;
+    expect((await send("PUT", `/api/budget/contracts/${rentId}`, { ...rentFields, retirementMonthly: 60000 })).status).toBe(200);
+    data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
+    expect(data.coverage.fixedCosts).toBe(120000);
+    expect(data.coverage.retirement.fixedCosts).toBe(60000);
+    expect(data.coverage.retirement.changes).toEqual(
+      expect.arrayContaining([
+        { id: loan.id, name: "Autokredit", endDate: "2040-12-31", today: 30000, retirement: 0 },
+        { id: rentId, name: "Miete", endDate: null, today: 90000, retirement: 60000 },
+      ]),
+    );
   });
 
   it("takes the expected deductions off the compared pensions, per pillar where set", async () => {

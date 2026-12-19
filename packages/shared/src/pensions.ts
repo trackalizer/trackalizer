@@ -254,6 +254,22 @@ export interface PensionCoverageDto {
   deductions: PensionDeductions;
   /** The three pension sums after the deductions; null while no rate is set. */
   net: PensionNetSums | null;
+  /** The costs in retirement: the yardsticks the card draws. */
+  retirement: PensionRetirementCosts;
+}
+
+/**
+ * Costs expected in retirement, in today's money: the fixed costs without the contracts ending
+ * before the first pension starts and with the amounts entered for retirement; the expenses less the
+ * same savings and the contributions into pension contracts.
+ */
+export interface PensionRetirementCosts {
+  /** The first pension start of the claims not archived; null without one. */
+  from: string | null;
+  fixedCosts: number;
+  expenses: number | null;
+  /** The contracts that change, per month: today and in retirement (0 = ends). */
+  changes: { id: string; name: string; endDate: string | null; today: number; retirement: number }[];
 }
 
 /** Monthly pensions compared with today's costs: guaranteed reachable, projected reachable at the start and in today's money. */
@@ -381,4 +397,29 @@ export function pensionPaperlessQuery(claim: Pick<PensionClaimDto, "paperlessQue
   const parts = drv ? drv.slice(1) : (claim.reference.match(/[0-9A-Za-z]+/g) ?? []);
   const phrase = parts.join(" ");
   return parts.length > 1 ? `"${phrase}" OR ${compact}` : compact;
+}
+
+/** The help's texts for the yardsticks (the web's and the app's i18n). */
+export interface YardstickTexts {
+  fixed: (contributions: string | null) => string;
+  expenses: (months: number | null) => string;
+  bars: string;
+  retirementFixed: (amount: string, today: string) => string;
+  retirementExpenses: (amount: string, today: string) => string;
+  change: (name: string, today: string, retirement: string | null, ends: string | null) => string;
+  retirementHint: (from: string | null) => string;
+}
+
+/** The help's lines on the yardsticks: fixed costs and expenses today and in retirement, the contracts that change. */
+export function pensionYardstickLines(coverage: PensionCoverageDto, h: YardstickTexts, money: (cents: number) => string, date: (day: string) => string): string[] {
+  const r = coverage.retirement;
+  const lines = [h.fixed(coverage.contributions > 0 ? money(coverage.contributions) : null)];
+  if (r.changes.length) {
+    lines.push(h.retirementFixed(money(r.fixedCosts), money(coverage.fixedCosts)));
+    for (const c of r.changes) lines.push(h.change(c.name, money(c.today), c.retirement ? money(c.retirement) : null, c.retirement === 0 && c.endDate && r.from && c.endDate < r.from ? date(c.endDate) : null));
+  }
+  lines.push(h.expenses(coverage.expenses !== null ? coverage.expenseMonths : null));
+  if (r.expenses !== null && coverage.expenses !== null && r.expenses !== coverage.expenses) lines.push(h.retirementExpenses(money(r.expenses), money(coverage.expenses)));
+  lines.push(h.bars, h.retirementHint(r.from ? date(r.from) : null));
+  return lines;
 }

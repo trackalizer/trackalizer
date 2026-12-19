@@ -26,7 +26,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   The deductions you expect in retirement (tax, health and care insurance) can be set in percent,
   in general and per pillar, with help on what comes off for statutory or private health
   insurance; the card then compares the pensions net. A "?" on the card explains how it reckons,
-  with your own numbers. MCP read tool
+  with your own numbers. The card measures against the costs in retirement: contracts ending
+  before the first pension drop out, and each contract can take an amount for retirement in
+  today's money (0 = it ends), also by MCP `save_contract`. MCP read tool
   `get_pensions`.
 - **Android app:** the contracts, read only, from a tile in the finances area: fixed costs per
   month and year with the next cancellation deadline, the breakdown by kind or top category with

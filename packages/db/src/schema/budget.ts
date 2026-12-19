@@ -131,6 +131,8 @@ export const contract = sqliteTable(
     startDate: text(),
     /** Ended on this day (null = running). */
     endDate: text(),
+    /** Cents per month expected in retirement (null = as today, 0 = ends); for the pensions' cost comparison. */
+    retirementMonthly: integer(),
     /** End of the minimum term. */
     minTermUntil: text(),
     /** Notice period in months (null = unknown) and what it runs to: "term" | "month" | "any". */

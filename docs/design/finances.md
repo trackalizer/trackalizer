@@ -438,13 +438,20 @@ are forecasts of the providers and never count towards net worth.
   Archived ones behind a toggle. The statement form starts from the stored statement of the
   chosen date (saving replaces it, said in amber) or, for a new date, from the newest one (said
   below the date); the fields refill when the date moves to another source.
-- **Pension and today's costs** (`coverage` in `GET /api/budget/pensions`, `pensionCoverage`):
+- **Pension and costs** (`coverage` in `GET /api/budget/pensions`, `pensionCoverage`):
   `fixedCosts` – the running contracts per month (`contractTotals`) without those linked to a
   claim not archived (`contributions`: paying into a pension ends with it); `expenses` – the
   average of the last 12 whole months that have expenses (`periodSummary`, transfers and neutral
   categories left out, as the overview), null without any; `projectedToday` – the newest
   projected reachable pensions, each discounted by `PENSION_INFLATION` (2 %) a year from today to
-  its start (`inTodaysMoney`). Web card below the tiles: guaranteed reachable, the projection in
+  its start (`inTodaysMoney`). `retirement` holds the yardsticks the card draws, in today's money:
+  `from` – the first pension start of the claims not archived; `changes` – the running unlinked
+  contracts whose amount differs in retirement: 0 when their `endDate` is before `from`, else
+  their `retirementMonthly` (contract field, null = as today, 0 = ends; set in the contract form,
+  by MCP `save_contract`, shown in the app's contract detail); `fixedCosts` – today's less what the
+  changes save; `expenses` – the average expenses less the contributions and the same savings.
+  The card labels a mark "in retirement" when it differs and shows today's value beside it; the
+  help lists the changes (`pensionYardstickLines`, shared by web and app). Web card below the tiles: guaranteed reachable, the projection in
   today's money and the projection at the start as bars on one scale with marks for the fixed
   costs (amber) and the expenses (red) and their shares; below them one short line (gross or net,
   the inflation rate). The "?" beside the title (and a link in that line) opens "How the card

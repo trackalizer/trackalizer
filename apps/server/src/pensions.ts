@@ -111,19 +111,29 @@ export function pensionCoverage(db: Db, me: string, claims: PensionClaimDto[], t
   const linked = new Set(claims.flatMap((c) => (!c.archived && c.contract ? [c.contract.id] : [])));
   const contracts = contractDtos(db, me, today);
   const all = contractTotals(contracts, today).monthly;
-  const fixedCosts = contractTotals(
-    contracts.filter((c) => !linked.has(c.id)),
-    today,
-  ).monthly;
+  const unlinked = contracts.filter((c) => !linked.has(c.id));
+  const fixedCosts = contractTotals(unlinked, today).monthly;
   const month = today.slice(0, 7);
   const spent = Array.from({ length: EXPENSE_MONTHS }, (_, i) => {
     const m = shiftMonth(month, -1 - i);
     return -periodSummary(db, me, `${m}-01`, monthEnd(m)).expenses;
   }).filter((e) => e > 0);
+  const expenses = spent.length ? Math.round(spent.reduce((a, e) => a + e, 0) / spent.length) : null;
+  const contributions = all - fixedCosts;
+  // In retirement: contracts ending before the first pension start drop out, an amount entered for retirement replaces today's
+  const from = claims.filter((c) => !c.archived && c.pensionStart).reduce<string | null>((first, c) => (first === null || c.pensionStart! < first ? c.pensionStart! : first), null);
+  const changes = unlinked
+    .filter((c) => !c.archived && !(c.endDate && c.endDate <= today))
+    .flatMap((c) => {
+      const retirement = from && c.endDate && c.endDate < from ? 0 : c.retirementMonthly;
+      return retirement === null || retirement === c.status.monthly ? [] : [{ id: c.id, name: c.name, endDate: c.endDate, today: c.status.monthly, retirement }];
+    });
+  const saved = changes.reduce((s, c) => s + c.today - c.retirement, 0);
   return {
     fixedCosts,
-    contributions: all - fixedCosts,
-    expenses: spent.length ? Math.round(spent.reduce((a, e) => a + e, 0) / spent.length) : null,
+    contributions,
+    expenses,
+    retirement: { from, fixedCosts: fixedCosts - saved, expenses: expenses === null ? null : Math.max(0, expenses - contributions - saved), changes },
     expenseMonths: spent.length,
     projectedToday: projectedInTodaysMoney(claims, today),
     deductions,

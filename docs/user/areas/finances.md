@@ -264,14 +264,21 @@ sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
 - **Vertrag:** Trägt ein Vertrag dieselbe Vertragsnummer wie das Aktenzeichen des Anspruchs, bietet
   die Karte **Mit Vertrag „…“ verknüpfen** an. Danach steht der Beitrag im Monat neben der
   erwarteten Rente. Im Bearbeiten-Dialog lässt sich jeder Vertrag wählen.
-- **Rente und heutige Kosten:** Die Karte unter den Summen stellt die erwartete Rente neben das,
-  was du heute ausgibst: die **Fixkosten** deiner laufenden Verträge (ohne die Beiträge der
+- **Rente und Kosten:** Die Karte unter den Summen stellt die erwartete Rente neben das,
+  was du ausgibst: die **Fixkosten** deiner laufenden Verträge (ohne die Beiträge der
   Verträge, die mit einer Rente verknüpft sind – sie fallen im Ruhestand weg) und deine
   **Ø Ausgaben** der letzten 12 Monate mit Buchungen. Je Wert ein Balken, die beiden Maßstäbe als
   Striche, dazu der Anteil in Prozent. Die Prognose gilt für das Jahr des Rentenbeginns; die Zeile
   **Prognose in heutiger Kaufkraft** rechnet sie mit 2 % Inflation im Jahr auf heute zurück. Das
   **?** neben der Überschrift erklärt mit deinen eigenen Zahlen, was verglichen wird, wie Balken
   und Prozente zu lesen sind und was die Karte nicht wissen kann.
+- **Kosten im Ruhestand:** Verträge mit einem Enddatum vor dem ersten Rentenbeginn – etwa ein
+  Kredit – fallen von selbst weg. Was sich sonst ändert, trägst du am Vertrag unter **Im Ruhestand
+  pro Monat** ein, in heutigem Geld: leer heißt wie heute, **0** heißt fällt weg (etwa eine
+  Berufsunfähigkeitsversicherung), ein Betrag ersetzt den heutigen (etwa die Krankenversicherung).
+  Dann misst die Karte an den **Fixkosten im Ruhestand** und den geschätzten **Ø Ausgaben im
+  Ruhestand** (die Ausgaben ohne die Rentenbeiträge und mit denselben Änderungen); die heutigen
+  Werte stehen klein daneben, und das **?** listet die Verträge, die sich ändern.
 - **Abzüge im Ruhestand:** Die Renten sind brutto, im Ruhestand gehen noch Einkommensteuer und –
   bei gesetzlich Versicherten – Kranken- und Pflegeversicherung ab. Wie viel das ist, hängt von
   der Art der Rente und deinen übrigen Einkünften ab; Trackalizer rechnet das nicht selbst aus.
@@ -302,7 +309,7 @@ Buchungen (zuordnen, aufteilen, als Regel merken, von Hand hinzufügen), das Ver
 eintragen, anlegen, bearbeiten), die Verträge (nur lesen): Fixkosten pro Monat und Jahr mit
 der Aufschlüsselung nach Art oder Kategorie und dem Anteil am Einkommen, die Verträge mit ihren
 Hinweisen und je Vertrag Laufzeit, Kündigungsfrist, Preisverlauf und Buchungen, und die Renten
-(nur lesen): Monatsrenten zusammen, Rente und heutige Kosten und je Anspruch der neueste Stand,
+(nur lesen): Monatsrenten zusammen, Rente und Kosten (im Ruhestand) und je Anspruch der neueste Stand,
 Merkmale, Verlauf und die Dokumente in Paperless.
 Konten, CSV-Import, Budgets, Kategorien, Regeln, Verträge und Vorschläge, Renten sowie die Depots
 bearbeitest du im Browser.

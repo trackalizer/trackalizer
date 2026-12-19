@@ -788,6 +788,7 @@ export function createMcpServer(db: Db, auth: TokenAuth, get: InternalGet, versi
     interval: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12), z.literal(0)]).optional().describe("Months between payments; 0 = irregular"),
     startDate: dateSchema.nullable().optional(),
     endDate: dateSchema.nullable().optional().describe("Ended or cancelled to this day"),
+    retirementMonthly: cents.min(0).nullable().optional().describe("Cents per month expected in retirement, in today's money (null = as today, 0 = ends), for the pensions' comparison with the costs"),
     minTermUntil: dateSchema.nullable().optional().describe("End of the minimum term"),
     noticeMonths: z.number().int().min(0).max(120).nullable().optional().describe("Notice period in months"),
     noticeTo: z.enum(NOTICE_TO).optional().describe("Notice to the end of the term, of a month or to any day"),

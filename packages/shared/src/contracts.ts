@@ -37,6 +37,8 @@ export const contractInputSchema = z
     interval: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12), z.literal(0)]).default(1),
     startDate: day.nullable().default(null),
     endDate: day.nullable().default(null),
+    /** Per month in retirement, in today's money: null = as today, 0 = ends. */
+    retirementMonthly: z.number().int().min(0).max(100_000_000).nullable().default(null),
     minTermUntil: day.nullable().default(null),
     noticeMonths: months.nullable().default(null),
     noticeTo: z.enum(NOTICE_TO).default("term"),
@@ -119,6 +121,8 @@ export interface ContractDto extends ContractMatch {
   interval: ContractInterval;
   startDate: string | null;
   endDate: string | null;
+  /** Cents per month expected in retirement (null = as today, 0 = ends). */
+  retirementMonthly: number | null;
   minTermUntil: string | null;
   noticeMonths: number | null;
   noticeTo: NoticeTo;

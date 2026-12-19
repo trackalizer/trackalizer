@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, pensionDeductionsText, PENSION_LEVELS, PENSION_PILLARS, pensionKey, pensionPaperlessQuery, todaysMoneyExample, type PensionClaimDto, type PensionCoverageDto, type PensionValueDto } from "@trackalizer/shared";
+import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, pensionDeductionsText, pensionYardstickLines, PENSION_LEVELS, PENSION_PILLARS, pensionKey, pensionPaperlessQuery, todaysMoneyExample, type PensionClaimDto, type PensionCoverageDto, type PensionValueDto } from "@trackalizer/shared";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -231,7 +231,9 @@ function Coverage({ coverage, claims, guaranteed, projected }: { coverage: Pensi
   const p = t.budget.pensions;
   const c = useTheme();
   const [help, setHelp] = useState(false);
-  const { fixedCosts, expenses, net, deductions } = coverage;
+  const { net, deductions, retirement } = coverage;
+  // The yardsticks are the costs expected in retirement; today's stand beside them where they differ
+  const { fixedCosts, expenses } = retirement;
   // With deductions set (on the web), the bars and shares use the net sums; the gross ones stay beside them.
   const rows = [
     { key: "guaranteed", label: p.levels.guaranteedReachable, gross: guaranteed, value: net ? net.guaranteedReachable : guaranteed, strong: true },
@@ -242,7 +244,10 @@ function Coverage({ coverage, claims, guaranteed, projected }: { coverage: Pensi
   const max = Math.max(1, fixedCosts, expenses ?? 0, ...rows.map((r) => r.value));
   const pct = (n: number) => `${(n / max) * 100}%` as const;
   const share = (value: number, of: number) => (value / of).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
-  const marks = [{ value: fixedCosts, label: p.coverageFixed, color: c.warn }, ...(expenses !== null ? [{ value: expenses, label: p.coverageExpenses, color: c.danger }] : [])].filter((m) => m.value > 0);
+  const marks = [
+    { value: fixedCosts, today: coverage.fixedCosts, label: retirement.changes.length ? p.coverageFixedRetirement : p.coverageFixed, color: c.warn },
+    ...(expenses !== null ? [{ value: expenses, today: coverage.expenses ?? expenses, label: expenses !== coverage.expenses ? p.coverageExpensesRetirement : p.coverageExpenses, color: c.danger }] : []),
+  ].filter((m) => m.value > 0);
   return (
     <Card style={{ gap: 10 }}>
       <View style={{ gap: 2 }}>
@@ -256,7 +261,10 @@ function Coverage({ coverage, claims, guaranteed, projected }: { coverage: Pensi
         <View key={m.label} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <View style={{ width: 3, height: 12, backgroundColor: m.color }} />
           <Muted style={{ fontSize: 12, flex: 1 }}>{m.label}</Muted>
-          <Text style={{ color: c.text, fontSize: 13, fontWeight: "500" }}>{money(locale, m.value)}</Text>
+          <Text style={{ color: c.text, fontSize: 13, fontWeight: "500" }}>
+            {money(locale, m.value)}
+            {m.today !== m.value && <Text style={{ color: c.muted, fontSize: 11, fontWeight: "400" }}>{`  ${p.coverageToday(money(locale, m.today))}`}</Text>}
+          </Text>
         </View>
       ))}
       {rows.map((r) => (
@@ -321,7 +329,7 @@ function CoverageHelp({ coverage, claims }: { coverage: PensionCoverageDto; clai
   const example = todaysMoneyExample(claims, today());
   const sections: [string, string[]][] = [
     [h.compareTitle, h.compare],
-    [h.yardsticksTitle, [h.fixed(coverage.contributions > 0 ? money(locale, coverage.contributions) : null), h.expenses(coverage.expenses !== null ? coverage.expenseMonths : null), h.bars]],
+    [h.yardsticksTitle, pensionYardstickLines(coverage, h, (n) => money(locale, n), (d) => dayText(locale, d))],
     [h.moneyTitle, [h.money(rate), ...(example ? [h.moneyExample(money(locale, example.nominal), example.year, money(locale, example.today))] : [])]],
     [h.netTitle, [coverage.net ? h.net(pensionDeductionsText(coverage.deductions, p.pillars, locale)) : h.gross]],
     [h.missingTitle, h.missing],

@@ -49,6 +49,7 @@ export default function ContractScreen() {
     x.noticeMonths !== null ? fact(k.notice, k.noticeMonths(x.noticeMonths, k.noticeTo[x.noticeTo])) : null,
     x.noticeMonths !== null ? fact(k.autoRenew, x.autoRenewMonths ? k.autoRenewMonths(x.autoRenewMonths) : k.monthly) : null,
     x.endDate ? fact(k.endDate, dayText(locale, x.endDate)) : null,
+    x.retirementMonthly !== null ? fact(k.retirement, x.retirementMonthly ? k.retirementAmount(money(locale, x.retirementMonthly)) : k.retirementEnds) : null,
   ].filter(Boolean);
 
   return (

@@ -1,0 +1,1 @@
+ALTER TABLE `contract` ADD `retirement_monthly` integer;

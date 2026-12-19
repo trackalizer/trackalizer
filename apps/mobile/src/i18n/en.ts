@@ -1034,9 +1034,12 @@ export const en: Messages = {
       flagsTitle: "Facts",
       history: (n: number) => (n === 1 ? "1 statement" : `${n} statements`),
       historyCapital: (amount: string) => `Capital ${amount}`,
-      coverageTitle: "Pension and today's costs",
+      coverageTitle: "Pension and costs",
       coverageFixed: "Fixed costs today",
       coverageExpenses: "Avg. expenses",
+      coverageFixedRetirement: "Fixed costs in retirement",
+      coverageExpensesRetirement: "Avg. expenses in retirement",
+      coverageToday: (amount: string) => `today ${amount}`,
       coverageProjectedToday: "Projection in today's money",
       coverageProjectedNominal: "Projection at the start",
       coverageOfFixed: (share: string) => `${share} of fixed costs`,
@@ -1058,6 +1061,13 @@ export const en: Messages = {
           months
             ? `Average expenses (red mark): the average of your expenses ${months === 1 ? "of the last month" : `of the last ${months} months`} with bookings, without transfers between your accounts.`
             : "Average expenses: there are no bookings of the last 12 months for them yet.",
+        retirementFixed: (amount: string, today: string) => `Fixed costs in retirement (now the amber mark): ${amount} instead of ${today} – with these contracts:`,
+        change: (name: string, today: string, retirement: string | null, ends: string | null) =>
+          `${name}: ${today} → ${retirement ?? "ends"}${ends ? ` (runs until ${ends})` : ""}`,
+        retirementExpenses: (amount: string, today: string) =>
+          `Average expenses in retirement (estimated, now the red mark): ${amount} instead of ${today} – the expenses without the contributions into pension contracts and with the same changes as the fixed costs.`,
+        retirementHint: (from: string | null) =>
+          `Contracts ending ${from ? `before the first pension starts (${from})` : "before the pension starts"} drop out by themselves. Whatever else changes – such as health insurance or disability insurance – you enter on the contract in the browser under "In retirement per month", in today's money.`,
         bars: "Where the green bar reaches past a mark, the pension covers that amount. The percentages set the two against each other: 100 % means the pension covers the amount exactly, above that something is left over.",
         moneyTitle: "Today's money",
         money: (rate: string) => `With ${rate} % inflation a year, a euro is worth less at the start of the pension than today. So each projection is taken back from the year it starts to today.`,
@@ -1067,7 +1077,7 @@ export const en: Messages = {
         net: (rates: string) => `The pensions are reckoned net, with your estimated deductions (${rates}). The gross amounts stand small beside them.`,
         missingTitle: "What the card cannot know",
         missing: [
-          "Your costs in retirement may look different: loans are paid off, contributions change, health may cost more.",
+          "Costs that only come in retirement (such as care or health) and expenses outside contracts that change.",
           "Lump sums and saved capital are not counted.",
           "All pensions are the providers' projections as of today; each new statement can change them.",
         ],
@@ -1137,6 +1147,9 @@ export const en: Messages = {
       startDate: "Start",
       endDate: "Ended on",
       minTermUntil: "Minimum term until",
+      retirement: "In retirement",
+      retirementAmount: (amount: string) => `${amount} a month`,
+      retirementEnds: "ends",
       notice: "Notice",
       noticeMonths: (n: number, to: string) => `${n} ${n === 1 ? "month" : "months"} to the ${to}`,
       autoRenew: "Renewal",

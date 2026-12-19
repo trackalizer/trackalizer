@@ -1035,9 +1035,12 @@ export const de = {
       flagsTitle: "Merkmale",
       history: (n: number) => (n === 1 ? "1 Stand" : `${n} Stände`),
       historyCapital: (amount: string) => `Guthaben ${amount}`,
-      coverageTitle: "Rente und heutige Kosten",
+      coverageTitle: "Rente und Kosten",
       coverageFixed: "Fixkosten heute",
       coverageExpenses: "Ø Ausgaben",
+      coverageFixedRetirement: "Fixkosten im Ruhestand",
+      coverageExpensesRetirement: "Ø Ausgaben im Ruhestand",
+      coverageToday: (amount: string) => `heute ${amount}`,
       coverageProjectedToday: "Prognose in heutiger Kaufkraft",
       coverageProjectedNominal: "Prognose bei Rentenbeginn",
       coverageOfFixed: (share: string) => `${share} der Fixkosten`,
@@ -1059,6 +1062,13 @@ export const de = {
           months
             ? `Ø Ausgaben (roter Strich): der Durchschnitt deiner Ausgaben ${months === 1 ? "des letzten Monats" : `der letzten ${months} Monate`} mit Buchungen, ohne Umbuchungen zwischen deinen Konten.`
             : "Ø Ausgaben: Dafür fehlen noch Buchungen aus den letzten 12 Monaten.",
+        retirementFixed: (amount: string, today: string) => `Fixkosten im Ruhestand (jetzt der orangene Strich): ${amount} statt ${today} – mit diesen Verträgen:`,
+        change: (name: string, today: string, retirement: string | null, ends: string | null) =>
+          `${name}: ${today} → ${retirement ?? "fällt weg"}${ends ? ` (endet ${ends})` : ""}`,
+        retirementExpenses: (amount: string, today: string) =>
+          `Ø Ausgaben im Ruhestand (geschätzt, jetzt der rote Strich): ${amount} statt ${today} – die Ausgaben ohne die Beiträge in Rentenverträge und mit denselben Änderungen wie bei den Fixkosten.`,
+        retirementHint: (from: string | null) =>
+          `Verträge, die ${from ? `vor dem ersten Rentenbeginn (${from})` : "vor dem Rentenbeginn"} enden, fallen von selbst weg. Was sich sonst ändert – etwa die Krankenversicherung oder eine Berufsunfähigkeitsversicherung –, trägst du im Browser am Vertrag unter „Im Ruhestand pro Monat“ ein, in heutigem Geld.`,
         bars: "Reicht der grüne Balken über einen Strich hinaus, deckt die Rente diesen Betrag. Die Prozente setzen beides ins Verhältnis: 100 % heißt, die Rente deckt den Betrag genau, darüber bleibt etwas übrig.",
         moneyTitle: "Heutige Kaufkraft",
         money: (rate: string) => `Mit ${rate} % Inflation im Jahr ist ein Euro bei Rentenbeginn weniger wert als heute. Jede Prognose wird deshalb vom Jahr ihres Beginns auf heute zurückgerechnet.`,
@@ -1068,7 +1078,7 @@ export const de = {
         net: (rates: string) => `Die Renten sind netto gerechnet, mit deinen geschätzten Abzügen (${rates}). Die Bruttobeträge stehen klein daneben.`,
         missingTitle: "Was die Karte nicht weiß",
         missing: [
-          "Deine Kosten im Ruhestand können anders aussehen: Kredite sind abbezahlt, Beiträge ändern sich, für Gesundheit kommt vielleicht mehr dazu.",
+          "Kosten, die erst im Ruhestand dazukommen (etwa für Pflege oder Gesundheit), und Ausgaben außerhalb von Verträgen, die sich ändern.",
           "Einmalzahlungen und angespartes Kapital sind nicht eingerechnet.",
           "Alle Renten sind Prognosen der Anbieter nach heutigem Stand; jede neue Mitteilung kann sie ändern.",
         ],
@@ -1138,6 +1148,9 @@ export const de = {
       startDate: "Beginn",
       endDate: "Beendet am",
       minTermUntil: "Mindestlaufzeit bis",
+      retirement: "Im Ruhestand",
+      retirementAmount: (amount: string) => `${amount} im Monat`,
+      retirementEnds: "fällt weg",
       notice: "Kündigungsfrist",
       noticeMonths: (n: number, to: string) => `${n} ${n === 1 ? "Monat" : "Monate"} zum ${to}`,
       autoRenew: "Verlängerung",

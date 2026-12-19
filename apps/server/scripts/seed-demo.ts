@@ -953,7 +953,8 @@ async function seedContracts() {
     ["stadtwerke", { name: "Strom und Gas", kind: "energy", noticeMonths: 1, noticeTo: "month" }],
     ["netzplus", { name: "Internet und Festnetz", kind: "telecom", minTermUntil: endOfMonth(7), noticeMonths: 1, autoRenewMonths: 1 }],
     ["yogastudio", { name: "Yoga", kind: "membership", noticeMonths: 1, noticeTo: "month" }],
-    ["spotify", { name: "Spotify Premium Family", kind: "subscription" }],
+    // The children have moved out by then: a single plan in retirement
+    ["spotify", { name: "Spotify Premium Family", kind: "subscription", retirementMonthly: 699 }],
     ["netflix", { name: "Netflix", kind: "subscription" }],
   ];
   for (const sg of suggestions) {

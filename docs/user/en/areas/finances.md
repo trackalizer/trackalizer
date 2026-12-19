@@ -252,14 +252,21 @@ These are forecasts of the providers; they do not count towards the net worth.
 - **Contract:** when a contract has the same number as the entitlement's reference, the card offers
   **Link contract "…"**. Then the contribution per month stands next to the expected pension. The
   edit dialog lets you pick any contract.
-- **Pension and today's costs:** the card below the sums sets the expected pension against what
-  you spend today: the **fixed costs** of your running contracts (without the contributions of
+- **Pension and costs:** the card below the sums sets the expected pension against what
+  you spend: the **fixed costs** of your running contracts (without the contributions of
   contracts linked to a pension – they stop in retirement) and your **average expenses** of the
   last 12 months with bookings. One bar per value, the two yardsticks as marks, with the share in
   percent. The projection is for the year the pension starts; the row **Projection in today's
   money** takes it back to today with 2 % inflation a year. The **?** beside the title explains
   with your own numbers what is compared, how to read the bars and percentages and what the card
   cannot know.
+- **Costs in retirement:** contracts with an end date before the first pension starts – such as a
+  loan – drop out by themselves. Whatever else changes you enter on the contract under **In
+  retirement per month**, in today's money: empty means as today, **0** means it ends (such as
+  disability insurance), an amount replaces today's (such as health insurance). The card then
+  measures against the **fixed costs in retirement** and the estimated **average expenses in
+  retirement** (the expenses without the pension contributions and with the same changes); today's
+  values stand small beside them, and the **?** lists the contracts that change.
 - **Deductions in retirement:** the pensions are gross; in retirement, income tax and – for those
   in statutory health insurance – health and care insurance still come off. How much that is
   depends on the kind of pension and your other income; Trackalizer does not work it out itself.
@@ -288,6 +295,6 @@ instead of hover), categories and accounts, the month's budgets (read only), the
 split, remember as a rule, add by hand), the net worth (enter values, add, edit), the contracts
 (read only): fixed costs per month and year with the breakdown by kind or category and the share of
 income, the contracts with their warnings, and for each its term, notice, price history and
-bookings, and the pensions (read only): the monthly pensions together, pension and today's costs,
+bookings, and the pensions (read only): the monthly pensions together, pension and costs (in retirement),
 and for each entitlement the newest statement, facts, history and the documents in Paperless. Accounts, CSV import, budgets, categories, rules, contracts
 and suggestions, pensions and the portfolios are edited in the browser.

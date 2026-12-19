@@ -186,6 +186,7 @@ export function BudgetContractsPage() {
             s.lastDate ? k.lastPayment(dateText(locale, s.lastDate)) : "",
             s.nextDue && !s.missing ? k.nextDue(dateText(locale, s.nextDue)) : "",
             hasConditions(c) ? "" : k.byHand,
+            !isEnded && c.retirementMonthly !== null ? (c.retirementMonthly === 0 ? k.retirementEnds : k.retirementAmount(money(locale, c.retirementMonthly))) : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -653,6 +654,7 @@ function ContractForm({ source, onDone, onPrices }: { source: ContractDto | Cont
     interval: (source?.interval ?? 1) as ContractInterval,
     startDate: contract?.startDate ?? "",
     endDate: contract?.endDate ?? "",
+    retirementMonthly: cents(contract?.retirementMonthly),
     minTermUntil: contract?.minTermUntil ?? "",
     noticeMonths: contract?.noticeMonths?.toString() ?? "",
     noticeTo: (contract?.noticeTo ?? "term") as NoticeTo,
@@ -682,6 +684,7 @@ function ContractForm({ source, onDone, onPrices }: { source: ContractDto | Cont
         amount: Math.abs(amount ?? 0),
         startDate: form.startDate || null,
         endDate: form.endDate || null,
+        retirementMonthly: form.retirementMonthly.trim() ? Math.abs(parseMoney(form.retirementMonthly) ?? 0) : null,
         minTermUntil: form.minTermUntil || null,
         noticeMonths: optionalInt(form.noticeMonths),
         autoRenewMonths: optionalInt(form.autoRenewMonths) || null,
@@ -787,6 +790,10 @@ function ContractForm({ source, onDone, onPrices }: { source: ContractDto | Cont
         </div>
         <p className="text-xs text-stone-500">{k.autoRenewHint}</p>
       </fieldset>
+      <div>
+        <div className="grid grid-cols-2 gap-3">{field("retirementMonthly", k.retirementMonthly, { inputMode: "decimal", placeholder: k.retirementSame })}</div>
+        <p className="mt-1 text-xs text-stone-500">{k.retirementHint}</p>
+      </div>
       <details className="rounded-lg border border-stone-200 p-3 dark:border-stone-800" open={!contract && !suggestion}>
         <summary className="cursor-pointer text-sm font-medium">{k.matching}</summary>
         <p className="mt-2 text-xs text-stone-500">{k.matchingHint}</p>

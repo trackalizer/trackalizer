@@ -10,6 +10,7 @@ import {
   parseMoney,
   PENSION_INFLATION,
   pensionDeductionsText,
+  pensionYardstickLines,
   pensionKey,
   pensionPaperlessQuery,
   todaysMoneyExample,
@@ -310,8 +311,10 @@ const claimInput = (c: PensionClaimDto) => ({
 function Coverage({ coverage, guaranteed, projected, onDeductions, onHelp }: { coverage: PensionCoverageDto; guaranteed: number; projected: number; onDeductions: () => void; onHelp: () => void }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
-  const { fixedCosts, expenses, net, deductions } = coverage;
-  // With deductions set, the bars and shares use the net sums; the gross ones stay beside them.
+  const { net, deductions, retirement } = coverage;
+  // The yardsticks are the costs expected in retirement; today's stand beside them where they differ
+  const { fixedCosts, expenses } = retirement;
+  // With deductions set, the bars and shares use the net sums; the gross ones stay beside them
   const rows = [
     { key: "guaranteed", label: p.levels.guaranteedReachable, gross: guaranteed, value: net ? net.guaranteedReachable : guaranteed, strong: true },
     { key: "today", label: p.coverageProjectedToday, gross: coverage.projectedToday, value: net ? net.projectedToday : coverage.projectedToday, strong: true },
@@ -321,8 +324,8 @@ function Coverage({ coverage, guaranteed, projected, onDeductions, onHelp }: { c
   const pct = (n: number) => `${(n / max) * 100}%`;
   const share = (value: number, of: number) => (of > 0 ? (value / of).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 }) : "–");
   const marks = [
-    { value: fixedCosts, label: p.coverageFixed, className: "border-amber-500" },
-    ...(expenses !== null ? [{ value: expenses, label: p.coverageExpenses, className: "border-red-500" }] : []),
+    { value: fixedCosts, today: coverage.fixedCosts, label: retirement.changes.length ? p.coverageFixedRetirement : p.coverageFixed, className: "border-amber-500" },
+    ...(expenses !== null ? [{ value: expenses, today: coverage.expenses ?? expenses, label: expenses !== coverage.expenses ? p.coverageExpensesRetirement : p.coverageExpenses, className: "border-red-500" }] : []),
   ].filter((m) => m.value > 0);
   return (
     <section className="card space-y-3">
@@ -338,9 +341,10 @@ function Coverage({ coverage, guaranteed, projected, onDeductions, onHelp }: { c
           {net ? p.coverageDeductions(pensionDeductionsText(deductions, p.pillars, locale)) : p.coverageSetDeductions}
         </button>
         {marks.map((m) => (
-          <span key={m.label} className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+          <span key={m.label} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-stone-500">
             <span className={`h-3 border-l-2 ${m.className}`} />
             {m.label} <span className="font-medium text-stone-700 tabular-nums dark:text-stone-300">{money(locale, m.value)}</span>
+            {m.today !== m.value && <span className="tabular-nums">({p.coverageToday(money(locale, m.today))})</span>}
           </span>
         ))}
       </div>
@@ -491,7 +495,7 @@ function CoverageHelp({ coverage, claims, onDeductions }: { coverage: PensionCov
   return (
     <div className="space-y-4">
       {section(h.compareTitle, h.compare)}
-      {section(h.yardsticksTitle, [h.fixed(coverage.contributions > 0 ? money(locale, coverage.contributions) : null), h.expenses(coverage.expenses !== null ? coverage.expenseMonths : null), h.bars])}
+      {section(h.yardsticksTitle, pensionYardstickLines(coverage, h, (n) => money(locale, n), (d) => dateText(locale, d)))}
       {section(h.moneyTitle, [h.money(rate), ...(example ? [h.moneyExample(money(locale, example.nominal), example.year, money(locale, example.today))] : [])])}
       {section(
         h.netTitle,
