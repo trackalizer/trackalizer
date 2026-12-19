@@ -4,13 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser } from "../middleware.ts";
 import { claimDtos, importPensions, ownClaim, pensionsOverview } from "../pensions.ts";
+import { serverToday } from "./goals.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
 
 /** Pension entitlements (mounted at /budget/pensions): list, CSV import of the Digitale Rentenübersicht, entry by hand. */
 export const pensionRoutes = new Hono<AppEnv>()
   .use(requireUser)
-  .get("/", (c) => c.json(pensionsOverview(c.get("db"), c.get("user")!.id)))
+  .get("/", (c) => c.json(pensionsOverview(c.get("db"), c.get("user")!.id, serverToday())))
   .post("/import", zodValidator("json", pensionImportSchema), (c) => {
     const { csv, dryRun } = c.req.valid("json");
     const parsed = parsePensionCsv(csv);

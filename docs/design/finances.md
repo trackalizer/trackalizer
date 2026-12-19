@@ -389,7 +389,8 @@ are forecasts of the providers and never count towards net worth.
   when the CSV is there.
 - **ZIP**: the providers' own yearly statements as PDFs (named `<date>_<provider>_<reference>_<id>.pdf`),
   each in its own layout – more detail (contributions per tariff, fund holdings, disability
-  pension), but not read by Trackalizer. They belong in Paperless and could be linked later.
+  pension), but not read by Trackalizer. They belong in Paperless; each card lists them from there
+  (below).
 
 ### Data model
 
@@ -399,7 +400,8 @@ are forecasts of the providers and never count towards net worth.
   Pensionskasse, Pensionsfonds, support fund, direct promise, "betrieblich", supplementary
   pensions → occupational; the rest private; changeable by hand, an import keeps it), reference,
   start of pension and lump sum, end, kind of benefit (`Anspruch` · `Leistungsart`), `flags`
-  (JSON, from the newest import), optional `contractId`, notes, archived.
+  (JSON, from the newest import), optional `contractId`, notes, `paperlessQuery` (own Paperless
+  search, "" = from the reference), archived.
 - `pension_value` (claim, `asOf`, twelve value columns `<pension|lumpSum|capital><Guaranteed|Projected><Reached|Reachable>`
   and `currentCapital`, cents or null; a yearly pension in the export is stored per month).
   Unique per claim and `asOf`.
@@ -434,9 +436,24 @@ are forecasts of the providers and never count towards net worth.
   Archived ones behind a toggle. The statement form starts from the stored statement of the
   chosen date (saving replaces it, said in amber) or, for a new date, from the newest one (said
   below the date); the fields refill when the date moves to another source.
-- MCP `get_pensions` (claims with value sets and totals; provider and product texts marked as
-  third-party data); no write tool.
+- **Pension and today's costs** (`coverage` in `GET /api/budget/pensions`, `pensionCoverage`):
+  `fixedCosts` – the running contracts per month (`contractTotals`) without those linked to a
+  claim not archived (`contributions`: paying into a pension ends with it); `expenses` – the
+  average of the last 12 whole months that have expenses (`periodSummary`, transfers and neutral
+  categories left out, as the overview), null without any; `projectedToday` – the newest
+  projected reachable pensions, each discounted by `PENSION_INFLATION` (2 %) a year from today to
+  its start (`inTodaysMoney`). Web card below the tiles: guaranteed reachable, the projection in
+  today's money and the projection at the start as bars on one scale with marks for the fixed
+  costs (amber) and the expenses (red) and their shares; the note says what is left out, that the
+  pensions are gross (tax, health and care insurance still come off) and how today's money is
+  reckoned. Nothing is deducted by guesswork.
+- **Paperless documents** (web and app, shown when Paperless is set up): "Documents in Paperless"
+  on each card searches when opened (`GET /api/paperless/documents`, the 20 best hits by date, no stored links,
+  so new letters show up by themselves; the release tag applies as everywhere). The search
+  (`pensionPaperlessQuery`): the claim's `paperlessQuery`, else the reference as a phrase of its
+  parts or written together (`"77 123456 1" OR 771234561`); a German pension insurance number gets
+  its printed spacing (`"12 150385 D 123"`). Each hit opens in Paperless.
+- MCP `get_pensions` (claims with value sets, totals and `coverage`; provider and product texts
+  marked as third-party data); no write tool.
 - Android app: read only, see `web-ui.md`.
-- Later: insight "expected pension vs. today's fixed costs", Paperless documents linked by
-  reference.
 - Tests use invented rows; the shared test carries the export's header row.

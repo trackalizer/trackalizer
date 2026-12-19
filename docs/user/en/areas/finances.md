@@ -252,6 +252,17 @@ These are forecasts of the providers; they do not count towards the net worth.
 - **Contract:** when a contract has the same number as the entitlement's reference, the card offers
   **Link contract "…"**. Then the contribution per month stands next to the expected pension. The
   edit dialog lets you pick any contract.
+- **Pension and today's costs:** the card below the sums sets the expected pension against what
+  you spend today: the **fixed costs** of your running contracts (without the contributions of
+  contracts linked to a pension – they stop in retirement) and your **average expenses** of the
+  last 12 months with bookings. One bar per value, the two yardsticks as marks, with the share in
+  percent. The projection is for the year the pension starts; the row **Projection in today's
+  money** takes it back to today with 2 % inflation a year. All pensions are gross – tax and
+  health and care insurance still come off.
+- **Documents:** with Paperless connected, **Documents in Paperless** on each card lists the
+  matching letters, by date; a click opens them in Paperless. The search is for the
+  reference, with and without spaces. If that finds too little or too much, enter a search of
+  your own under **Paperless search** in the edit dialog, such as a tag.
 - **By hand:** **Add entitlement** for pensions not in the portal, and **Add statement** for a
   reference date (from an older letter, say). The form is filled in from the newest statement,
   and the note below the date names it. Pick a date that is already stored and it shows that
@@ -264,6 +275,6 @@ instead of hover), categories and accounts, the month's budgets (read only), the
 split, remember as a rule, add by hand), the net worth (enter values, add, edit), the contracts
 (read only): fixed costs per month and year with the breakdown by kind or category and the share of
 income, the contracts with their warnings, and for each its term, notice, price history and
-bookings, and the pensions (read only): the monthly pensions together and for each entitlement the
-newest statement, facts and history. Accounts, CSV import, budgets, categories, rules, contracts
+bookings, and the pensions (read only): the monthly pensions together, pension and today's costs,
+and for each entitlement the newest statement, facts, history and the documents in Paperless. Accounts, CSV import, budgets, categories, rules, contracts
 and suggestions, pensions and the portfolios are edited in the browser.

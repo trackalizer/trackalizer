@@ -264,6 +264,17 @@ sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
 - **Vertrag:** Trägt ein Vertrag dieselbe Vertragsnummer wie das Aktenzeichen des Anspruchs, bietet
   die Karte **Mit Vertrag „…“ verknüpfen** an. Danach steht der Beitrag im Monat neben der
   erwarteten Rente. Im Bearbeiten-Dialog lässt sich jeder Vertrag wählen.
+- **Rente und heutige Kosten:** Die Karte unter den Summen stellt die erwartete Rente neben das,
+  was du heute ausgibst: die **Fixkosten** deiner laufenden Verträge (ohne die Beiträge der
+  Verträge, die mit einer Rente verknüpft sind – sie fallen im Ruhestand weg) und deine
+  **Ø Ausgaben** der letzten 12 Monate mit Buchungen. Je Wert ein Balken, die beiden Maßstäbe als
+  Striche, dazu der Anteil in Prozent. Die Prognose gilt für das Jahr des Rentenbeginns; die Zeile
+  **Prognose in heutiger Kaufkraft** rechnet sie mit 2 % Inflation im Jahr auf heute zurück. Alle
+  Renten sind brutto – Steuer sowie Kranken- und Pflegeversicherung gehen noch ab.
+- **Dokumente:** Ist Paperless verbunden, zeigt **Dokumente in Paperless** auf jeder Karte die
+  passenden Schreiben, nach Datum; ein Klick öffnet sie in Paperless. Gesucht wird nach
+  dem Aktenzeichen, mit und ohne Leerzeichen. Findet das zu wenig oder zu viel, trag im
+  Bearbeiten-Dialog unter **Paperless-Suche** einen eigenen Suchbegriff ein, etwa ein Tag.
 - **Von Hand:** **Anspruch anlegen** für Vorsorge, die nicht im Portal steht, und **Stand
   eintragen** für einen Stichtag (etwa aus einem älteren Brief). Das Formular ist mit dem
   neuesten Stand vorbelegt, der Hinweis unter dem Stichtag nennt ihn. Wählst du einen Stichtag,
@@ -278,6 +289,7 @@ Buchungen (zuordnen, aufteilen, als Regel merken, von Hand hinzufügen), das Ver
 eintragen, anlegen, bearbeiten), die Verträge (nur lesen): Fixkosten pro Monat und Jahr mit
 der Aufschlüsselung nach Art oder Kategorie und dem Anteil am Einkommen, die Verträge mit ihren
 Hinweisen und je Vertrag Laufzeit, Kündigungsfrist, Preisverlauf und Buchungen, und die Renten
-(nur lesen): Monatsrenten zusammen und je Anspruch der neueste Stand, Merkmale und Verlauf.
+(nur lesen): Monatsrenten zusammen, Rente und heutige Kosten und je Anspruch der neueste Stand,
+Merkmale, Verlauf und die Dokumente in Paperless.
 Konten, CSV-Import, Budgets, Kategorien, Regeln, Verträge und Vorschläge, Renten sowie die Depots
 bearbeitest du im Browser.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPensionStale, parsePensionCsv, pensionTotals, pillarOf, referenceKey, type PensionValueDto } from "./pensions.ts";
+import { inTodaysMoney, isPensionStale, parsePensionCsv, pensionPaperlessQuery, pensionTotals, pillarOf, projectedInTodaysMoney, referenceKey, type PensionValueDto } from "./pensions.ts";
 
 // The header of the portal's export; the rows are invented
 const HEADER = [
@@ -144,5 +144,24 @@ describe("pensions", () => {
     expect(totals.pension.guaranteedReached).toBe(150);
     expect(totals.pension.projectedReachable).toBe(0);
     expect(totals.lumpSum.projectedReachable).toBe(5000);
+  });
+
+  it("brings future pensions back to today's money", () => {
+    expect(inTodaysMoney(10_000, "2026-01-01", "2026-01-01")).toBe(10_000);
+    expect(inTodaysMoney(10_000, "2026-01-01", null)).toBe(10_000);
+    // 2 % a year over ten years: 1 / 1.02^10
+    expect(inTodaysMoney(10_000, "2026-01-01", "2036-01-01")).toBe(Math.round(10_000 / 1.02 ** (3652 / 365.25)));
+    const claim = (pensionStart: string | null, projected: number | null, archived = false) => ({ archived, pensionStart, values: [{ pensionProjectedReachable: projected } as PensionValueDto] });
+    expect(projectedInTodaysMoney([claim(null, 100), claim("2026-01-01", null), claim(null, 1000, true)], "2026-01-01")).toBe(100);
+  });
+
+  it("searches Paperless for the reference as letters print it", () => {
+    const q = (reference: string, paperlessQuery = "") => pensionPaperlessQuery({ reference, paperlessQuery });
+    expect(q("12150385D123")).toBe('"12 150385 D 123" OR 12150385D123');
+    expect(q("12 150385 D 123")).toBe('"12 150385 D 123" OR 12150385D123');
+    expect(q("77-123456-1")).toBe('"77 123456 1" OR 771234561');
+    expect(q("BD47110815")).toBe("BD47110815");
+    expect(q("")).toBe("");
+    expect(q("77-123456-1", " tag:rente ")).toBe("tag:rente");
   });
 });

@@ -52,6 +52,7 @@ import type {
   InventoryItemInput,
   InventoryTaskDoneInput,
   InventoryTaskInput,
+  PaperlessDocumentsDto,
   PaperlessSettingsDto,
   VehicleDto,
   VehicleReminderDoneInput,
@@ -309,6 +310,7 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     inventoryTaskDone: (id: string, taskId: string, input: InventoryTaskDoneInput) =>
       request<InventoryDetailDto>(`/inventory/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/done?today=${today()}`, json("POST", input)),
     paperlessSettings: () => request<PaperlessSettingsDto>("/paperless/settings"),
+    paperlessDocuments: (q: string, limit = 20) => request<PaperlessDocumentsDto>(`/paperless/documents?${new URLSearchParams({ q, limit: String(limit), contentChars: "0" })}`),
     setFoodPackage: (id: string, packageAmount: number | null) => request<FoodDto>(`/foods/${encodeURIComponent(id)}/package`, json("PUT", { packageAmount })),
     calendars: () => request<CalendarDto[]>(`/calendar/calendars?timeZone=${encodeURIComponent(timeZone())}`),
     occurrences: (from: string, to: string) =>

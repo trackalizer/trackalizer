@@ -1,0 +1,1 @@
+ALTER TABLE `pension_claim` ADD `paperless_query` text DEFAULT '' NOT NULL;

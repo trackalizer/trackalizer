@@ -8,8 +8,11 @@ import {
   isPensionStale,
   moneyInputValue,
   parseMoney,
+  PENSION_INFLATION,
   pensionKey,
+  pensionPaperlessQuery,
   type PensionClaimDto,
+  type PensionCoverageDto,
   type PensionImportDto,
   type PensionKind,
   type PensionPillar,
@@ -28,6 +31,7 @@ import { today } from "../lib/nutrition.ts";
 import { BUDGET, Frame } from "./BudgetPage.tsx";
 
 const PENSIONS = [...BUDGET, "pensions"] as const;
+const PAPERLESS_SETTINGS = ["paperless", "settings"] as const;
 const money = (locale: string, cents: number) => formatMoney(cents, "EUR", locale);
 const dateText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale);
 const monthText = (locale: string, day: string) => dayDate(day).toLocaleDateString(locale, { month: "long", year: "numeric" });
@@ -49,6 +53,8 @@ export function BudgetPensionsPage() {
   const removeValues = useMutation({ mutationFn: ({ id, valueId }: { id: string; valueId: string }) => api.deletePensionValues(id, valueId), onSuccess: refresh });
   const link = useMutation({ mutationFn: ({ claim, contractId }: { claim: PensionClaimDto; contractId: string }) => api.savePensionClaim(claim.id, { ...claimInput(claim), contractId }), onSuccess: refresh });
 
+  const paperless = useQuery({ queryKey: PAPERLESS_SETTINGS, queryFn: api.paperlessSettings });
+  const paperlessUrl = paperless.data?.url && paperless.data.hasToken ? paperless.data.url : null;
   const claims = data?.claims ?? [];
   const visible = claims.filter((c) => showArchived || !c.archived);
   const archived = claims.filter((c) => c.archived).length;
@@ -137,6 +143,7 @@ export function BudgetPensionsPage() {
             </ul>
           </details>
         )}
+        {paperlessUrl && pensionPaperlessQuery(c) && <Documents claim={c} url={paperlessUrl} />}
         {c.values.length > 0 && <History claim={c} onEdit={(v) => setValuing({ claim: c, asOf: v.asOf })} onDelete={async (v) => (await confirm(p.confirmDeleteValues)) && removeValues.mutate({ id: c.id, valueId: v.id })} />}
         <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => setValuing({ claim: c })}>
@@ -174,6 +181,7 @@ export function BudgetPensionsPage() {
           </p>
         </section>
       )}
+      {totals && data?.coverage && claims.some((c) => !c.archived && c.values.length) && <Coverage coverage={data.coverage} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} />}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-stone-500">{p.hint}</p>
         <button className="btn-secondary" onClick={() => setImporting(true)}>
@@ -232,8 +240,110 @@ const claimInput = (c: PensionClaimDto) => ({
   benefit: c.benefit,
   contractId: c.contract?.id ?? null,
   notes: c.notes,
+  paperlessQuery: c.paperlessQuery,
   archived: c.archived,
 });
+
+/**
+ * The expected pension against today's costs: per value a bar on one scale with marks for the
+ * fixed costs (without contributions to the pension contracts) and the average expenses.
+ */
+function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCoverageDto; guaranteed: number; projected: number }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const { fixedCosts, expenses } = coverage;
+  const rows = [
+    { key: "guaranteed", label: p.levels.guaranteedReachable, value: guaranteed, strong: true },
+    { key: "today", label: p.coverageProjectedToday, value: coverage.projectedToday, strong: true },
+    { key: "projected", label: p.coverageProjectedNominal, value: projected, strong: false },
+  ].filter((r) => r.value > 0);
+  const max = Math.max(1, fixedCosts, expenses ?? 0, ...rows.map((r) => r.value));
+  const pct = (n: number) => `${(n / max) * 100}%`;
+  const share = (value: number, of: number) => (of > 0 ? (value / of).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 }) : "–");
+  const marks = [
+    { value: fixedCosts, label: p.coverageFixed, className: "border-amber-500" },
+    ...(expenses !== null ? [{ value: expenses, label: p.coverageExpenses, className: "border-red-500" }] : []),
+  ].filter((m) => m.value > 0);
+  return (
+    <section className="card space-y-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="mr-auto font-semibold">{p.coverageTitle}</h2>
+        {marks.map((m) => (
+          <span key={m.label} className="inline-flex items-center gap-1.5 text-xs text-stone-500">
+            <span className={`h-3 border-l-2 ${m.className}`} />
+            {m.label} <span className="font-medium text-stone-700 tabular-nums dark:text-stone-300">{money(locale, m.value)}</span>
+          </span>
+        ))}
+      </div>
+      <div className="space-y-2">
+        {rows.map((r) => (
+          <div key={r.key} className="grid grid-cols-[minmax(0,11rem)_1fr] items-center gap-x-3 gap-y-0.5 sm:grid-cols-[13rem_1fr_9rem]">
+            <p className="text-sm">
+              <span className="block truncate text-xs text-stone-500">{r.label}</span>
+              <span className={`tabular-nums ${r.strong ? "font-semibold" : ""}`}>{money(locale, r.value)}</span>
+            </p>
+            <div className="relative h-4 rounded bg-stone-100 dark:bg-stone-800">
+              <div className={`absolute inset-y-0 left-0 rounded ${r.strong ? "bg-brand-600" : "bg-brand-600/30"}`} style={{ width: pct(r.value) }} />
+              {marks.map((m) => (
+                <div key={m.label} className={`absolute -inset-y-1 border-l-2 ${m.className}`} style={{ left: pct(m.value) }} title={`${m.label} ${money(locale, m.value)}`} />
+              ))}
+            </div>
+            <p className="col-span-2 text-xs text-stone-500 tabular-nums sm:col-span-1 sm:text-right">
+              {[fixedCosts > 0 ? p.coverageOfFixed(share(r.value, fixedCosts)) : "", expenses ? p.coverageOfExpenses(share(r.value, expenses)) : ""].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-stone-500">
+        {[
+          coverage.contributions > 0 ? p.coverageContributions(money(locale, coverage.contributions)) : "",
+          expenses !== null ? p.coverageExpenseMonths(coverage.expenseMonths) : p.coverageNoExpenses,
+          p.coverageHint((PENSION_INFLATION * 100).toLocaleString(locale)),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </p>
+    </section>
+  );
+}
+
+/** The claim's letters in Paperless, searched when opened (by the query entered or the reference); each opens in Paperless. */
+function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const [open, setOpen] = useState(false);
+  const query = pensionPaperlessQuery(claim);
+  const docs = useQuery({ queryKey: ["paperless", "documents", "pension", query], queryFn: () => api.paperlessDocuments({ q: query, limit: 20, contentChars: 0 }), enabled: open, staleTime: 5 * 60_000 });
+  return (
+    <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-stone-500">{p.documents}</summary>
+      <div className="mt-1 space-y-1">
+        {docs.isPending ? (
+          <p className="text-stone-500">{t.common.loading}</p>
+        ) : docs.error ? (
+          <p className="text-red-600">{errorText(t, docs.error)}</p>
+        ) : !docs.data.documents.length ? (
+          <p className="text-stone-500">{p.documentsNone(query)}</p>
+        ) : (
+          <>
+            <ul className="space-y-0.5">
+              {[...docs.data.documents].sort((a, b) => b.created.localeCompare(a.created)).map((d) => (
+                <li key={d.id} className="flex items-center gap-2">
+                  <Icon name="description" className="size-4 shrink-0 text-stone-400" />
+                  <a href={`${url}/documents/${d.id}/details`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={p.openInPaperless}>
+                    {d.title || `#${d.id}`}
+                  </a>
+                  <span className="shrink-0 text-xs text-stone-500 tabular-nums">{dateText(locale, d.created.slice(0, 10))}</span>
+                </li>
+              ))}
+            </ul>
+            {docs.data.count > docs.data.documents.length && <p className="text-xs text-stone-500">{p.documentsMore(docs.data.documents.length, docs.data.count)}</p>}
+          </>
+        )}
+      </div>
+    </details>
+  );
+}
 
 /**
  * The value sets, newest first, with bars of the reachable monthly pension once there are two. A set
@@ -299,7 +409,7 @@ function ClaimForm({ claim, onDone }: { claim: PensionClaimDto | null; onDone: (
   const [form, setForm] = useState(
     claim
       ? claimInput(claim)
-      : { provider: "", product: "", productType: "", pillar: "statutory" as PensionPillar, reference: "", pensionStart: null as string | null, lumpSumStart: null as string | null, pensionEnd: null as string | null, benefit: "", contractId: null as string | null, notes: "", archived: false },
+      : { provider: "", product: "", productType: "", pillar: "statutory" as PensionPillar, reference: "", pensionStart: null as string | null, lumpSumStart: null as string | null, pensionEnd: null as string | null, benefit: "", contractId: null as string | null, notes: "", paperlessQuery: "", archived: false },
   );
   const save = useMutation({
     mutationFn: () => api.savePensionClaim(claim?.id ?? null, form),
@@ -356,6 +466,11 @@ function ClaimForm({ claim, onDone }: { claim: PensionClaimDto | null; onDone: (
       <div>
         <label className="label" htmlFor="pc-notes">{p.notes}</label>
         <textarea id="pc-notes" className="input" rows={2} maxLength={1000} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+      </div>
+      <div>
+        <label className="label" htmlFor="pc-paperless">{p.paperlessQuery}</label>
+        <input id="pc-paperless" className="input" maxLength={200} value={form.paperlessQuery} placeholder={pensionPaperlessQuery({ paperlessQuery: "", reference: form.reference })} onChange={(e) => setForm({ ...form, paperlessQuery: e.target.value })} />
+        <p className="mt-1 text-xs text-stone-500">{p.paperlessQueryHint}</p>
       </div>
       {claim && (
         <label className="flex items-center gap-2 text-sm">

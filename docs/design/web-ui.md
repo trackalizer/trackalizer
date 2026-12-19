@@ -134,7 +134,9 @@
   of the pension) with the newest statement (monthly values, lump sum and capital value, current
   capital, reference date in amber when older than 15 months), the linked contract with its monthly
   contribution, notes, and behind toggles the facts and the statements (bars, capital-only ones
-  pale). CSV import, entry and editing stay on the web.
+  pale), and – with Paperless set up – the documents (searched when opened, each opens in the
+  browser). Below the sums the card "pension and today's costs" as on the web. CSV import, entry
+  and editing stay on the web.
 - **Reminders as local notifications** (`expo-notifications`, `lib/reminders.tsx`): the app asks
   `GET /api/calendar/reminders` for the next 30 days and schedules them on the phone (channel
   "Calendar reminders", up to 100) – no push service. Rescheduled on start, on coming to the

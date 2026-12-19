@@ -546,6 +546,8 @@ export const pensionClaim = sqliteTable(
     flags: text({ mode: "json" }).$type<Record<string, boolean | null>>(),
     contractId: text().references(() => contract.id, { onDelete: "set null" }),
     notes: text().notNull().default(""),
+    /** Paperless full-text search for the claim's letters; "" = built from the reference. */
+    paperlessQuery: text().notNull().default(""),
     archived: integer({ mode: "boolean" }).notNull().default(false),
     createdAt: timestamp(),
   },

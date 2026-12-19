@@ -1,8 +1,13 @@
 import { contract, pensionClaim, pensionValue, type Db } from "@trackalizer/db";
 import {
+  contractTotals,
+  monthEnd,
   PENSION_PILLARS,
   PENSION_VALUE_KEYS,
   pensionTotals,
+  projectedInTodaysMoney,
+  shiftMonth,
+  type PensionCoverageDto,
   referenceKey,
   type PensionClaimDto,
   type PensionCsvRow,
@@ -12,6 +17,8 @@ import {
   type PensionValueDto,
 } from "@trackalizer/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { contractDtos } from "./contracts.ts";
+import { periodSummary } from "./routes/budget.ts";
 
 type ClaimRow = typeof pensionClaim.$inferSelect;
 type ValueRow = typeof pensionValue.$inferSelect;
@@ -63,6 +70,7 @@ export function claimDtos(db: Db, me: string, rows?: ClaimRow[]): PensionClaimDt
         contract: linked ? { id: linked.id, name: linked.name, monthly: linked.interval > 0 ? Math.round(linked.amount / linked.interval) : null } : null,
         suggestedContract: suggested ? { id: suggested.id, name: suggested.name } : null,
         notes: c.notes,
+        paperlessQuery: c.paperlessQuery,
         archived: c.archived,
         values: values.filter((v) => v.claimId === c.id).map(valueDto),
       };
@@ -70,9 +78,39 @@ export function claimDtos(db: Db, me: string, rows?: ClaimRow[]): PensionClaimDt
     .sort((a, b) => order(a.pillar) - order(b.pillar) || a.provider.localeCompare(b.provider) || a.product.localeCompare(b.product));
 }
 
-export function pensionsOverview(db: Db, me: string): PensionsDto {
+/** Months averaged for the expenses the pensions are set against. */
+const EXPENSE_MONTHS = 12;
+
+/**
+ * The expected pension against today's costs: running contracts per month without the ones linked
+ * to a claim (paying into it ends with the pension), the average expenses of the last whole months
+ * that have bookings, and the projected pensions in today's money.
+ */
+export function pensionCoverage(db: Db, me: string, claims: PensionClaimDto[], today: string): PensionCoverageDto {
+  const linked = new Set(claims.flatMap((c) => (!c.archived && c.contract ? [c.contract.id] : [])));
+  const contracts = contractDtos(db, me, today);
+  const all = contractTotals(contracts, today).monthly;
+  const fixedCosts = contractTotals(
+    contracts.filter((c) => !linked.has(c.id)),
+    today,
+  ).monthly;
+  const month = today.slice(0, 7);
+  const spent = Array.from({ length: EXPENSE_MONTHS }, (_, i) => {
+    const m = shiftMonth(month, -1 - i);
+    return -periodSummary(db, me, `${m}-01`, monthEnd(m)).expenses;
+  }).filter((e) => e > 0);
+  return {
+    fixedCosts,
+    contributions: all - fixedCosts,
+    expenses: spent.length ? Math.round(spent.reduce((a, e) => a + e, 0) / spent.length) : null,
+    expenseMonths: spent.length,
+    projectedToday: projectedInTodaysMoney(claims, today),
+  };
+}
+
+export function pensionsOverview(db: Db, me: string, today: string): PensionsDto {
   const claims = claimDtos(db, me);
-  return { claims, totals: pensionTotals(claims) };
+  return { claims, totals: pensionTotals(claims), coverage: pensionCoverage(db, me, claims, today) };
 }
 
 /** The claim an export row belongs to: by its reference, or by provider and product without one. */

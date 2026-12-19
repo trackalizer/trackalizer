@@ -1,10 +1,12 @@
-import { isPensionStale, PENSION_FLAGS, PENSION_LEVELS, PENSION_PILLARS, pensionKey, type PensionClaimDto, type PensionValueDto } from "@trackalizer/shared";
+import { useQuery } from "@tanstack/react-query";
+import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, PENSION_LEVELS, PENSION_PILLARS, pensionKey, pensionPaperlessQuery, type PensionClaimDto, type PensionCoverageDto, type PensionValueDto } from "@trackalizer/shared";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { money } from "../components/budget/categories.ts";
 import { dayText } from "../components/budget/contracts.tsx";
 import { usePensions } from "../components/budget/pensions.ts";
+import { PAPERLESS_SETTINGS_QUERY, paperlessLink } from "../components/inventory/format.ts";
 import { Card, ErrorText, Icon, Muted } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { today } from "../lib/format.ts";
@@ -25,9 +27,11 @@ export default function PensionsScreen() {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const c = useTheme();
-  const { serverUrl } = useSession();
+  const { serverUrl, api } = useSession();
   const pensions = usePensions();
-  const [open, setOpen] = useState<Record<string, "flags" | "history" | undefined>>({});
+  const paperless = useQuery({ queryKey: PAPERLESS_SETTINGS_QUERY, queryFn: api.paperlessSettings, staleTime: 10 * 60_000 });
+  const paperlessUrl = paperless.data?.url && paperless.data.hasToken ? paperless.data.url : null;
+  const [open, setOpen] = useState<Record<string, "flags" | "history" | "documents" | undefined>>({});
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
@@ -38,7 +42,7 @@ export default function PensionsScreen() {
   const claims = (pensions.data?.claims ?? []).filter((x) => !x.archived);
   const ordered = PENSION_PILLARS.flatMap((pillar) => claims.filter((x) => x.pillar === pillar));
   const totals = pensions.data?.totals;
-  const toggle = (id: string, what: "flags" | "history") => setOpen({ ...open, [id]: open[id] === what ? undefined : what });
+  const toggle = (id: string, what: "flags" | "history" | "documents") => setOpen({ ...open, [id]: open[id] === what ? undefined : what });
 
   const history = (x: PensionClaimDto) => {
     const capitalOnly = (v: PensionValueDto) => reachable(v) === null && v.currentCapital !== null;
@@ -155,6 +159,12 @@ export default function PensionsScreen() {
               <Muted style={{ fontSize: 13 }}>{p.flagsTitle}</Muted>
             </Pressable>
           )}
+          {paperlessUrl && !!pensionPaperlessQuery(x) && (
+            <Pressable onPress={() => toggle(x.id, "documents")} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4 }}>
+              <Icon name={open[x.id] === "documents" ? "expand-less" : "expand-more"} size={18} color={c.muted} />
+              <Muted style={{ fontSize: 13 }}>{p.documents}</Muted>
+            </Pressable>
+          )}
           {x.values.length > 0 && (
             <Pressable onPress={() => toggle(x.id, "history")} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 4 }}>
               <Icon name={open[x.id] === "history" ? "expand-less" : "expand-more"} size={18} color={c.muted} />
@@ -170,6 +180,7 @@ export default function PensionsScreen() {
             </View>
           ))}
         {open[x.id] === "history" && history(x)}
+        {open[x.id] === "documents" && paperlessUrl && <Documents claim={x} url={paperlessUrl} />}
       </Card>
     );
   };
@@ -199,6 +210,7 @@ export default function PensionsScreen() {
               <Text style={{ color: c.text, fontWeight: "600" }}>{p.totalsTitle}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{PENSION_LEVELS.map((l) => tile(p.levels[l], totals.pension[l]))}</View>
               <Muted style={{ fontSize: 12 }}>{p.totalsHint}</Muted>
+              {pensions.data?.coverage && <Coverage coverage={pensions.data.coverage} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} />}
             </>
           )}
           {ordered.map(card)}
@@ -210,5 +222,87 @@ export default function PensionsScreen() {
         <Text style={{ color: c.brand, flexShrink: 1 }}>{p.manageInBrowser}</Text>
       </Pressable>
     </ScrollView>
+  );
+}
+
+/** The expected pension against today's costs: a bar per value on one scale, marks for fixed costs and average expenses – as on the web. */
+function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCoverageDto; guaranteed: number; projected: number }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const c = useTheme();
+  const { fixedCosts, expenses } = coverage;
+  const rows = [
+    { key: "guaranteed", label: p.levels.guaranteedReachable, value: guaranteed, strong: true },
+    { key: "today", label: p.coverageProjectedToday, value: coverage.projectedToday, strong: true },
+    { key: "projected", label: p.coverageProjectedNominal, value: projected, strong: false },
+  ].filter((r) => r.value > 0);
+  if (!rows.length) return null;
+  const max = Math.max(1, fixedCosts, expenses ?? 0, ...rows.map((r) => r.value));
+  const pct = (n: number) => `${(n / max) * 100}%` as const;
+  const share = (value: number, of: number) => (value / of).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+  const marks = [{ value: fixedCosts, label: p.coverageFixed, color: c.warn }, ...(expenses !== null ? [{ value: expenses, label: p.coverageExpenses, color: c.danger }] : [])].filter((m) => m.value > 0);
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text style={{ color: c.text, fontWeight: "600" }}>{p.coverageTitle}</Text>
+      {marks.map((m) => (
+        <View key={m.label} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ width: 3, height: 12, backgroundColor: m.color }} />
+          <Muted style={{ fontSize: 12, flex: 1 }}>{m.label}</Muted>
+          <Text style={{ color: c.text, fontSize: 13, fontWeight: "500" }}>{money(locale, m.value)}</Text>
+        </View>
+      ))}
+      {rows.map((r) => (
+        <View key={r.key} style={{ gap: 3 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+            <Muted style={{ fontSize: 12, flexShrink: 1 }}>{r.label}</Muted>
+            <Text style={{ color: c.text, fontWeight: r.strong ? "600" : "400" }}>{money(locale, r.value)}</Text>
+          </View>
+          <View style={{ height: 12, borderRadius: 4, backgroundColor: c.border }}>
+            <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: pct(r.value), borderRadius: 4, backgroundColor: c.brand, opacity: r.strong ? 1 : 0.35 }} />
+            {marks.map((m) => (
+              <View key={m.label} style={{ position: "absolute", top: -3, bottom: -3, left: pct(m.value), width: 2, backgroundColor: m.color }} />
+            ))}
+          </View>
+          <Muted style={{ fontSize: 11 }}>
+            {[fixedCosts > 0 ? p.coverageOfFixed(share(r.value, fixedCosts)) : "", expenses ? p.coverageOfExpenses(share(r.value, expenses)) : ""].filter(Boolean).join(" · ")}
+          </Muted>
+        </View>
+      ))}
+      <Muted style={{ fontSize: 11 }}>
+        {[
+          coverage.contributions > 0 ? p.coverageContributions(money(locale, coverage.contributions)) : "",
+          expenses !== null ? p.coverageExpenseMonths(coverage.expenseMonths) : p.coverageNoExpenses,
+          p.coverageHint((PENSION_INFLATION * 100).toLocaleString(locale)),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </Muted>
+    </Card>
+  );
+}
+
+/** The claim's letters in Paperless (searched by the query entered or the reference); each opens in the browser. */
+function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const c = useTheme();
+  const { api } = useSession();
+  const query = pensionPaperlessQuery(claim);
+  const docs = useQuery({ queryKey: ["paperless", "documents", "pension", query], queryFn: () => api.paperlessDocuments(query), staleTime: 5 * 60_000 });
+  if (docs.isPending) return <ActivityIndicator color={c.brand} />;
+  if (docs.error) return <ErrorText>{errorText(t, docs.error)}</ErrorText>;
+  if (!docs.data.documents.length) return <Muted style={{ fontSize: 13 }}>{p.documentsNone(query)}</Muted>;
+  return (
+    <View style={{ gap: 2 }}>
+      {[...docs.data.documents].sort((a, b) => b.created.localeCompare(a.created)).map((d) => (
+        <Pressable key={d.id} onPress={() => void Linking.openURL(paperlessLink(url, d.id))} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 5 }, pressed && { opacity: 0.5 }]}>
+          <Icon name="description" size={16} color={c.muted} />
+          <Text style={{ color: c.text, flex: 1, fontSize: 13 }} numberOfLines={1}>{d.title || `#${d.id}`}</Text>
+          <Muted style={{ fontSize: 12 }}>{dayText(locale, d.created.slice(0, 10))}</Muted>
+          <Icon name="open-in-new" size={14} color={c.muted} />
+        </Pressable>
+      ))}
+      {docs.data.count > docs.data.documents.length && <Muted style={{ fontSize: 12 }}>{p.documentsMore(docs.data.documents.length, docs.data.count)}</Muted>}
+    </View>
   );
 }

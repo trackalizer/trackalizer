@@ -142,6 +142,36 @@ function evaluate(b: BudgetBookingDto, neutral: Set<string>, everyday: Set<strin
   return { counted, net: counted.reduce((a, p) => a + p.amount, 0), invested, transfer: parts.some((p) => p.transfer) };
 }
 
+/** Income, expenses (negative), money moved into investments and the sums per category of a period (transfers and neutral categories left out). */
+export function periodSummary(db: Db, me: string, from: string, to: string): BudgetPeriodDto {
+  const accounts = ownAccounts(db, me);
+  const ids = accounts.map((a) => a.id);
+  const out: BudgetPeriodDto = { from, to, income: 0, expenses: 0, invested: 0, categories: [] };
+  if (!ids.length) return out;
+  const rows = db
+    .select()
+    .from(budgetBooking)
+    .where(and(inArray(budgetBooking.accountId, ids), between(budgetBooking.date, from, to)))
+    .all();
+  const neutral = neutralCategories(db);
+  const everyday = new Set(accounts.filter((a) => EVERYDAY_ACCOUNT_KINDS.includes(a.kind as BudgetAccountKind)).map((a) => a.id));
+  const sums = new Map<string | null, { amount: number; count: number }>();
+  for (const b of bookingDtos(db, rows)) {
+    const e = evaluate(b, neutral, everyday);
+    if (e.net > 0) out.income += e.net;
+    else out.expenses += e.net;
+    out.invested += e.invested;
+    for (const part of e.counted) {
+      const s = sums.get(part.categoryId) ?? { amount: 0, count: 0 };
+      s.amount += part.amount;
+      s.count++;
+      sums.set(part.categoryId, s);
+    }
+  }
+  out.categories = [...sums].map(([categoryId, s]) => ({ categoryId, ...s })).sort((a, b) => a.amount - b.amount);
+  return out;
+}
+
 export const categoryExists = (db: Db, id: string | null | undefined) => !id || !!db.select({ id: budgetCategory.id }).from(budgetCategory).where(eq(budgetCategory.id, id)).get();
 
 function bookingDtos(db: Db, rows: BookingRow[]): BudgetBookingDto[] {
@@ -914,35 +944,8 @@ export const budgetRoutes = new Hono<AppEnv>()
   })
   // Sums of a month, quarter or calendar year (money flow)
   .get("/period", zodValidator("query", budgetPeriodQuerySchema), (c) => {
-    const db = c.get("db");
-    const q = c.req.valid("query");
-    const [from, to] = periodDays(q);
-    const accounts = ownAccounts(db, c.get("user")!.id);
-    const ids = accounts.map((a) => a.id);
-    const out: BudgetPeriodDto = { from, to, income: 0, expenses: 0, invested: 0, categories: [] };
-    if (!ids.length) return c.json(out);
-    const rows = db
-      .select()
-      .from(budgetBooking)
-      .where(and(inArray(budgetBooking.accountId, ids), between(budgetBooking.date, from, to)))
-      .all();
-    const neutral = neutralCategories(db);
-    const everyday = new Set(accounts.filter((a) => EVERYDAY_ACCOUNT_KINDS.includes(a.kind as BudgetAccountKind)).map((a) => a.id));
-    const sums = new Map<string | null, { amount: number; count: number }>();
-    for (const b of bookingDtos(db, rows)) {
-      const e = evaluate(b, neutral, everyday);
-      if (e.net > 0) out.income += e.net;
-      else out.expenses += e.net;
-      out.invested += e.invested;
-      for (const part of e.counted) {
-        const s = sums.get(part.categoryId) ?? { amount: 0, count: 0 };
-        s.amount += part.amount;
-        s.count++;
-        sums.set(part.categoryId, s);
-      }
-    }
-    out.categories = [...sums].map(([categoryId, s]) => ({ categoryId, ...s })).sort((a, b) => a.amount - b.amount);
-    return c.json(out);
+    const [from, to] = periodDays(c.req.valid("query"));
+    return c.json(periodSummary(c.get("db"), c.get("user")!.id, from, to));
   })
   // Month overview
   .get("/month", zodValidator("query", budgetMonthQuerySchema), (c) => {

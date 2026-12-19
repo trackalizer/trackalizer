@@ -199,6 +199,8 @@ export const pensionClaimInputSchema = z.object({
   benefit: z.string().trim().max(300).default(""),
   contractId: z.string().min(1).nullable().default(null),
   notes: z.string().trim().max(1000).default(""),
+  /** Paperless full-text search for the claim's letters; "" = built from the reference. */
+  paperlessQuery: z.string().trim().max(200).default(""),
   archived: z.boolean().default(false),
 });
 export type PensionClaimInput = z.input<typeof pensionClaimInputSchema>;
@@ -230,15 +232,31 @@ export interface PensionClaimDto {
   /** A contract whose number equals the reference, while none is linked. */
   suggestedContract: { id: string; name: string } | null;
   notes: string;
+  /** The Paperless search as entered ("" = the default from the reference, `pensionPaperlessQuery`). */
+  paperlessQuery: string;
   archived: boolean;
   /** Newest first. */
   values: PensionValueDto[];
+}
+
+/** The expected pension against today's costs (all monthly cents). */
+export interface PensionCoverageDto {
+  /** Running contracts per month without those linked to a claim (their contributions end with the pension). */
+  fixedCosts: number;
+  /** The contributions left out above. */
+  contributions: number;
+  /** Average expenses per month of the last whole months with bookings (up to 12); null without any. */
+  expenses: number | null;
+  expenseMonths: number;
+  /** The projected reachable pensions in today's money (`PENSION_INFLATION` a year until each start). */
+  projectedToday: number;
 }
 
 export interface PensionsDto {
   claims: PensionClaimDto[];
   /** Sums over the claims not archived, each with its newest values: monthly pensions and lump sums per level. */
   totals: { pension: Record<PensionLevel, number>; lumpSum: Record<PensionLevel, number> };
+  coverage: PensionCoverageDto;
 }
 
 export interface PensionImportDto {
@@ -260,4 +278,37 @@ export function pensionTotals(claims: Pick<PensionClaimDto, "archived" | "values
     }
   }
   return totals;
+}
+
+/** Inflation assumed to bring projected pensions back to today's money. */
+export const PENSION_INFLATION = 0.02;
+
+/** A future amount in today's money: discounted by `PENSION_INFLATION` a year from today to the day it is paid from. */
+export function inTodaysMoney(cents: number, today: string, from: string | null): number {
+  if (!from || from <= today) return cents;
+  const years = (Date.parse(`${from}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / (365.25 * 86_400_000);
+  return Math.round(cents / (1 + PENSION_INFLATION) ** years);
+}
+
+/** The projected reachable monthly pensions of the claims not archived, each in today's money until its start. */
+export function projectedInTodaysMoney(claims: Pick<PensionClaimDto, "archived" | "values" | "pensionStart">[], today: string): number {
+  return claims.reduce((sum, c) => {
+    const v = c.archived ? null : (c.values[0]?.pensionProjectedReachable ?? null);
+    return v === null ? sum : sum + inTodaysMoney(v, today, c.pensionStart);
+  }, 0);
+}
+
+/**
+ * Paperless full-text search for a claim's letters: the query entered, else the reference as a
+ * phrase of its parts (letters print "77-123456-1" or "12 150385 D 123") or written together.
+ * A German pension insurance number (`12 345678 A 123`) gets its usual spacing.
+ */
+export function pensionPaperlessQuery(claim: Pick<PensionClaimDto, "paperlessQuery" | "reference">): string {
+  if (claim.paperlessQuery.trim()) return claim.paperlessQuery.trim();
+  const compact = referenceKey(claim.reference);
+  if (!compact) return "";
+  const drv = /^(\d{2})(\d{6})([A-Z])(\d{3})$/.exec(compact);
+  const parts = drv ? drv.slice(1) : (claim.reference.match(/[0-9A-Za-z]+/g) ?? []);
+  const phrase = parts.join(" ");
+  return parts.length > 1 ? `"${phrase}" OR ${compact}` : compact;
 }

@@ -96,6 +96,23 @@ describe("pensions", () => {
     expect((await other("PUT", `/api/budget/pensions/${id}`, { ...fields, contractId: created.id })).status).toBe(404);
   });
 
+  it("sets the pension against today's fixed costs without the linked contributions", async () => {
+    const pension = await json<ContractDto>(send("POST", "/api/budget/contracts", { name: "Rentenversicherung", kind: "insurance", amount: 12000, interval: 3, contractNumber: "12345678-9" }));
+    await send("POST", "/api/budget/contracts", { name: "Miete", kind: "housing", amount: 90000 });
+    await send("POST", "/api/budget/pensions/import", { csv: csv(statutory("01.06.2026", "500,00"), priv("01.04.2026")), dryRun: false });
+    let data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
+    expect(data.coverage).toMatchObject({ fixedCosts: 94000, contributions: 0, expenses: null, expenseMonths: 0 });
+    // Paid into until the start: today's money is below the nominal projection
+    expect(data.coverage.projectedToday).toBeGreaterThan(0);
+    expect(data.coverage.projectedToday).toBeLessThan(data.totals.pension.projectedReachable);
+
+    const { id, values: _, contract: __, suggestedContract: ___, flags: ____, ...fields } = data.claims.find((c) => c.pillar === "private")!;
+    const saved = await json<PensionClaimDto>(send("PUT", `/api/budget/pensions/${id}`, { ...fields, contractId: pension.id, paperlessQuery: "tag:rente" }));
+    expect(saved.paperlessQuery).toBe("tag:rente");
+    data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
+    expect(data.coverage).toMatchObject({ fixedCosts: 90000, contributions: 4000 });
+  });
+
   it("keeps a claim entered by hand with value sets per date", async () => {
     const created = await send("POST", "/api/budget/pensions", { provider: "Versorgungswerk Muster", pillar: "statutory", pensionStart: "2059-01-01" });
     expect(created.status).toBe(201);
