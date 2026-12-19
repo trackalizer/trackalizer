@@ -219,7 +219,12 @@ export function BudgetContractsPage() {
             {s.cancellation.deadline ? k.cancelBy(dateText(locale, s.cancellation.cancelBy), dateText(locale, s.cancellation.endsAt)) : k.cancelAnytime(dateText(locale, s.cancellation.endsAt))}
           </p>
         )}
-        {c.notes && <p className="text-sm text-stone-500">{c.notes}</p>}
+        {/* Two lines on the card; the whole note on hover and in the form */}
+        {c.notes && (
+          <p className="line-clamp-2 text-sm whitespace-pre-line text-stone-500" title={c.notes}>
+            {c.notes}
+          </p>
+        )}
         {(c.bookingCount > 0 || c.prices.length > 0) && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-brand-700 dark:text-brand-500">
             {c.bookingCount > 0 && (

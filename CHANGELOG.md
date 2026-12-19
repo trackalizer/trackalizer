@@ -24,6 +24,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   activity (History · Trainings). No new app build needed.
 - **MCP:** write tokens can create and change contracts (`save_contract`; on change only the
   fields given), for example to add a subscription found in the bookings and invoices.
+- **Contracts:** a long note shows two lines on the contract card; the whole note on hover and in
+  the form.
 - **Contracts:** a switch groups the contracts and the fixed costs breakdown by kind or by top
   category; the choice is remembered in the browser.
 - **Contracts:** a kind "Hosting & domains" for servers, web space and domains, with its own group
