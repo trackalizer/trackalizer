@@ -6,8 +6,8 @@ description: "Household accounts from your bank's CSV, categories and rules, mon
 
 Under **Finances** you keep your household accounts: accounts with the bookings from your bank's
 CSV export, categories and rules that assign the bookings automatically, monthly budgets and your
-net worth. The tabs are **Overview · Bookings · Budgets · Accounts · Net worth · Portfolios ·
-Categories · Rules**. The portfolios have [a chapter of their own](./depots).
+net worth. The tabs are **Overview · Bookings · Budgets · Accounts · Net worth · Contracts ·
+Pensions · Portfolios · Categories · Rules**. The portfolios have [a chapter of their own](./depots).
 
 Only you see your accounts and bookings. The categories are shared by the whole household, so
 there can be common budgets too.
@@ -231,6 +231,29 @@ category, e.g. everything under "Housing"); the switch above the list remembers 
 - **Cancellation:** with minimum term, renewal and notice period (in months, to the end of the
   term, a month or any day) the card shows by when you must cancel. From 60 days before, the
   notice is highlighted.
+
+## Pensions
+
+The **Pensions** tab shows what statutory, occupational and private pensions are to pay later.
+These are forecasts of the providers; they do not count towards the net worth.
+
+- **Reading in:** download the overview as a **CSV file** from the German
+  [Digitale Rentenübersicht](https://www.rentenuebersicht.de) and pick it under **Read CSV**.
+  Trackalizer first shows what it would take over: **new** (an entitlement not there yet), **new
+  statement** (a new reference date of a known one) or **already there**. **Take over …** adds the
+  new ones. Downloading the overview every year builds up the history – the portal keeps no old
+  statements itself.
+- **The values:** per entitlement the monthly pension at four levels: **guaranteed** or
+  **projected**, each **reached** (as of today) or **reachable** (at the start, with contributions
+  going on). Below, when the provider states them, lump sum, capital value and current capital,
+  and the reference date – older than 15 months it is shown in amber.
+- **Sums:** at the top, the monthly pensions of all entitlements together, per level. As start,
+  length and frequency of the payments differ, that is only a rough guide.
+- **Contract:** when a contract has the same number as the entitlement's reference, the card offers
+  **Link contract "…"**. Then the contribution per month stands next to the expected pension. The
+  edit dialog lets you pick any contract.
+- **By hand:** **Add entitlement** for pensions not in the portal, and **Add statement** for a
+  reference date (from an older letter, say). A statement on the same date replaces the old one.
 
 ## In the app
 

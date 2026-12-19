@@ -65,6 +65,7 @@ const TABS: { key: keyof Messages["budget"]["tabs"]; to: string; icon: IconName;
   { key: "accounts", to: "/finance/accounts", icon: "account_balance" },
   { key: "assets", to: "/finance/assets", icon: "real_estate_agent" },
   { key: "contracts", to: "/finance/contracts", icon: "contract" },
+  { key: "pensions", to: "/finance/pensions", icon: "elderly" },
   { key: "portfolios", to: "/finance/portfolios", icon: "candlestick_chart" },
   { key: "categories", to: "/finance/categories", icon: "category" },
   { key: "rules", to: "/finance/rules", icon: "rule" },

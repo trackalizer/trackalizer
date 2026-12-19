@@ -516,3 +516,69 @@ export const portfolioStatement = sqliteTable(
   },
   (t) => [uniqueIndex("portfolio_statement_document_idx").on(t.portfolioId, t.documentId), index("portfolio_statement_portfolio_date_idx").on(t.portfolioId, t.date)],
 );
+
+/**
+ * A pension entitlement of a user (statutory, occupational or private), as the providers state it –
+ * usually imported from the CSV export of the "Digitale Rentenübersicht", found again by provider
+ * and reference. Forecasts of the providers: never part of the net worth.
+ */
+export const pensionClaim = sqliteTable(
+  "pension_claim",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    provider: text().notNull(),
+    product: text().notNull().default(""),
+    /** The product type as the provider names it ("Direktversicherung" …). */
+    productType: text().notNull().default(""),
+    /** "statutory" | "occupational" | "private" */
+    pillar: text().notNull().default("private"),
+    /** The provider's reference ("Aktenzeichen / Ordnungsbegriff"); "" for one entered by hand without. */
+    reference: text().notNull().default(""),
+    pensionStart: text(),
+    lumpSumStart: text(),
+    pensionEnd: text(),
+    /** Kind of benefit as given ("Wahlrecht Vorauswahl Rente" …). */
+    benefit: text().notNull().default(""),
+    /** Yes/no facts of the newest import (`PensionFlags`). */
+    flags: text({ mode: "json" }).$type<Record<string, boolean | null>>(),
+    contractId: text().references(() => contract.id, { onDelete: "set null" }),
+    notes: text().notNull().default(""),
+    archived: integer({ mode: "boolean" }).notNull().default(false),
+    createdAt: timestamp(),
+  },
+  (t) => [index("pension_claim_user_idx").on(t.userId)],
+);
+
+/**
+ * The values of a claim on a reference date, in cents (null = not given): monthly pension, lump sum
+ * and capital value, each guaranteed or projected, reached today or reachable at the start with
+ * further contributions; and the current capital (not payable).
+ */
+export const pensionValue = sqliteTable(
+  "pension_value",
+  {
+    id: id(),
+    claimId: text()
+      .notNull()
+      .references(() => pensionClaim.id, { onDelete: "cascade" }),
+    asOf: text().notNull(),
+    pensionGuaranteedReached: integer(),
+    pensionProjectedReached: integer(),
+    pensionGuaranteedReachable: integer(),
+    pensionProjectedReachable: integer(),
+    lumpSumGuaranteedReached: integer(),
+    lumpSumProjectedReached: integer(),
+    lumpSumGuaranteedReachable: integer(),
+    lumpSumProjectedReachable: integer(),
+    capitalGuaranteedReached: integer(),
+    capitalProjectedReached: integer(),
+    capitalGuaranteedReachable: integer(),
+    capitalProjectedReachable: integer(),
+    currentCapital: integer(),
+    createdAt: timestamp(),
+  },
+  (t) => [uniqueIndex("pension_value_day_idx").on(t.claimId, t.asOf)],
+);

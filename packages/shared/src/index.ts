@@ -38,3 +38,4 @@ export * from "./paperless.ts";
 export * from "./jobs.ts";
 export * from "./insights.ts";
 export * from "./contracts.ts";
+export * from "./pensions.ts";

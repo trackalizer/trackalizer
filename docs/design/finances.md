@@ -1,6 +1,6 @@
 # Finances
 
-Accounts and bookings, CSV import, categories and rules, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, assets and net worth, contracts. Depots: `depots.md`.
+Accounts and bookings, CSV import, categories and rules, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, assets and net worth, contracts, pension entitlements. Depots: `depots.md`.
 
 ## Data model
 
@@ -363,10 +363,12 @@ dismisses the key.
 - Not built yet: linking a single split part by hand, Paperless documents, calendar
   entries for deadlines.
 
-## Pension entitlements (draft, not built)
+## Pension entitlements
 
 What the statutory, occupational and private pensions will pay later, next to what the contracts
-cost today. Source: the export of the German "Digitale Rentenübersicht" (rentenuebersicht.de),
+cost today. Code: `packages/shared/src/pensions.ts` (CSV parser, pillar, totals),
+`apps/server/src/pensions.ts`, routes `apps/server/src/routes/pensions.ts` under
+`/api/budget/pensions`, web `/finance/pensions` (tab "Pensions"). Source: the export of the German "Digitale Rentenübersicht" (rentenuebersicht.de),
 which gathers the yearly statements of all providers. It has no interface for third parties and
 keeps no history, so Trackalizer keeps one value set per claim and reference date. Pension values
 are forecasts of the providers and never count towards net worth.
@@ -391,33 +393,45 @@ are forecasts of the providers and never count towards net worth.
 
 ### Data model
 
-- `pension_claim` (per user): provider, product name, product type (text from the export),
-  `pillar` statutory/occupational/private (derived from the product type: statutory pension
-  insurance and civil service pensions → statutory; direct insurance, Pensionskasse,
-  Pensionsfonds, support fund, direct promise → occupational; the rest private), reference,
-  start of pension and lump sum, end, kind of benefit, the flags (from the newest import),
-  optional `contractId`, notes, archived. Unique per user, provider and reference.
-- `pension_value` (claim, `asOf`, the twelve values and the current capital as cents or null).
-  Unique per claim and `asOf`; a later import with the same reference date changes nothing.
+- `pension_claim` (per user): provider, product, product type (text from the export),
+  `pillar` statutory/occupational/private (`pillarOf` from the product type: statutory pension
+  insurance, civil service, professional schemes, farmers → statutory; direct insurance,
+  Pensionskasse, Pensionsfonds, support fund, direct promise, "betrieblich", supplementary
+  pensions → occupational; the rest private; changeable by hand, an import keeps it), reference,
+  start of pension and lump sum, end, kind of benefit (`Anspruch` · `Leistungsart`), `flags`
+  (JSON, from the newest import), optional `contractId`, notes, archived.
+- `pension_value` (claim, `asOf`, twelve value columns `<pension|lumpSum|capital><Guaranteed|Projected><Reached|Reachable>`
+  and `currentCapital`, cents or null; a yearly pension in the export is stored per month).
+  Unique per claim and `asOf`.
 
 ### Import and linking
 
-- `POST /api/budget/pensions/import` (CSV, base64, dry run first like the booking import): columns
-  by header name, not position; shows new claims, new value sets and the ones already known.
-- Claims are found again by provider and reference. A reference equal to a contract's number
-  (compared on letters and digits only) suggests the link, so a private pension shows its
-  contribution per month next to the expected pension. Claims paid from salary (direct insurance)
-  or the statutory pension have no contract.
-- Claims outside the portal can be entered by hand in the same form.
+- `POST /api/budget/pensions/import` (`{ csv, dryRun }`, text up to 1 MB; dry run first):
+  `parsePensionCsv` finds the header row by the names of provider, reference and reference date
+  (a preamble is skipped), reads columns by name; rows without a valid reference date are counted
+  as skipped; another file → 400 `pension_csv_unknown`. Each row is `new` (no claim yet),
+  `update` (a reference date not stored) or `known`; only new and update are written. A claim is
+  found again by its reference compared on letters and digits (`referenceKey`), without one by
+  provider and product. The newest reference date also refreshes the claim's facts.
+- A contract whose number has the same `referenceKey` and is not linked to another claim is
+  offered as `suggestedContract` ("link contract"); a linked one shows its cost per month
+  (amount / interval). Linking is by hand in the card or the form.
+- By hand: `POST /` and `PUT /:id` (the claim), `DELETE /:id`; `POST /:id/values` (a value set,
+  the same date replaces it), `DELETE /:id/values/:valueId`.
 
 ### UI and MCP
 
-- Web: a tab "Pensions" under finances. A card per claim with its pillar, the four monthly values
-  (lump sum and capital value below when given), start, reference date (amber when older than
-  15 months), current capital and the linked contract; a small chart of the reachable values over
-  the reference dates. Tiles: sum of the monthly pensions per value kind, with the portal's note
-  that start, length and frequency differ, lump sums kept apart.
-- MCP `get_pensions` (claims with their value sets) from the start; no write tool.
-- Later: insight "expected pension vs. today's fixed costs", Paperless links by reference,
-  Android read only.
-- Tests use the header row and invented rows only.
+- Web tab "Pensions": tiles with the sums of the newest monthly pensions per level over the claims
+  not archived (`pensionTotals`), with the portal's note that they do not simply add up and the
+  lump sums as a sentence below; "Read CSV" (dialog: pick file → dry run list with status chips →
+  "Take over n") and "Add entitlement". Cards grouped by pillar: the four monthly values, lump
+  sum and capital value as lines when given, current capital, reference date (amber with a
+  warning when older than 15 months, `isPensionStale`), linked or suggested contract, notes
+  (two lines), the facts behind "Facts", the statements behind "n statements" (bars of the
+  reachable pension from two on, delete per statement); add statement, edit, delete. Archived
+  ones behind a toggle.
+- MCP `get_pensions` (claims with value sets and totals; provider and product texts marked as
+  third-party data); no write tool.
+- Later: insight "expected pension vs. today's fixed costs", Paperless documents linked by
+  reference, Android read only.
+- Tests use invented rows; the shared test carries the export's header row.

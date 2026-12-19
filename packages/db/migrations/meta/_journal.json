@@ -428,6 +428,13 @@
       "when": 1797536009340,
       "tag": "0060_contract_split_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797699870575,
+      "tag": "0061_pensions",
+      "breakpoints": true
     }
   ]
 }

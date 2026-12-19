@@ -114,6 +114,7 @@ import speed from "@material-symbols/svg-400/outlined/speed.svg?raw";
 import build from "@material-symbols/svg-400/outlined/build.svg?raw";
 import print from "@material-symbols/svg-400/outlined/print.svg?raw";
 import savings from "@material-symbols/svg-400/outlined/savings.svg?raw";
+import elderly from "@material-symbols/svg-400/outlined/elderly.svg?raw";
 import creditCard from "@material-symbols/svg-400/outlined/credit_card.svg?raw";
 import filterAltOff from "@material-symbols/svg-400/outlined/filter_alt_off.svg?raw";
 import realEstateAgent from "@material-symbols/svg-400/outlined/real_estate_agent.svg?raw";
@@ -261,6 +262,7 @@ const ICONS = {
   build,
   print,
   savings,
+  elderly,
   credit_card: creditCard,
   filter_alt_off: filterAltOff,
   real_estate_agent: realEstateAgent,

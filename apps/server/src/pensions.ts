@@ -1,0 +1,114 @@
+import { contract, pensionClaim, pensionValue, type Db } from "@trackalizer/db";
+import {
+  PENSION_PILLARS,
+  PENSION_VALUE_KEYS,
+  pensionTotals,
+  referenceKey,
+  type PensionClaimDto,
+  type PensionCsvRow,
+  type PensionImportDto,
+  type PensionPillar,
+  type PensionsDto,
+  type PensionValueDto,
+} from "@trackalizer/shared";
+import { and, desc, eq, inArray } from "drizzle-orm";
+
+type ClaimRow = typeof pensionClaim.$inferSelect;
+type ValueRow = typeof pensionValue.$inferSelect;
+
+export const ownClaim = (db: Db, me: string, id: string) => db.select().from(pensionClaim).where(and(eq(pensionClaim.id, id), eq(pensionClaim.userId, me))).get();
+
+const valueDto = (v: ValueRow): PensionValueDto => ({
+  id: v.id,
+  asOf: v.asOf,
+  ...(Object.fromEntries(PENSION_VALUE_KEYS.map((k) => [k, v[k]])) as Omit<PensionValueDto, "id" | "asOf" | "currentCapital">),
+  currentCapital: v.currentCapital,
+});
+
+/** The user's claims (or the given ones) with their value sets, linked contract and a suggested one. */
+export function claimDtos(db: Db, me: string, rows?: ClaimRow[]): PensionClaimDto[] {
+  const claims = rows ?? db.select().from(pensionClaim).where(eq(pensionClaim.userId, me)).all();
+  if (!claims.length) return [];
+  const values = db
+    .select()
+    .from(pensionValue)
+    .where(inArray(pensionValue.claimId, claims.map((c) => c.id)))
+    .orderBy(desc(pensionValue.asOf))
+    .all();
+  const contracts = db
+    .select({ id: contract.id, name: contract.name, amount: contract.amount, interval: contract.interval, number: contract.contractNumber })
+    .from(contract)
+    .where(eq(contract.userId, me))
+    .all();
+  const linkedIds = new Set(claims.flatMap((c) => (c.contractId ? [c.contractId] : [])));
+  const order = (p: string) => PENSION_PILLARS.indexOf(p as PensionPillar);
+  return claims
+    .map((c) => {
+      const linked = c.contractId ? contracts.find((k) => k.id === c.contractId) : undefined;
+      const key = referenceKey(c.reference);
+      // A contract under the same number, not linked to another claim yet
+      const suggested = !linked && key ? contracts.find((k) => !linkedIds.has(k.id) && referenceKey(k.number) === key) : undefined;
+      return {
+        id: c.id,
+        provider: c.provider,
+        product: c.product,
+        productType: c.productType,
+        pillar: c.pillar as PensionPillar,
+        reference: c.reference,
+        pensionStart: c.pensionStart,
+        lumpSumStart: c.lumpSumStart,
+        pensionEnd: c.pensionEnd,
+        benefit: c.benefit,
+        flags: c.flags ?? null,
+        contract: linked ? { id: linked.id, name: linked.name, monthly: linked.interval > 0 ? Math.round(linked.amount / linked.interval) : null } : null,
+        suggestedContract: suggested ? { id: suggested.id, name: suggested.name } : null,
+        notes: c.notes,
+        archived: c.archived,
+        values: values.filter((v) => v.claimId === c.id).map(valueDto),
+      };
+    })
+    .sort((a, b) => order(a.pillar) - order(b.pillar) || a.provider.localeCompare(b.provider) || a.product.localeCompare(b.product));
+}
+
+export function pensionsOverview(db: Db, me: string): PensionsDto {
+  const claims = claimDtos(db, me);
+  return { claims, totals: pensionTotals(claims) };
+}
+
+/** The claim an export row belongs to: by its reference, or by provider and product without one. */
+function findClaim(claims: ClaimRow[], row: PensionCsvRow): ClaimRow | undefined {
+  const key = referenceKey(row.reference);
+  if (key) return claims.find((c) => referenceKey(c.reference) === key);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return claims.find((c) => !referenceKey(c.reference) && same(c.provider, row.provider) && same(c.product, row.product));
+}
+
+/**
+ * Takes over the rows of an export: a new claim for an unknown one, a new value set for a reference
+ * date not stored yet (the newest one also refreshes the claim's facts), nothing for a known date.
+ * The dry run only reports what would happen.
+ */
+export function importPensions(db: Db, me: string, rows: PensionCsvRow[], skipped: number, dryRun: boolean): PensionImportDto {
+  return db.transaction((tx) => {
+    const claims = tx.select().from(pensionClaim).where(eq(pensionClaim.userId, me)).all();
+    const values = claims.length ? tx.select({ claimId: pensionValue.claimId, asOf: pensionValue.asOf }).from(pensionValue).where(inArray(pensionValue.claimId, claims.map((c) => c.id))).all() : [];
+    const result: PensionImportDto["rows"] = [];
+    for (const row of rows) {
+      const facts = { product: row.product, productType: row.productType, pensionStart: row.pensionStart, lumpSumStart: row.lumpSumStart, pensionEnd: row.pensionEnd, benefit: row.benefit, flags: row.flags };
+      let claim = findClaim(claims, row);
+      const own = claim ? values.filter((v) => v.claimId === claim!.id) : [];
+      const status = !claim ? "new" : own.some((v) => v.asOf === row.asOf) ? "known" : "update";
+      result.push({ provider: row.provider, product: row.product, reference: row.reference, asOf: row.asOf, status });
+      if (dryRun || status === "known") continue;
+      if (!claim) {
+        claim = tx.insert(pensionClaim).values({ userId: me, provider: row.provider, pillar: row.pillar, reference: row.reference, ...facts }).returning().get();
+        claims.push(claim);
+      } else if (own.every((v) => v.asOf < row.asOf)) {
+        tx.update(pensionClaim).set(facts).where(eq(pensionClaim.id, claim.id)).run();
+      }
+      tx.insert(pensionValue).values({ claimId: claim.id, asOf: row.asOf, ...row.values }).run();
+      values.push({ claimId: claim.id, asOf: row.asOf });
+    }
+    return { dryRun, rows: result, skipped };
+  });
+}

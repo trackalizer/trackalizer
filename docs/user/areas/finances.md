@@ -6,8 +6,8 @@ description: "Haushaltsbuch mit Konten aus dem Bank-CSV, Kategorien und Regeln, 
 
 Unter **Finanzen** führst du dein Haushaltsbuch: Konten mit den Buchungen aus dem CSV-Export deiner
 Bank, Kategorien und Regeln, die die Buchungen automatisch zuordnen, Monatsbudgets und dein
-Vermögen. Die Reiter heißen **Übersicht · Buchungen · Budgets · Konten · Vermögen · Depots ·
-Kategorien · Regeln**. Die Depots haben ein [eigenes Kapitel](./depots).
+Vermögen. Die Reiter heißen **Übersicht · Buchungen · Budgets · Konten · Vermögen · Verträge ·
+Renten · Depots · Kategorien · Regeln**. Die Depots haben ein [eigenes Kapitel](./depots).
 
 Deine Konten und Buchungen sieht nur du. Die Kategorien teilt der ganze Haushalt, damit es auch
 gemeinsame Budgets geben kann.
@@ -243,6 +243,30 @@ merkt sich deine Wahl.
 - **Kündigung:** Mit Mindestlaufzeit, Verlängerung und Kündigungsfrist (in Monaten, zum
   Laufzeitende, Monatsende oder beliebigen Tag) zeigt die Karte, bis wann du kündigen musst. Ab
   60 Tagen vorher ist der Hinweis hervorgehoben.
+
+## Renten
+
+Der Reiter **Renten** zeigt, was gesetzliche, betriebliche und private Vorsorge später zahlen
+sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
+
+- **Einlesen:** Auf [rentenuebersicht.de](https://www.rentenuebersicht.de) die Übersicht als
+  **CSV-Datei** herunterladen und unter **CSV einlesen** auswählen. Erst zeigt Trackalizer, was
+  übernommen würde: **neu** (ein Anspruch, den es noch nicht gibt), **neuer Stand** (ein neuer
+  Stichtag eines bekannten Anspruchs) oder **schon da**. **… übernehmen** trägt das Neue ein. Lädst
+  du die Übersicht jedes Jahr wieder herunter, wächst so der Verlauf – das Portal selbst merkt sich
+  keine alten Stände.
+- **Die Werte:** Je Anspruch die Monatsrente in vier Stufen: **garantiert** oder **prognostiziert**,
+  jeweils **erreicht** (Stand heute) oder **erreichbar** (bei Rentenbeginn, wenn weiter eingezahlt
+  wird). Darunter, wenn der Anbieter sie nennt, Einmalzahlung, Kapitalwert und das aktuelle
+  Kapital, dazu der Stichtag – älter als 15 Monate ist er gelb markiert.
+- **Summen:** Oben stehen die Monatsrenten aller Ansprüche zusammen, je Stufe. Weil Beginn, Dauer
+  und Häufigkeit der Zahlungen verschieden sind, ist das nur ein grober Anhalt.
+- **Vertrag:** Trägt ein Vertrag dieselbe Vertragsnummer wie das Aktenzeichen des Anspruchs, bietet
+  die Karte **Mit Vertrag „…“ verknüpfen** an. Danach steht der Beitrag im Monat neben der
+  erwarteten Rente. Im Bearbeiten-Dialog lässt sich jeder Vertrag wählen.
+- **Von Hand:** **Anspruch anlegen** für Vorsorge, die nicht im Portal steht, und **Stand
+  eintragen** für einen Stichtag (etwa aus einem älteren Brief). Ein Stand am selben Stichtag
+  ersetzt den alten.
 
 ## In der App
 

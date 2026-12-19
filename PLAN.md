@@ -16,7 +16,7 @@ one person. What each area does: the files in `docs/design`; history: git.
 | 2d – Open items | running accounts per person, recurring charges, payments and purchases; later: receipt photo for a purchase | built |
 | 2e – Shopping & supplies | shopping list, scanned receipts, products, prices, stock and reorder, cost of the logged food | built |
 | 2f – Inventory | things owned: serial number, purchase, legal warranty and guarantee, Paperless documents, receipt/booking as proof, optional net worth, maintenance tasks and history, calendar reminders, MCP read tool; later: type plate photo, prefill from the invoice | built |
-| 3 – Household budget | accounts, CSV import, categories and rules, money flow, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, contracts found from the bookings | built |
+| 3 – Household budget | accounts, CSV import, categories and rules, money flow, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, contracts found from the bookings, pension entitlements (Digitale Rentenübersicht CSV) | built |
 | 4 – Accounts & portfolios | depots (Scalable, DKB) with dashboard, taxes and exemption orders, automatic prices, net worth; bank retrieval via FinTS/PSD2 left out (monthly CSV export) | built |
 | 5 – Insights & AI | MCP server with read tools for every area (API tokens, OAuth sign-in for claude.ai/ChatGPT connectors); insights page (intake and weight, maintenance from the data, calculation vs. scale, weekdays, activity, food cost, cash, fuel per km); questions across the data are left to AI clients via MCP, no chat in the app | built |
 
@@ -42,8 +42,6 @@ None fixed. The meal-prep assistant (below) has lower priority.
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and
   goals (AI, from own recipes and new ones), scales them to portions, checks the stock and puts
   what is missing on the shopping list; prepared portions logged with one tap. Not designed yet.
-- Idea: pension entitlements from the "Digitale Rentenübersicht" CSV export – draft in
-  `docs/design/finances.md`, not built.
 - Branches: work on `dev`, fast-forward `main` once CI is green; only `main` redeploys (see
   `CLAUDE.md`).
 - Project website trackalizer.de: built (repo `trackalizer-website`, static, screenshots from

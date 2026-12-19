@@ -268,7 +268,7 @@ describe("mcp", () => {
       ...["get_bookings", "get_booking_matches", "get_budget_rule_suggestions", "get_contracts", "get_receipts", "get_prices", "get_stock", "get_shopping_list"],
       ...["search_foods", "get_food", "get_diary", "get_recipe", "get_dishes", "get_off_contributions"],
       ...["get_calendar", "get_paperless_documents", "get_inventory", "get_vehicles"],
-      ...["get_portfolios", "get_portfolio_dashboard", "get_portfolio_taxes", "get_price_fetch"],
+      ...["get_portfolios", "get_portfolio_dashboard", "get_portfolio_taxes", "get_price_fetch", "get_pensions"],
       ...["get_mcp_log", "get_sign_ins", "get_job_log"],
     ];
     for (const name of marked) {

@@ -43,6 +43,7 @@ import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar.ts";
 import { contactRoutes } from "./routes/contacts.ts";
 import { budgetRoutes } from "./routes/budget.ts";
 import { contractRoutes } from "./routes/contracts.ts";
+import { pensionRoutes } from "./routes/pensions.ts";
 import { portfolioRoutes } from "./routes/portfolios.ts";
 import { priceFetchRoutes } from "./routes/prices.ts";
 import { PriceService } from "./prices.ts";
@@ -223,6 +224,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     .route("/budget/portfolios/price-fetch", priceFetchRoutes(prices))
     .route("/budget/portfolios", portfolioRoutes)
     .route("/budget/contracts", contractRoutes)
+    .route("/budget/pensions", pensionRoutes)
     .route("/budget", budgetRoutes)
     // The feed is public (secret token in the address); registered before the signed-in routes
     .route("/calendar/feed", calendarFeedRoutes)

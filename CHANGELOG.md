@@ -12,6 +12,12 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
+- **Pensions:** a new tab under finances for pension entitlements (statutory, occupational,
+  private). It reads the CSV export of the German Digitale Rentenübersicht (with a dry run first;
+  each yearly download adds a new statement per entitlement), shows the monthly pension guaranteed
+  and projected, reached and reachable, lump sums, capital and the reference date, sums them up and
+  links an entitlement to the contract with the same number. Entitlements and statements can also
+  be entered by hand. MCP read tool `get_pensions`.
 - **Android app:** the contracts, read only, from a tile in the finances area: fixed costs per
   month and year with the next cancellation deadline, the breakdown by kind or top category with
   the share of income, the contracts with their warnings, and each contract's term, notice, price
