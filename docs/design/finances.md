@@ -424,7 +424,8 @@ are forecasts of the providers and never count towards net worth.
 - Web tab "Pensions": tiles with the sums of the newest monthly pensions per level over the claims
   not archived (`pensionTotals`), with the portal's note that they do not simply add up and the
   lump sums as a sentence below; "Read CSV" (dialog: pick file → dry run list with status chips →
-  "Take over n") and "Add entitlement". Cards grouped by pillar: the four monthly values, lump
+  "Take over n") and "Add entitlement". One grid of cards, ordered by pillar, the pillar as a chip
+  beside the start of the pension (usually one card per pillar): the four monthly values, lump
   sum and capital value as lines when given, current capital, reference date (amber with a
   warning when older than 15 months, `isPensionStale`), linked or suggested contract, notes
   (two lines), the facts behind "Facts", the statements behind "n statements" (bars of the

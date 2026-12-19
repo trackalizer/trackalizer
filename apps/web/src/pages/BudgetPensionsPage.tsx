@@ -66,7 +66,10 @@ export function BudgetPensionsPage() {
             <h3 className="truncate font-semibold">{name}</h3>
             <p className="truncate text-xs text-stone-500">{[c.product ? c.provider : "", c.reference].filter(Boolean).join(" · ")}</p>
           </div>
-          {c.pensionStart && <p className="shrink-0 text-xs text-stone-500">{p.start(monthText(locale, c.pensionStart))}</p>}
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-700/30 dark:text-brand-500">{p.pillars[c.pillar]}</span>
+            {c.pensionStart && <p className="text-xs text-stone-500">{p.start(monthText(locale, c.pensionStart))}</p>}
+          </div>
         </div>
         {latest ? (
           <>
@@ -189,15 +192,8 @@ export function BudgetPensionsPage() {
       ) : !claims.length ? (
         <p className="card text-sm text-stone-500">{p.none}</p>
       ) : (
-        PENSION_PILLARS.map((pillar) => {
-          const group = visible.filter((c) => c.pillar === pillar);
-          return group.length ? (
-            <div key={pillar} className="space-y-2">
-              <h2 className="font-semibold">{p.pillars[pillar]}</h2>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.map(card)}</div>
-            </div>
-          ) : null;
-        })
+        // One grid for all pillars (statutory, occupational, private, in this order); the pillar is a chip on the card.
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{PENSION_PILLARS.flatMap((pillar) => visible.filter((c) => c.pillar === pillar)).map(card)}</div>
       )}
       {archived > 0 && (
         <button className="inline-flex items-center gap-1 text-sm font-medium text-stone-500" onClick={() => setShowArchived(!showArchived)}>
