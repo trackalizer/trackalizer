@@ -9,17 +9,20 @@ import {
   moneyInputValue,
   parseMoney,
   PENSION_INFLATION,
+  pensionDeductionsText,
   pensionKey,
   pensionPaperlessQuery,
+  todaysMoneyExample,
   type PensionClaimDto,
   type PensionCoverageDto,
+  type PensionDeductions,
   type PensionImportDto,
   type PensionKind,
   type PensionPillar,
   type PensionValueDto,
   type PensionValueKey,
 } from "@trackalizer/shared";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Modal } from "../components/Modal.tsx";
@@ -47,6 +50,8 @@ export function BudgetPensionsPage() {
   const [editing, setEditing] = useState<PensionClaimDto | "new" | null>(null);
   const [valuing, setValuing] = useState<{ claim: PensionClaimDto; asOf?: string } | null>(null);
   // Statements and Paperless letters open in a dialog: both lists can be long. The claim is looked up by id so the dialog follows changes.
+  const [deducting, setDeducting] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const [showing, setShowing] = useState<{ id: string; what: "history" | "documents" } | null>(null);
   const [importing, setImporting] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -201,7 +206,7 @@ export function BudgetPensionsPage() {
           </p>
         </section>
       )}
-      {totals && data?.coverage && claims.some((c) => !c.archived && c.values.length) && <Coverage coverage={data.coverage} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} />}
+      {totals && data?.coverage && claims.some((c) => !c.archived && c.values.length) && <Coverage coverage={data.coverage} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} onDeductions={() => setDeducting(true)} onHelp={() => setExplaining(true)} />}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-stone-500">{p.hint}</p>
         <button className="btn-secondary" onClick={() => setImporting(true)}>
@@ -246,6 +251,23 @@ export function BudgetPensionsPage() {
           <Documents claim={shown} url={paperlessUrl} />
         </Modal>
       )}
+      {explaining && data?.coverage && (
+        <Modal title={p.coverageHelp} onClose={() => setExplaining(false)}>
+          <CoverageHelp
+            coverage={data.coverage}
+            claims={claims}
+            onDeductions={() => {
+              setExplaining(false);
+              setDeducting(true);
+            }}
+          />
+        </Modal>
+      )}
+      {deducting && data?.coverage && (
+        <Modal title={p.deductionsTitle} onClose={() => setDeducting(false)}>
+          <DeductionsForm deductions={data.coverage.deductions} onDone={() => setDeducting(false)} />
+        </Modal>
+      )}
       {editing && (
         <Modal title={editing === "new" ? p.add : p.edit} onClose={() => setEditing(null)}>
           <ClaimForm claim={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
@@ -285,15 +307,16 @@ const claimInput = (c: PensionClaimDto) => ({
  * The expected pension against today's costs: per value a bar on one scale with marks for the
  * fixed costs (without contributions to the pension contracts) and the average expenses.
  */
-function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCoverageDto; guaranteed: number; projected: number }) {
+function Coverage({ coverage, guaranteed, projected, onDeductions, onHelp }: { coverage: PensionCoverageDto; guaranteed: number; projected: number; onDeductions: () => void; onHelp: () => void }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
-  const { fixedCosts, expenses } = coverage;
+  const { fixedCosts, expenses, net, deductions } = coverage;
+  // With deductions set, the bars and shares use the net sums; the gross ones stay beside them.
   const rows = [
-    { key: "guaranteed", label: p.levels.guaranteedReachable, value: guaranteed, strong: true },
-    { key: "today", label: p.coverageProjectedToday, value: coverage.projectedToday, strong: true },
-    { key: "projected", label: p.coverageProjectedNominal, value: projected, strong: false },
-  ].filter((r) => r.value > 0);
+    { key: "guaranteed", label: p.levels.guaranteedReachable, gross: guaranteed, value: net ? net.guaranteedReachable : guaranteed, strong: true },
+    { key: "today", label: p.coverageProjectedToday, gross: coverage.projectedToday, value: net ? net.projectedToday : coverage.projectedToday, strong: true },
+    { key: "projected", label: p.coverageProjectedNominal, gross: projected, value: net ? net.projectedReachable : projected, strong: false },
+  ].filter((r) => r.gross > 0);
   const max = Math.max(1, fixedCosts, expenses ?? 0, ...rows.map((r) => r.value));
   const pct = (n: number) => `${(n / max) * 100}%`;
   const share = (value: number, of: number) => (of > 0 ? (value / of).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 }) : "–");
@@ -304,7 +327,16 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
   return (
     <section className="card space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="mr-auto font-semibold">{p.coverageTitle}</h2>
+        <h2 className="mr-auto inline-flex items-center gap-1.5 font-semibold">
+          {p.coverageTitle}
+          <button className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label={p.coverageHelp} title={p.coverageHelp} onClick={onHelp}>
+            <Icon name="help" className="size-4" />
+          </button>
+        </h2>
+        <button className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={onDeductions}>
+          <Icon name="edit" className="size-3.5" />
+          {net ? p.coverageDeductions(pensionDeductionsText(deductions, p.pillars, locale)) : p.coverageSetDeductions}
+        </button>
         {marks.map((m) => (
           <span key={m.label} className="inline-flex items-center gap-1.5 text-xs text-stone-500">
             <span className={`h-3 border-l-2 ${m.className}`} />
@@ -318,6 +350,7 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
             <p className="text-sm">
               <span className="block truncate text-xs text-stone-500">{r.label}</span>
               <span className={`tabular-nums ${r.strong ? "font-semibold" : ""}`}>{money(locale, r.value)}</span>
+              {net && <span className="ml-1.5 text-xs text-stone-500 tabular-nums">{p.coverageGross(money(locale, r.gross))}</span>}
             </p>
             <div className="relative h-4 rounded bg-stone-100 dark:bg-stone-800">
               <div className={`absolute inset-y-0 left-0 rounded ${r.strong ? "bg-brand-600" : "bg-brand-600/30"}`} style={{ width: pct(r.value) }} />
@@ -332,13 +365,10 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
         ))}
       </div>
       <p className="text-xs text-stone-500">
-        {[
-          coverage.contributions > 0 ? p.coverageContributions(money(locale, coverage.contributions)) : "",
-          expenses !== null ? p.coverageExpenseMonths(coverage.expenseMonths) : p.coverageNoExpenses,
-          p.coverageHint((PENSION_INFLATION * 100).toLocaleString(locale)),
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        {(net ? p.coverageShortNet : p.coverageShortGross)((PENSION_INFLATION * 100).toLocaleString(locale))}{" "}
+        <button className="font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={onHelp}>
+          {p.coverageHelp}
+        </button>
       </p>
     </section>
   );
@@ -437,6 +467,126 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
         ))}
       </ul>
     </div>
+  );
+}
+
+/** "How the card reckons": what is compared, the yardsticks, today's money, gross or net, what it cannot know – with the user's own numbers. */
+function CoverageHelp({ coverage, claims, onDeductions }: { coverage: PensionCoverageDto; claims: PensionClaimDto[]; onDeductions: () => void }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const h = p.help;
+  const rate = (PENSION_INFLATION * 100).toLocaleString(locale);
+  const example = todaysMoneyExample(claims, today());
+  const section = (title: string, lines: string[], extra?: ReactNode) => (
+    <section className="space-y-1.5">
+      <h3 className="font-semibold">{title}</h3>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-stone-600 dark:text-stone-400">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      {extra}
+    </section>
+  );
+  return (
+    <div className="space-y-4">
+      {section(h.compareTitle, h.compare)}
+      {section(h.yardsticksTitle, [h.fixed(coverage.contributions > 0 ? money(locale, coverage.contributions) : null), h.expenses(coverage.expenses !== null ? coverage.expenseMonths : null), h.bars])}
+      {section(h.moneyTitle, [h.money(rate), ...(example ? [h.moneyExample(money(locale, example.nominal), example.year, money(locale, example.today))] : [])])}
+      {section(
+        h.netTitle,
+        [coverage.net ? h.net(pensionDeductionsText(coverage.deductions, p.pillars, locale)) : h.gross],
+        <button className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={onDeductions}>
+          <Icon name="edit" className="size-4" />
+          {coverage.net ? p.coverageDeductions(pensionDeductionsText(coverage.deductions, p.pillars, locale)) : p.coverageSetDeductions}
+        </button>,
+      )}
+      {section(h.missingTitle, h.missing)}
+    </div>
+  );
+}
+
+/** The deductions in retirement: one rate, and in the advanced part one per pillar (empty = the general rate). */
+function DeductionsForm({ deductions, onDone }: { deductions: PensionDeductions; onDone: () => void }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const queryClient = useQueryClient();
+  const text = (n: number | null) => (n === null ? "" : n.toLocaleString(locale));
+  const [rate, setRate] = useState(text(deductions.rate));
+  const [pillars, setPillars] = useState(Object.fromEntries(PENSION_PILLARS.map((x) => [x, text(deductions.pillars[x])])) as Record<PensionPillar, string>);
+  const [perPillar, setPerPillar] = useState(PENSION_PILLARS.some((x) => deductions.pillars[x] !== null));
+  const [health, setHealth] = useState(deductions.healthInsurance);
+  const parse = (s: string): number | null | undefined => {
+    if (!s.trim()) return null;
+    const n = Number(s.trim().replace(",", "."));
+    return Number.isFinite(n) && n >= 0 && n <= 100 ? n : undefined;
+  };
+  const value = {
+    healthInsurance: health,
+    rate: parse(rate),
+    pillars: Object.fromEntries(PENSION_PILLARS.map((x) => [x, perPillar ? parse(pillars[x]) : null])) as Record<PensionPillar, number | null | undefined>,
+  };
+  const valid = value.rate !== undefined && PENSION_PILLARS.every((x) => value.pillars[x] !== undefined);
+  const save = useMutation({
+    mutationFn: () => api.savePensionDeductions(value as PensionDeductions),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PENSIONS });
+      onDone();
+    },
+  });
+  const field = (id: string, label: string, v: string, set: (v: string) => void, placeholder = "") => (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} className="input pr-8" inputMode="decimal" value={v} placeholder={placeholder} aria-invalid={parse(v) === undefined} onChange={(e) => set(e.target.value)} />
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-stone-500">%</span>
+      </div>
+    </div>
+  );
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) save.mutate();
+      }}
+    >
+      <div>
+        <label className="label" htmlFor="pd-health">{p.deductionsHealth}</label>
+        <select id="pd-health" className="input" value={health ?? ""} onChange={(e) => setHealth((e.target.value || null) as PensionDeductions["healthInsurance"])}>
+          <option value="">{p.deductionsHealthNone}</option>
+          <option value="statutory">{p.deductionsHealthOptions.statutory}</option>
+          <option value="private">{p.deductionsHealthOptions.private}</option>
+        </select>
+      </div>
+      {/* Help only: what comes off which pillar with this insurance; no rate is derived from it. */}
+      <ul className="list-disc space-y-1 pl-5 text-sm text-stone-500">
+        {(health ? p.deductionsHelp[health] : [p.deductionsHint]).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {field("pd-rate", p.deductionsRate, rate, setRate)}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={perPillar} onChange={(e) => setPerPillar(e.target.checked)} />
+        {p.deductionsPerPillar}
+      </label>
+      {perPillar && (
+        <div className="space-y-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PENSION_PILLARS.map((x) => (
+              <div key={x}>{field(`pd-${x}`, p.pillars[x], pillars[x], (v) => setPillars({ ...pillars, [x]: v }), rate)}</div>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500">{p.deductionsPillarHint}</p>
+        </div>
+      )}
+      {!valid && <p className="text-sm text-red-600">{p.deductionsInvalid}</p>}
+      {save.error && <p className="text-sm text-red-600">{errorText(t, save.error)}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-secondary" onClick={onDone}>{t.common.cancel}</button>
+        <button className="btn-primary" disabled={!valid || save.isPending}>{t.common.save}</button>
+      </div>
+    </form>
   );
 }
 

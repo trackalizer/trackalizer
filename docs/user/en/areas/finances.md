@@ -257,8 +257,18 @@ These are forecasts of the providers; they do not count towards the net worth.
   contracts linked to a pension – they stop in retirement) and your **average expenses** of the
   last 12 months with bookings. One bar per value, the two yardsticks as marks, with the share in
   percent. The projection is for the year the pension starts; the row **Projection in today's
-  money** takes it back to today with 2 % inflation a year. All pensions are gross – tax and
-  health and care insurance still come off.
+  money** takes it back to today with 2 % inflation a year. The **?** beside the title explains
+  with your own numbers what is compared, how to read the bars and percentages and what the card
+  cannot know.
+- **Deductions in retirement:** the pensions are gross; in retirement, income tax and – for those
+  in statutory health insurance – health and care insurance still come off. How much that is
+  depends on the kind of pension and your other income; Trackalizer does not work it out itself.
+  With **Set deductions** on the card you enter your estimate in percent. **An own rate per
+  pillar** gives each pillar its own rate, as statutory, occupational and private pensions bear
+  very different deductions; a pillar without its own rate takes the general one. Say whether you
+  will be in statutory or private health insurance, and the dialog explains what comes off which
+  pillar for you; you still enter the rates yourself. Then the card
+  compares net, with the gross amounts small beside them. Left empty, it compares gross.
 - **Statements:** at the bottom of each card, **… statements** opens a window with all stored
   statements: the reachable pension as bars over the years, the list below.
 - **Documents:** with Paperless connected, **Documents** on each card opens a window with the

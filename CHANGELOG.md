@@ -22,7 +22,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   against today's fixed costs (without the contributions to the pension contracts) and the average
   expenses, the projection also in today's money; with Paperless connected, each entitlement lists
   its letters from there (found by the reference or a search of its own). On the web the
-  statements and the letters open in a dialog, and the bars of the statements fit at any count. MCP read tool
+  statements and the letters open in a dialog, and the bars of the statements fit at any count.
+  The deductions you expect in retirement (tax, health and care insurance) can be set in percent,
+  in general and per pillar, with help on what comes off for statutory or private health
+  insurance; the card then compares the pensions net. A "?" on the card explains how it reckons,
+  with your own numbers. MCP read tool
   `get_pensions`.
 - **Android app:** the contracts, read only, from a tile in the finances area: fixed costs per
   month and year with the next cancellation deadline, the breakdown by kind or top category with

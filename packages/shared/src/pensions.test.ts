@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inTodaysMoney, isPensionStale, parsePensionCsv, pensionPaperlessQuery, pensionTotals, pillarOf, projectedInTodaysMoney, referenceKey, type PensionValueDto } from "./pensions.ts";
+import { inTodaysMoney, isPensionStale, netPensionSums, NO_PENSION_DEDUCTIONS, parsePensionCsv, pensionDeductionRate, pensionDeductionsText, pensionPaperlessQuery, pensionTotals, pillarOf, projectedInTodaysMoney, referenceKey, todaysMoneyExample, type PensionValueDto } from "./pensions.ts";
 
 // The header of the portal's export; the rows are invented
 const HEADER = [
@@ -153,6 +153,25 @@ describe("pensions", () => {
     expect(inTodaysMoney(10_000, "2026-01-01", "2036-01-01")).toBe(Math.round(10_000 / 1.02 ** (3652 / 365.25)));
     const claim = (pensionStart: string | null, projected: number | null, archived = false) => ({ archived, pensionStart, values: [{ pensionProjectedReachable: projected } as PensionValueDto] });
     expect(projectedInTodaysMoney([claim(null, 100), claim("2026-01-01", null), claim(null, 1000, true)], "2026-01-01")).toBe(100);
+    expect(todaysMoneyExample([claim(null, 500), claim("2036-01-01", 10_000), claim("2030-01-01", 2_000), claim("2040-01-01", 99_000, true)], "2026-01-01")).toEqual({ nominal: 10_000, today: inTodaysMoney(10_000, "2026-01-01", "2036-01-01"), year: "2036" });
+  });
+
+  it("takes the deductions off per pillar, the general rate where a pillar has none", () => {
+    const d = { healthInsurance: null, rate: 20, pillars: { statutory: null, occupational: 30, private: null } };
+    expect(pensionDeductionRate(d, "statutory")).toBe(20);
+    expect(pensionDeductionRate(d, "occupational")).toBe(30);
+    expect(pensionDeductionRate({ ...d, rate: null }, "private")).toBeNull();
+    expect(pensionDeductionsText(d, { statutory: "Gesetzlich", occupational: "Betrieblich", private: "Privat" }, "de-DE")).toBe("20 % · Betrieblich 30 %");
+    const value = (guaranteed: number, projected: number | null) => ({ pensionGuaranteedReachable: guaranteed, pensionProjectedReachable: projected }) as PensionValueDto;
+    const claims = [
+      { pillar: "statutory" as const, archived: false, pensionStart: null, values: [value(100_000, 150_000)] },
+      { pillar: "occupational" as const, archived: false, pensionStart: null, values: [value(0, 50_000)] },
+      { pillar: "private" as const, archived: true, pensionStart: null, values: [value(99_999, 99_999)] },
+    ];
+    expect(netPensionSums(claims, NO_PENSION_DEDUCTIONS, "2026-01-01")).toBeNull();
+    expect(netPensionSums(claims, d, "2026-01-01")).toEqual({ guaranteedReachable: 80_000, projectedReachable: 120_000 + 35_000, projectedToday: 120_000 + 35_000 });
+    // A pillar rate alone: the others count in full
+    expect(netPensionSums(claims, { healthInsurance: null, rate: null, pillars: { statutory: null, occupational: 30, private: null } }, "2026-01-01")!.projectedReachable).toBe(150_000 + 35_000);
   });
 
   it("searches Paperless for the reference as letters print it", () => {

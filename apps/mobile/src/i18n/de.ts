@@ -1042,10 +1042,39 @@ export const de = {
       coverageProjectedNominal: "Prognose bei Rentenbeginn",
       coverageOfFixed: (share: string) => `${share} der Fixkosten`,
       coverageOfExpenses: (share: string) => `${share} der Ausgaben`,
-      coverageContributions: (amount: string) => `Fixkosten ohne die ${amount} im Monat, die in deine Rentenverträge fließen.`,
-      coverageExpenseMonths: (n: number) => `Ausgaben: Durchschnitt ${n === 1 ? "des letzten Monats" : `der letzten ${n} Monate`} mit Buchungen, ohne Umbuchungen.`,
-      coverageNoExpenses: "Für die Ausgaben fehlen Buchungen der letzten 12 Monate.",
-      coverageHint: (rate: string) => `Renten brutto – Steuer sowie Kranken- und Pflegeversicherung gehen noch ab. Die Prognose gilt für das Jahr des Rentenbeginns; in heutiger Kaufkraft mit ${rate} % Inflation im Jahr bis dahin.`,
+      coverageShortGross: (rate: string) => `Brutto · Kaufkraft mit ${rate} % Inflation im Jahr.`,
+      coverageShortNet: (rate: string) => `Netto nach deinen Abzügen · Kaufkraft mit ${rate} % Inflation im Jahr.`,
+      coverageHelp: "So rechnet die Karte",
+      help: {
+        compareTitle: "Was verglichen wird",
+        compare: [
+          "Garantiert erreichbar: die Monatsrente, die dir die Anbieter für den Rentenbeginn zusagen, wenn du bis dahin weiter einzahlst – das sichere Minimum.",
+          "Prognose bei Rentenbeginn: was die Anbieter mit angenommener Verzinsung und Rentenanpassungen erwarten, in Euro des Jahres, in dem die Rente beginnt.",
+          "Prognose in heutiger Kaufkraft: derselbe Betrag zu heutigen Preisen. So lässt er sich mit deinen heutigen Kosten vergleichen.",
+        ],
+        yardsticksTitle: "Die Maßstäbe",
+        fixed: (contributions: string | null) =>
+          `Fixkosten heute (orangener Strich): deine laufenden Verträge im Monat${contributions ? ` – ohne die ${contributions}, die in Rentenverträge fließen, denn diese Beiträge enden mit Rentenbeginn` : ""}.`,
+        expenses: (months: number | null) =>
+          months
+            ? `Ø Ausgaben (roter Strich): der Durchschnitt deiner Ausgaben ${months === 1 ? "des letzten Monats" : `der letzten ${months} Monate`} mit Buchungen, ohne Umbuchungen zwischen deinen Konten.`
+            : "Ø Ausgaben: Dafür fehlen noch Buchungen aus den letzten 12 Monaten.",
+        bars: "Reicht der grüne Balken über einen Strich hinaus, deckt die Rente diesen Betrag. Die Prozente setzen beides ins Verhältnis: 100 % heißt, die Rente deckt den Betrag genau, darüber bleibt etwas übrig.",
+        moneyTitle: "Heutige Kaufkraft",
+        money: (rate: string) => `Mit ${rate} % Inflation im Jahr ist ein Euro bei Rentenbeginn weniger wert als heute. Jede Prognose wird deshalb vom Jahr ihres Beginns auf heute zurückgerechnet.`,
+        moneyExample: (amount: string, year: string, today: string) => `Beispiel: ${amount} im Monat ab ${year} entsprechen heute etwa ${today}.`,
+        netTitle: "Brutto oder netto",
+        gross: "Die Renten sind brutto. Im Ruhestand gehen noch Einkommensteuer und – je nach Krankenversicherung – Kranken- und Pflegeversicherung ab. Legst du im Browser deine geschätzten Abzüge fest, vergleicht die Karte netto.",
+        net: (rates: string) => `Die Renten sind netto gerechnet, mit deinen geschätzten Abzügen (${rates}). Die Bruttobeträge stehen klein daneben.`,
+        missingTitle: "Was die Karte nicht weiß",
+        missing: [
+          "Deine Kosten im Ruhestand können anders aussehen: Kredite sind abbezahlt, Beiträge ändern sich, für Gesundheit kommt vielleicht mehr dazu.",
+          "Einmalzahlungen und angespartes Kapital sind nicht eingerechnet.",
+          "Alle Renten sind Prognosen der Anbieter nach heutigem Stand; jede neue Mitteilung kann sie ändern.",
+        ],
+      },
+      coverageGross: (amount: string) => `brutto ${amount}`,
+      coverageDeductions: (rates: string) => `Abzüge ${rates}`,
       documents: "Dokumente",
       documentsNone: (query: string) => `Nichts gefunden für ${query}.`,
       documentsMore: (shown: number, all: number) => `Die ${shown} besten von ${all} Treffern, nach Datum.`,

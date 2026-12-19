@@ -113,6 +113,21 @@ describe("pensions", () => {
     expect(data.coverage).toMatchObject({ fixedCosts: 90000, contributions: 4000 });
   });
 
+  it("takes the expected deductions off the compared pensions, per pillar where set", async () => {
+    await send("POST", "/api/budget/pensions/import", { csv: csv(statutory("01.06.2026", "500,00"), priv("01.04.2026")), dryRun: false });
+    let data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
+    expect(data.coverage.net).toBeNull();
+    const gross = (pillar: string) => data.claims.find((c) => c.pillar === pillar)!.values[0]!.pensionGuaranteedReachable ?? 0;
+
+    const saved = await send("PUT", "/api/budget/pensions/deductions", { healthInsurance: "private", rate: 20, pillars: { statutory: null, occupational: null, private: 10 } });
+    expect(saved.status).toBe(200);
+    data = await json<PensionsDto>(send("GET", "/api/budget/pensions"));
+    expect(data.coverage.deductions).toEqual({ healthInsurance: "private", rate: 20, pillars: { statutory: null, occupational: null, private: 10 } });
+    expect(data.coverage.net!.guaranteedReachable).toBe(Math.round(gross("statutory") * 0.8) + Math.round(gross("private") * 0.9));
+    expect(data.coverage.net!.projectedToday).toBeLessThan(data.coverage.projectedToday);
+    expect((await send("PUT", "/api/budget/pensions/deductions", { rate: 120 })).status).toBe(400);
+  });
+
   it("keeps a claim entered by hand with value sets per date", async () => {
     const created = await send("POST", "/api/budget/pensions", { provider: "Versorgungswerk Muster", pillar: "statutory", pensionStart: "2059-01-01" });
     expect(created.status).toBe(201);

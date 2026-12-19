@@ -269,8 +269,19 @@ sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
   Verträge, die mit einer Rente verknüpft sind – sie fallen im Ruhestand weg) und deine
   **Ø Ausgaben** der letzten 12 Monate mit Buchungen. Je Wert ein Balken, die beiden Maßstäbe als
   Striche, dazu der Anteil in Prozent. Die Prognose gilt für das Jahr des Rentenbeginns; die Zeile
-  **Prognose in heutiger Kaufkraft** rechnet sie mit 2 % Inflation im Jahr auf heute zurück. Alle
-  Renten sind brutto – Steuer sowie Kranken- und Pflegeversicherung gehen noch ab.
+  **Prognose in heutiger Kaufkraft** rechnet sie mit 2 % Inflation im Jahr auf heute zurück. Das
+  **?** neben der Überschrift erklärt mit deinen eigenen Zahlen, was verglichen wird, wie Balken
+  und Prozente zu lesen sind und was die Karte nicht wissen kann.
+- **Abzüge im Ruhestand:** Die Renten sind brutto, im Ruhestand gehen noch Einkommensteuer und –
+  bei gesetzlich Versicherten – Kranken- und Pflegeversicherung ab. Wie viel das ist, hängt von
+  der Art der Rente und deinen übrigen Einkünften ab; Trackalizer rechnet das nicht selbst aus.
+  Über **Abzüge festlegen** auf der Karte trägst du deine Schätzung in Prozent ein. Mit **Je Säule
+  einen eigenen Satz** bekommt jede Säule einen eigenen Satz, denn gesetzliche, betriebliche und
+  private Renten werden sehr verschieden belastet; eine Säule ohne eigenen Satz nimmt den
+  allgemeinen. Gibst du an, ob du im Ruhestand gesetzlich oder privat krankenversichert bist,
+  erklärt der Dialog, was bei dir von welcher Säule abgeht; die Sätze trägst du trotzdem selbst
+  ein. Danach vergleicht die Karte netto, die Bruttowerte stehen klein daneben. Leer
+  gelassen bleibt es beim Bruttovergleich.
 - **Stände:** Unten auf jeder Karte öffnet **… Stände** ein Fenster mit allen gespeicherten
   Ständen: oben die erreichbare Rente als Balken über die Jahre, darunter die Liste.
 - **Dokumente:** Ist Paperless verbunden, öffnet **Dokumente** auf jeder Karte ein Fenster mit den

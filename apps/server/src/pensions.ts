@@ -1,7 +1,11 @@
-import { contract, pensionClaim, pensionValue, type Db } from "@trackalizer/db";
+import { contract, pensionClaim, pensionValue, userSetting, type Db } from "@trackalizer/db";
 import {
   contractTotals,
   monthEnd,
+  netPensionSums,
+  NO_PENSION_DEDUCTIONS,
+  pensionDeductionsSchema,
+  type PensionDeductions,
   PENSION_PILLARS,
   PENSION_VALUE_KEYS,
   pensionTotals,
@@ -86,7 +90,24 @@ const EXPENSE_MONTHS = 12;
  * to a claim (paying into it ends with the pension), the average expenses of the last whole months
  * that have bookings, and the projected pensions in today's money.
  */
+const DEDUCTIONS_KEY = "pensionDeductions";
+
+/** The deductions the user expects in retirement (a user setting); none until set. */
+export function loadPensionDeductions(db: Db, me: string): PensionDeductions {
+  const row = db.select().from(userSetting).where(and(eq(userSetting.userId, me), eq(userSetting.key, DEDUCTIONS_KEY))).get();
+  const parsed = pensionDeductionsSchema.safeParse(row?.value);
+  return parsed.success ? parsed.data : NO_PENSION_DEDUCTIONS;
+}
+
+export function savePensionDeductions(db: Db, me: string, value: PensionDeductions): void {
+  db.insert(userSetting)
+    .values({ userId: me, key: DEDUCTIONS_KEY, value })
+    .onConflictDoUpdate({ target: [userSetting.userId, userSetting.key], set: { value } })
+    .run();
+}
+
 export function pensionCoverage(db: Db, me: string, claims: PensionClaimDto[], today: string): PensionCoverageDto {
+  const deductions = loadPensionDeductions(db, me);
   const linked = new Set(claims.flatMap((c) => (!c.archived && c.contract ? [c.contract.id] : [])));
   const contracts = contractDtos(db, me, today);
   const all = contractTotals(contracts, today).monthly;
@@ -105,6 +126,8 @@ export function pensionCoverage(db: Db, me: string, claims: PensionClaimDto[], t
     expenses: spent.length ? Math.round(spent.reduce((a, e) => a + e, 0) / spent.length) : null,
     expenseMonths: spent.length,
     projectedToday: projectedInTodaysMoney(claims, today),
+    deductions,
+    net: netPensionSums(claims, deductions, today),
   };
 }
 

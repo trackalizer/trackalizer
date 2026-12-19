@@ -250,6 +250,17 @@ export interface PensionCoverageDto {
   expenseMonths: number;
   /** The projected reachable pensions in today's money (`PENSION_INFLATION` a year until each start). */
   projectedToday: number;
+  /** The deductions in retirement the user expects (tax, health and care insurance), in percent. */
+  deductions: PensionDeductions;
+  /** The three pension sums after the deductions; null while no rate is set. */
+  net: PensionNetSums | null;
+}
+
+/** Monthly pensions compared with today's costs: guaranteed reachable, projected reachable at the start and in today's money. */
+export interface PensionNetSums {
+  guaranteedReachable: number;
+  projectedReachable: number;
+  projectedToday: number;
 }
 
 export interface PensionsDto {
@@ -280,6 +291,54 @@ export function pensionTotals(claims: Pick<PensionClaimDto, "archived" | "values
   return totals;
 }
 
+const deductionRate = z.number().min(0).max(100).nullable().default(null);
+
+/**
+ * Expected deductions from the pensions in retirement, in percent: one rate for all, and optionally
+ * one per pillar (statutory pensions pay health and care insurance, occupational ones are taxed in
+ * full, private ones only with their yield share). A pillar without its own rate takes the general one.
+ */
+export const pensionDeductionsSchema = z.object({
+  /** Health insurance in retirement: statutory or private; it only picks the help text, nothing is computed from it. */
+  healthInsurance: z.enum(["statutory", "private"]).nullable().default(null),
+  rate: deductionRate,
+  pillars: z.object({ statutory: deductionRate, occupational: deductionRate, private: deductionRate }).default({ statutory: null, occupational: null, private: null }),
+});
+export type PensionDeductions = z.infer<typeof pensionDeductionsSchema>;
+export const NO_PENSION_DEDUCTIONS: PensionDeductions = { healthInsurance: null, rate: null, pillars: { statutory: null, occupational: null, private: null } };
+
+/** The rate for a pillar: its own, else the general one; null when neither is set. */
+export function pensionDeductionRate(d: PensionDeductions, pillar: PensionPillar): number | null {
+  return d.pillars[pillar] ?? d.rate;
+}
+
+/** The rates as text: "20 %", with own pillar rates "20 % · Privat 10 %" (pillar names from the UI). */
+export function pensionDeductionsText(d: PensionDeductions, pillars: Record<PensionPillar, string>, locale: string): string {
+  const pct = (n: number) => `${n.toLocaleString(locale)} %`;
+  const own = PENSION_PILLARS.filter((x) => d.pillars[x] !== null).map((x) => `${pillars[x]} ${pct(d.pillars[x]!)}`);
+  return [d.rate !== null ? pct(d.rate) : "", ...own].filter(Boolean).join(" · ");
+}
+
+/**
+ * The compared sums after the deductions, claim by claim with the rate of its pillar (a pillar
+ * without any rate counts in full); null while no rate is set at all.
+ */
+export function netPensionSums(claims: Pick<PensionClaimDto, "archived" | "values" | "pensionStart" | "pillar">[], d: PensionDeductions, today: string): PensionNetSums | null {
+  if (d.rate === null && PENSION_PILLARS.every((p) => d.pillars[p] === null)) return null;
+  const sums: PensionNetSums = { guaranteedReachable: 0, projectedReachable: 0, projectedToday: 0 };
+  for (const c of claims) {
+    const latest = c.values[0];
+    if (c.archived || !latest) continue;
+    const keep = 1 - (pensionDeductionRate(d, c.pillar) ?? 0) / 100;
+    sums.guaranteedReachable += Math.round((latest.pensionGuaranteedReachable ?? 0) * keep);
+    if (latest.pensionProjectedReachable !== null) {
+      sums.projectedReachable += Math.round(latest.pensionProjectedReachable * keep);
+      sums.projectedToday += Math.round(inTodaysMoney(latest.pensionProjectedReachable, today, c.pensionStart) * keep);
+    }
+  }
+  return sums;
+}
+
 /** Inflation assumed to bring projected pensions back to today's money. */
 export const PENSION_INFLATION = 0.02;
 
@@ -296,6 +355,17 @@ export function projectedInTodaysMoney(claims: Pick<PensionClaimDto, "archived" 
     const v = c.archived ? null : (c.values[0]?.pensionProjectedReachable ?? null);
     return v === null ? sum : sum + inTodaysMoney(v, today, c.pensionStart);
   }, 0);
+}
+
+/** An example for the help on today's money: the biggest projected pension still to start, at its start and today. */
+export function todaysMoneyExample(claims: Pick<PensionClaimDto, "archived" | "values" | "pensionStart">[], today: string): { nominal: number; today: number; year: string } | null {
+  let best: { nominal: number; today: number; year: string } | null = null;
+  for (const c of claims) {
+    const v = c.archived ? null : (c.values[0]?.pensionProjectedReachable ?? null);
+    if (v === null || !c.pensionStart || c.pensionStart <= today || (best && best.nominal >= v)) continue;
+    best = { nominal: v, today: inTodaysMoney(v, today, c.pensionStart), year: c.pensionStart.slice(0, 4) };
+  }
+  return best;
 }
 
 /**

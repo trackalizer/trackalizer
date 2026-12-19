@@ -16,6 +16,7 @@ import type {
   PensionClaimInput,
   PensionImportDto,
   PensionsDto,
+  PensionDeductions,
   PensionValueInput,
   ContractDto,
   ContractInput,
@@ -576,6 +577,7 @@ export const api = {
   addBudgetAssetValue: (id: string, input: BudgetAssetValueInput) => request<BudgetAssetDto>(`/budget/assets/${id}/values`, { method: "POST", body: JSON.stringify(input) }),
   deleteBudgetAssetValue: (id: string, valueId: string) => request<BudgetAssetDto>(`/budget/assets/${id}/values/${valueId}`, { method: "DELETE" }),
   pensions: () => request<PensionsDto>("/budget/pensions"),
+  savePensionDeductions: (body: PensionDeductions) => request<PensionDeductions>("/budget/pensions/deductions", { method: "PUT", body: JSON.stringify(body) }),
   importPensions: (csv: string, dryRun: boolean) => request<PensionImportDto>("/budget/pensions/import", { method: "POST", body: JSON.stringify({ csv, dryRun }) }),
   savePensionClaim: (id: string | null, input: PensionClaimInput) =>
     request<PensionClaimDto>(id ? `/budget/pensions/${id}` : "/budget/pensions", { method: id ? "PUT" : "POST", body: JSON.stringify(input) }),

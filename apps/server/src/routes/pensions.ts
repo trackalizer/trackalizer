@@ -1,9 +1,9 @@
 import { contract, pensionClaim, pensionValue } from "@trackalizer/db";
-import { PENSION_VALUE_KEYS, parsePensionCsv, pensionClaimInputSchema, pensionImportSchema, pensionValueInputSchema } from "@trackalizer/shared";
+import { PENSION_VALUE_KEYS, parsePensionCsv, pensionClaimInputSchema, pensionDeductionsSchema, pensionImportSchema, pensionValueInputSchema } from "@trackalizer/shared";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { requireUser } from "../middleware.ts";
-import { claimDtos, importPensions, ownClaim, pensionsOverview } from "../pensions.ts";
+import { claimDtos, importPensions, ownClaim, pensionsOverview, savePensionDeductions } from "../pensions.ts";
 import { serverToday } from "./goals.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -17,6 +17,12 @@ export const pensionRoutes = new Hono<AppEnv>()
     const parsed = parsePensionCsv(csv);
     if (!parsed) return c.json({ error: "pension_csv_unknown" }, 400);
     return c.json(importPensions(c.get("db"), c.get("user")!.id, parsed.rows, parsed.skipped, dryRun));
+  })
+  // The deductions in retirement (a setting; before "/:id")
+  .put("/deductions", zodValidator("json", pensionDeductionsSchema), (c) => {
+    const value = c.req.valid("json");
+    savePensionDeductions(c.get("db"), c.get("user")!.id, value);
+    return c.json(value);
   })
   .post("/", zodValidator("json", pensionClaimInputSchema), (c) => {
     const db = c.get("db");

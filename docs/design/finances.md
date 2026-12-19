@@ -446,9 +446,23 @@ are forecasts of the providers and never count towards net worth.
   projected reachable pensions, each discounted by `PENSION_INFLATION` (2 %) a year from today to
   its start (`inTodaysMoney`). Web card below the tiles: guaranteed reachable, the projection in
   today's money and the projection at the start as bars on one scale with marks for the fixed
-  costs (amber) and the expenses (red) and their shares; the note says what is left out, that the
-  pensions are gross (tax, health and care insurance still come off) and how today's money is
-  reckoned. Nothing is deducted by guesswork.
+  costs (amber) and the expenses (red) and their shares; below them one short line (gross or net,
+  the inflation rate). The "?" beside the title (and a link in that line) opens "How the card
+  reckons" with the user's own numbers: what is compared, the yardsticks (the contributions left
+  out, the months of expenses, how to read bars and shares), today's money with an example (the
+  biggest projected pension still to start, `todaysMoneyExample`), gross or net with the rates and
+  a link to set them, and what the card cannot know. The app folds the same sections out under the
+  card. Trackalizer computes no tax or insurance itself: the user enters the
+  deductions they expect in retirement (`pensionDeductions` user setting, `PUT
+  /api/budget/pensions/deductions`, dialog from the card's "Set deductions" link): one rate in
+  percent and, behind "An own rate per pillar", one per pillar (statutory, occupational and private
+  pensions bear tax and insurance very differently); a pillar without its own rate takes the
+  general one. A choice of health insurance in retirement (statutory or private, `healthInsurance`)
+  only switches the dialog's help text (what comes off which pillar, the private insurance's
+  subsidy and falling premium); no rate is derived from it. With any rate set, `coverage.net` holds the three sums after them claim by claim
+  (`netPensionSums`), the card's bars and shares use them with the gross amount beside each, and
+  the note says so; without one it compares gross and says that tax and insurance still come
+  off. The app shows the same, read only.
 - **Paperless documents** (web and app, shown when Paperless is set up): "Documents" on each
   card (a dialog on the web, a toggle in the app) searches when opened (`GET /api/paperless/documents`, the 20 best hits by date, no stored links,
   so new letters show up by themselves; the release tag applies as everywhere). The search

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, PENSION_LEVELS, PENSION_PILLARS, pensionKey, pensionPaperlessQuery, type PensionClaimDto, type PensionCoverageDto, type PensionValueDto } from "@trackalizer/shared";
+import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, pensionDeductionsText, PENSION_LEVELS, PENSION_PILLARS, pensionKey, pensionPaperlessQuery, todaysMoneyExample, type PensionClaimDto, type PensionCoverageDto, type PensionValueDto } from "@trackalizer/shared";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -210,7 +210,7 @@ export default function PensionsScreen() {
               <Text style={{ color: c.text, fontWeight: "600" }}>{p.totalsTitle}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{PENSION_LEVELS.map((l) => tile(p.levels[l], totals.pension[l]))}</View>
               <Muted style={{ fontSize: 12 }}>{p.totalsHint}</Muted>
-              {pensions.data?.coverage && <Coverage coverage={pensions.data.coverage} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} />}
+              {pensions.data?.coverage && <Coverage coverage={pensions.data.coverage} claims={pensions.data.claims} guaranteed={totals.pension.guaranteedReachable} projected={totals.pension.projectedReachable} />}
             </>
           )}
           {ordered.map(card)}
@@ -226,16 +226,18 @@ export default function PensionsScreen() {
 }
 
 /** The expected pension against today's costs: a bar per value on one scale, marks for fixed costs and average expenses – as on the web. */
-function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCoverageDto; guaranteed: number; projected: number }) {
+function Coverage({ coverage, claims, guaranteed, projected }: { coverage: PensionCoverageDto; claims: PensionClaimDto[]; guaranteed: number; projected: number }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const c = useTheme();
-  const { fixedCosts, expenses } = coverage;
+  const [help, setHelp] = useState(false);
+  const { fixedCosts, expenses, net, deductions } = coverage;
+  // With deductions set (on the web), the bars and shares use the net sums; the gross ones stay beside them.
   const rows = [
-    { key: "guaranteed", label: p.levels.guaranteedReachable, value: guaranteed, strong: true },
-    { key: "today", label: p.coverageProjectedToday, value: coverage.projectedToday, strong: true },
-    { key: "projected", label: p.coverageProjectedNominal, value: projected, strong: false },
-  ].filter((r) => r.value > 0);
+    { key: "guaranteed", label: p.levels.guaranteedReachable, gross: guaranteed, value: net ? net.guaranteedReachable : guaranteed, strong: true },
+    { key: "today", label: p.coverageProjectedToday, gross: coverage.projectedToday, value: net ? net.projectedToday : coverage.projectedToday, strong: true },
+    { key: "projected", label: p.coverageProjectedNominal, gross: projected, value: net ? net.projectedReachable : projected, strong: false },
+  ].filter((r) => r.gross > 0);
   if (!rows.length) return null;
   const max = Math.max(1, fixedCosts, expenses ?? 0, ...rows.map((r) => r.value));
   const pct = (n: number) => `${(n / max) * 100}%` as const;
@@ -243,7 +245,13 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
   const marks = [{ value: fixedCosts, label: p.coverageFixed, color: c.warn }, ...(expenses !== null ? [{ value: expenses, label: p.coverageExpenses, color: c.danger }] : [])].filter((m) => m.value > 0);
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={{ color: c.text, fontWeight: "600" }}>{p.coverageTitle}</Text>
+      <View style={{ gap: 2 }}>
+        <Pressable onPress={() => setHelp(!help)} accessibilityRole="button" accessibilityLabel={p.coverageHelp} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ color: c.text, fontWeight: "600" }}>{p.coverageTitle}</Text>
+          <Icon name="help-outline" size={18} color={help ? c.brand : c.muted} />
+        </Pressable>
+        {net && <Muted style={{ fontSize: 12 }}>{p.coverageDeductions(pensionDeductionsText(deductions, p.pillars, locale))}</Muted>}
+      </View>
       {marks.map((m) => (
         <View key={m.label} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <View style={{ width: 3, height: 12, backgroundColor: m.color }} />
@@ -255,7 +263,10 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
         <View key={r.key} style={{ gap: 3 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
             <Muted style={{ fontSize: 12, flexShrink: 1 }}>{r.label}</Muted>
-            <Text style={{ color: c.text, fontWeight: r.strong ? "600" : "400" }}>{money(locale, r.value)}</Text>
+            <Text style={{ color: c.text, fontWeight: r.strong ? "600" : "400" }}>
+              {money(locale, r.value)}
+              {net && <Text style={{ color: c.muted, fontSize: 11, fontWeight: "400" }}>{`  ${p.coverageGross(money(locale, r.gross))}`}</Text>}
+            </Text>
           </View>
           <View style={{ height: 12, borderRadius: 4, backgroundColor: c.border }}>
             <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: pct(r.value), borderRadius: 4, backgroundColor: c.brand, opacity: r.strong ? 1 : 0.35 }} />
@@ -268,15 +279,8 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
           </Muted>
         </View>
       ))}
-      <Muted style={{ fontSize: 11 }}>
-        {[
-          coverage.contributions > 0 ? p.coverageContributions(money(locale, coverage.contributions)) : "",
-          expenses !== null ? p.coverageExpenseMonths(coverage.expenseMonths) : p.coverageNoExpenses,
-          p.coverageHint((PENSION_INFLATION * 100).toLocaleString(locale)),
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      </Muted>
+      <Muted style={{ fontSize: 11 }}>{(net ? p.coverageShortNet : p.coverageShortGross)((PENSION_INFLATION * 100).toLocaleString(locale))}</Muted>
+      {help && <CoverageHelp coverage={coverage} claims={claims} />}
     </Card>
   );
 }
@@ -303,6 +307,39 @@ function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
         </Pressable>
       ))}
       {docs.data.count > docs.data.documents.length && <Muted style={{ fontSize: 12 }}>{p.documentsMore(docs.data.documents.length, docs.data.count)}</Muted>}
+    </View>
+  );
+}
+
+/** "How the card reckons", folded out under the card: the same sections as on the web, with the user's own numbers. */
+function CoverageHelp({ coverage, claims }: { coverage: PensionCoverageDto; claims: PensionClaimDto[] }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.pensions;
+  const h = p.help;
+  const c = useTheme();
+  const rate = (PENSION_INFLATION * 100).toLocaleString(locale);
+  const example = todaysMoneyExample(claims, today());
+  const sections: [string, string[]][] = [
+    [h.compareTitle, h.compare],
+    [h.yardsticksTitle, [h.fixed(coverage.contributions > 0 ? money(locale, coverage.contributions) : null), h.expenses(coverage.expenses !== null ? coverage.expenseMonths : null), h.bars]],
+    [h.moneyTitle, [h.money(rate), ...(example ? [h.moneyExample(money(locale, example.nominal), example.year, money(locale, example.today))] : [])]],
+    [h.netTitle, [coverage.net ? h.net(pensionDeductionsText(coverage.deductions, p.pillars, locale)) : h.gross]],
+    [h.missingTitle, h.missing],
+  ];
+  return (
+    <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 10 }}>
+      <Text style={{ color: c.text, fontWeight: "600" }}>{p.coverageHelp}</Text>
+      {sections.map(([title, lines]) => (
+        <View key={title} style={{ gap: 4 }}>
+          <Text style={{ color: c.text, fontSize: 13, fontWeight: "600" }}>{title}</Text>
+          {lines.map((l) => (
+            <View key={l} style={{ flexDirection: "row", gap: 6 }}>
+              <Muted style={{ fontSize: 13 }}>•</Muted>
+              <Muted style={{ fontSize: 13, flex: 1 }}>{l}</Muted>
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }

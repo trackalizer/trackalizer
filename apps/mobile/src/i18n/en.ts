@@ -1041,10 +1041,39 @@ export const en: Messages = {
       coverageProjectedNominal: "Projection at the start",
       coverageOfFixed: (share: string) => `${share} of fixed costs`,
       coverageOfExpenses: (share: string) => `${share} of expenses`,
-      coverageContributions: (amount: string) => `Fixed costs without the ${amount} a month paid into your pension contracts.`,
-      coverageExpenseMonths: (n: number) => `Expenses: average of the last ${n === 1 ? "month" : `${n} months`} with bookings, transfers left out.`,
-      coverageNoExpenses: "There are no bookings of the last 12 months for the expenses.",
-      coverageHint: (rate: string) => `Pensions are gross – tax and health and care insurance still come off. The projection is for the year the pension starts; in today's money with ${rate} % inflation a year until then.`,
+      coverageShortGross: (rate: string) => `Gross · today's money with ${rate} % inflation a year.`,
+      coverageShortNet: (rate: string) => `Net after your deductions · today's money with ${rate} % inflation a year.`,
+      coverageHelp: "How the card reckons",
+      help: {
+        compareTitle: "What is compared",
+        compare: [
+          "Guaranteed reachable: the monthly pension the providers promise for the start if you keep paying in until then – the safe minimum.",
+          "Projection at the start: what the providers expect with assumed returns and pension increases, in euros of the year the pension starts.",
+          "Projection in today's money: the same amount at today's prices, so it can be set against your costs today.",
+        ],
+        yardsticksTitle: "The yardsticks",
+        fixed: (contributions: string | null) =>
+          `Fixed costs today (amber mark): your running contracts per month${contributions ? ` – without the ${contributions} paid into pension contracts, as these contributions end when the pension starts` : ""}.`,
+        expenses: (months: number | null) =>
+          months
+            ? `Average expenses (red mark): the average of your expenses ${months === 1 ? "of the last month" : `of the last ${months} months`} with bookings, without transfers between your accounts.`
+            : "Average expenses: there are no bookings of the last 12 months for them yet.",
+        bars: "Where the green bar reaches past a mark, the pension covers that amount. The percentages set the two against each other: 100 % means the pension covers the amount exactly, above that something is left over.",
+        moneyTitle: "Today's money",
+        money: (rate: string) => `With ${rate} % inflation a year, a euro is worth less at the start of the pension than today. So each projection is taken back from the year it starts to today.`,
+        moneyExample: (amount: string, year: string, today: string) => `For example: ${amount} a month from ${year} are worth about ${today} today.`,
+        netTitle: "Gross or net",
+        gross: "The pensions are gross. In retirement, income tax and – depending on your health insurance – health and care insurance still come off. Set your estimated deductions in the browser, and the card compares net.",
+        net: (rates: string) => `The pensions are reckoned net, with your estimated deductions (${rates}). The gross amounts stand small beside them.`,
+        missingTitle: "What the card cannot know",
+        missing: [
+          "Your costs in retirement may look different: loans are paid off, contributions change, health may cost more.",
+          "Lump sums and saved capital are not counted.",
+          "All pensions are the providers' projections as of today; each new statement can change them.",
+        ],
+      },
+      coverageGross: (amount: string) => `gross ${amount}`,
+      coverageDeductions: (rates: string) => `Deductions ${rates}`,
       documents: "Documents",
       documentsNone: (query: string) => `Nothing found for ${query}.`,
       documentsMore: (shown: number, all: number) => `The best ${shown} of ${all} hits, by date.`,
