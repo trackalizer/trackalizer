@@ -428,8 +428,10 @@ are forecasts of the providers and never count towards net worth.
   sum and capital value as lines when given, current capital, reference date (amber with a
   warning when older than 15 months, `isPensionStale`), linked or suggested contract, notes
   (two lines), the facts behind "Facts", the statements behind "n statements" (bars of the
-  reachable pension from two on, delete per statement); add statement, edit, delete. Archived
-  ones behind a toggle.
+  reachable pension from two on, edit and delete per statement); add statement, edit, delete.
+  Archived ones behind a toggle. The statement form starts from the stored statement of the
+  chosen date (saving replaces it, said in amber) or, for a new date, from the newest one (said
+  below the date); the fields refill when the date moves to another source.
 - MCP `get_pensions` (claims with value sets and totals; provider and product texts marked as
   third-party data); no write tool.
 - Later: insight "expected pension vs. today's fixed costs", Paperless documents linked by

@@ -265,8 +265,10 @@ sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
   die Karte **Mit Vertrag „…“ verknüpfen** an. Danach steht der Beitrag im Monat neben der
   erwarteten Rente. Im Bearbeiten-Dialog lässt sich jeder Vertrag wählen.
 - **Von Hand:** **Anspruch anlegen** für Vorsorge, die nicht im Portal steht, und **Stand
-  eintragen** für einen Stichtag (etwa aus einem älteren Brief). Ein Stand am selben Stichtag
-  ersetzt den alten.
+  eintragen** für einen Stichtag (etwa aus einem älteren Brief). Das Formular ist mit dem
+  neuesten Stand vorbelegt, der Hinweis unter dem Stichtag nennt ihn. Wählst du einen Stichtag,
+  der schon gespeichert ist, zeigt es dessen Werte, und Speichern ersetzt ihn. Im Verlauf öffnet
+  der Stift einen Stand direkt zum Bearbeiten.
 
 ## In der App
 

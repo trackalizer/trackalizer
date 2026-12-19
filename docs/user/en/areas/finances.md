@@ -253,7 +253,9 @@ These are forecasts of the providers; they do not count towards the net worth.
   **Link contract "…"**. Then the contribution per month stands next to the expected pension. The
   edit dialog lets you pick any contract.
 - **By hand:** **Add entitlement** for pensions not in the portal, and **Add statement** for a
-  reference date (from an older letter, say). A statement on the same date replaces the old one.
+  reference date (from an older letter, say). The form is filled in from the newest statement,
+  and the note below the date names it. Pick a date that is already stored and it shows that
+  statement's values; saving replaces it. In the history, the pencil opens a statement for editing.
 
 ## In the app
 

@@ -41,7 +41,7 @@ export function BudgetPensionsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: PENSIONS, queryFn: api.pensions });
   const [editing, setEditing] = useState<PensionClaimDto | "new" | null>(null);
-  const [valuing, setValuing] = useState<PensionClaimDto | null>(null);
+  const [valuing, setValuing] = useState<{ claim: PensionClaimDto; asOf?: string } | null>(null);
   const [importing, setImporting] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: PENSIONS });
@@ -134,9 +134,9 @@ export function BudgetPensionsPage() {
             </ul>
           </details>
         )}
-        {c.values.length > 0 && <History claim={c} onDelete={async (v) => (await confirm(p.confirmDeleteValues)) && removeValues.mutate({ id: c.id, valueId: v.id })} />}
+        {c.values.length > 0 && <History claim={c} onEdit={(v) => setValuing({ claim: c, asOf: v.asOf })} onDelete={async (v) => (await confirm(p.confirmDeleteValues)) && removeValues.mutate({ id: c.id, valueId: v.id })} />}
         <div className="flex flex-wrap gap-2">
-          <button className="btn-secondary" onClick={() => setValuing(c)}>
+          <button className="btn-secondary" onClick={() => setValuing({ claim: c })}>
             <Icon name="add" className="size-4" />
             {p.addValues}
           </button>
@@ -211,8 +211,8 @@ export function BudgetPensionsPage() {
         </Modal>
       )}
       {valuing && (
-        <Modal title={`${p.addValues} · ${valuing.product || valuing.provider}`} onClose={() => setValuing(null)}>
-          <ValuesForm claim={valuing} onDone={() => setValuing(null)} />
+        <Modal title={`${valuing.asOf ? p.editValues : p.addValues} · ${valuing.claim.product || valuing.claim.provider}`} onClose={() => setValuing(null)}>
+          <ValuesForm claim={valuing.claim} asOf={valuing.asOf} onDone={() => setValuing(null)} />
         </Modal>
       )}
       {importing && (
@@ -240,7 +240,7 @@ const claimInput = (c: PensionClaimDto) => ({
 });
 
 /** The value sets, newest first, with bars of the reachable monthly pension once there are two. */
-function History({ claim, onDelete }: { claim: PensionClaimDto; onDelete: (v: PensionValueDto) => void }) {
+function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: (v: PensionValueDto) => void; onDelete: (v: PensionValueDto) => void }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const reachable = (v: PensionValueDto) => v.pensionProjectedReachable ?? v.pensionGuaranteedReachable ?? v.pensionGuaranteedReached;
@@ -266,6 +266,9 @@ function History({ claim, onDelete }: { claim: PensionClaimDto; onDelete: (v: Pe
             <span className="min-w-0 flex-1 truncate tabular-nums">
               {[v.pensionGuaranteedReached, v.pensionProjectedReachable].map((x) => (x === null ? "–" : money(locale, x))).join(" · ")}
             </span>
+            <button className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label={p.editValues} title={p.editValues} onClick={() => onEdit(v)}>
+              <Icon name="edit" className="size-4" />
+            </button>
             <button className="text-stone-400 hover:text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={() => onDelete(v)}>
               <Icon name="delete" className="size-4" />
             </button>
@@ -354,17 +357,34 @@ function ClaimForm({ claim, onDone }: { claim: PensionClaimDto | null; onDone: (
   );
 }
 
-function ValuesForm({ claim, onDone }: { claim: PensionClaimDto; onDone: () => void }) {
+type ValueField = PensionValueKey | "currentCapital";
+const VALUE_FIELDS: ValueField[] = [...PENSION_KINDS.flatMap((k) => PENSION_LEVELS.map((l) => pensionKey(k, l))), "currentCapital"];
+
+/**
+ * Enters a value set. The fields start from the stored set of the chosen date (which saving
+ * replaces) or, for a new date, from the newest set; they refill when the date moves to another source.
+ */
+function ValuesForm({ claim, asOf: initialAsOf, onDone }: { claim: PensionClaimDto; asOf?: string; onDone: () => void }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const queryClient = useQueryClient();
-  const latest = claim.values[0];
-  const start = (k: PensionValueKey | "currentCapital") => (latest?.[k] != null ? moneyInputValue(latest[k]!, locale) : "");
-  const [asOf, setAsOf] = useState(today());
-  const [fields, setFields] = useState<Record<PensionValueKey | "currentCapital", string>>(
-    Object.fromEntries([...PENSION_KINDS.flatMap((k) => PENSION_LEVELS.map((l) => pensionKey(k, l))), "currentCapital" as const].map((k) => [k, start(k)])) as Record<PensionValueKey | "currentCapital", string>,
-  );
-  const parsed = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.trim() ? parseMoney(v) : null])) as Record<PensionValueKey | "currentCapital", number | null>;
+  const sourceFor = (date: string) => claim.values.find((v) => v.asOf === date) ?? claim.values[0] ?? null;
+  const fill = (v: PensionValueDto | null) =>
+    Object.fromEntries(VALUE_FIELDS.map((k) => [k, v?.[k] != null ? moneyInputValue(v[k]!, locale) : ""])) as Record<ValueField, string>;
+  const [asOf, setAsOf] = useState(initialAsOf ?? today());
+  const source = sourceFor(asOf);
+  const [fields, setFields] = useState(() => fill(source));
+  const [filledFrom, setFilledFrom] = useState(source?.id ?? null);
+  const changeDate = (date: string) => {
+    setAsOf(date);
+    const next = sourceFor(date);
+    if ((next?.id ?? null) !== filledFrom) {
+      setFields(fill(next));
+      setFilledFrom(next?.id ?? null);
+    }
+  };
+  const replaces = source !== null && source.asOf === asOf;
+  const parsed = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.trim() ? parseMoney(v) : null])) as Record<ValueField, number | null>;
   const invalid = Object.entries(fields).some(([k, v]) => v.trim() && (parsed[k as PensionValueKey] === null || parsed[k as PensionValueKey]! < 0));
   const save = useMutation({
     mutationFn: () => api.addPensionValues(claim.id, { asOf, ...parsed }),
@@ -373,7 +393,7 @@ function ValuesForm({ claim, onDone }: { claim: PensionClaimDto; onDone: () => v
       onDone();
     },
   });
-  const input = (k: PensionValueKey | "currentCapital", label: string) => (
+  const input = (k: ValueField, label: string) => (
     <div key={k}>
       <label className="label text-xs" htmlFor={`pv-${k}`}>{label}</label>
       <input id={`pv-${k}`} className="input" inputMode="decimal" placeholder="–" value={fields[k]} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
@@ -389,8 +409,13 @@ function ValuesForm({ claim, onDone }: { claim: PensionClaimDto; onDone: () => v
     >
       <div className="max-w-48">
         <label className="label" htmlFor="pv-asof">{p.asOfLabel}</label>
-        <input id="pv-asof" type="date" className="input" required value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+        <input id="pv-asof" type="date" className="input" required value={asOf} onChange={(e) => changeDate(e.target.value)} />
       </div>
+      {source && (
+        <p className={`text-xs ${replaces ? "text-amber-600" : "text-stone-500"}`}>
+          {replaces ? p.valuesReplace(dateText(locale, source.asOf)) : p.valuesPrefilled(dateText(locale, source.asOf))}
+        </p>
+      )}
       {PENSION_KINDS.map((k) => (
         <fieldset key={k} className="space-y-1">
           <legend className="text-sm font-semibold">{p.kinds[k]}</legend>
