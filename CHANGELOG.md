@@ -12,6 +12,16 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
+- **Android app:** the contracts, read only, from a tile in the finances area: fixed costs per
+  month and year with the next cancellation deadline, the breakdown by kind or top category with
+  the share of income, the contracts with their warnings, and each contract's term, notice, price
+  history and bookings (a booking opens the booking screen). No new app build needed.
+- **Android app:** the finances area has a switch at the top, Overview · Bookings · Accounts
+  (accounts with net worth and contracts), instead of one long page.
+- **Android app:** more areas have such a switch at the top: shopping (List · Receipts · Stock ·
+  Prices, replacing the links at the bottom), a vehicle (Overview · Logbook or Readings · Costs), an
+  inventory item (Details · Care), insights (Health · Money), body (History · Weighings) and
+  activity (History · Trainings). No new app build needed.
 - **Contracts:** a switch groups the contracts and the fixed costs breakdown by kind or by top
   category; the choice is remembered in the browser.
 - **Contracts:** a kind "Hosting & domains" for servers, web space and domains, with its own group

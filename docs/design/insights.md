@@ -1,7 +1,8 @@
 # Insights
 
 Data of several areas side by side ("Zusammenhänge", area key `insights`, web `/insights`, app
-tab `insights`). First version: intake and weight.
+tab `insights` with a switch Health · Money: intake, weight, weekdays, activity – or food cost,
+cash and fuel). First version: intake and weight.
 
 ## Computation
 

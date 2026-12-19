@@ -10,8 +10,8 @@ import { formatAmount } from "../lib/format.ts";
 import { useSession } from "../lib/session.tsx";
 import { useTheme } from "../lib/theme.ts";
 
-/** Average prices from the receipts; tap one for its purchases. */
-export default function PricesScreen() {
+/** Average prices from the receipts; tap one for its purchases; `embedded` in the shopping area's switch. */
+export function PricesView({ embedded = false }: { embedded?: boolean }) {
   const { t, locale } = useI18n();
   const k = t.receipts;
   const c = useTheme();
@@ -25,7 +25,7 @@ export default function PricesScreen() {
   const shown = (prices.data ?? []).filter((p) => `${p.name} ${p.brand ?? ""}`.toLocaleLowerCase().includes(needle));
   return (
     <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: k.pricesTitle }} />
+      {!embedded && <Stack.Screen options={{ title: k.pricesTitle }} />}
       <Muted>{k.pricesIntro}</Muted>
       <Input value={q} onChangeText={setQ} placeholder={k.searchPrices} autoCorrect={false} />
       <Button title={k.addPrice} icon="add" variant="secondary" onPress={() => router.push("/price-add")} />
@@ -133,4 +133,9 @@ function History({ item }: { item: PriceItemDto }) {
       )}
     </View>
   );
+}
+
+/** Prices as a screen of their own (links). */
+export default function PricesScreen() {
+  return <PricesView />;
 }

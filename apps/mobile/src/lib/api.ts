@@ -6,6 +6,7 @@ import type {
   BudgetAssetDto,
   BudgetAssetInput,
   BudgetAssetValueInput,
+  ContractsDto,
   BudgetNetWorthDto,
   BudgetBookingDto,
   BudgetBookingInput,
@@ -270,6 +271,7 @@ export function makeApi(serverUrl: string, cookie: () => Promise<string>) {
     saveBudgetAsset: (id: string | null, input: BudgetAssetInput) =>
       request<BudgetAssetDto>(id ? `/budget/assets/${encodeURIComponent(id)}` : "/budget/assets", json(id ? "PUT" : "POST", input)),
     addBudgetAssetValue: (id: string, input: BudgetAssetValueInput) => request<BudgetAssetDto>(`/budget/assets/${encodeURIComponent(id)}/values`, json("POST", input)),
+    budgetContracts: () => request<ContractsDto>("/budget/contracts"),
     budgetNetWorth: (month: string, months = 1) => request<BudgetNetWorthDto>(`/budget/networth?month=${month}&months=${months}`),
     budgetCategories: () => request<BudgetCategoryDto[]>("/budget/categories"),
     createBudgetBooking: (input: BudgetBookingInput) => request<BudgetBookingDto>("/budget/bookings", json("POST", input)),

@@ -357,5 +357,6 @@ dismisses the key.
   "new contract from this booking": `/finance/contracts?fromBooking=&month=&account=` opens the form
   filled by `suggestionFromBooking` (its group's conditions, amount monthly, range without mandate).
 - MCP `get_contracts` (contracts with derived values, suggestions, totals).
+- Android app: read only (list, detail, fixed costs breakdown), see `web-ui.md`.
 - Not built yet: linking a single split part by hand, Paperless documents, calendar
-  entries for deadlines, the app.
+  entries for deadlines.

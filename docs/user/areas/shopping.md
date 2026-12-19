@@ -101,7 +101,8 @@ Je Vorratsartikel stellst du ein:
 
 ## In der App
 
-Die App hat die Liste, darunter **Bons** (fotografieren oder teilen, offene und erledigte, Zeilen
+Die App hat oben einen Umschalter **Liste · Bons · Vorrat · Preise** (bei Bons mit der Zahl der
+offenen). Dort findest du die Liste, die **Bons** (fotografieren oder teilen, offene und erledigte, Zeilen
 zuordnen mit Lebensmittelsuche, Barcode, neuem Lebensmittel oder Produkt), **Vorrat** (per Suche
 oder Barcode hinzufügen, entnehmen, neu zählen, „reicht bis“) und **Preise**. Läden verwaltest du
 im Browser.

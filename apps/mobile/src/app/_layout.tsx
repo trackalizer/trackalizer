@@ -136,6 +136,9 @@ function SignedIn({ serverUrl, onServerChange }: { serverUrl: string; onServerCh
         <Stack.Screen name="budget-booking" options={{ presentation: "modal" }} />
         <Stack.Screen name="assets" />
         <Stack.Screen name="asset" options={{ presentation: "modal" }} />
+        <Stack.Screen name="contracts" />
+        <Stack.Screen name="contract" />
+        <Stack.Screen name="contract-costs" />
         <Stack.Screen name="asset-value" options={{ presentation: "modal" }} />
         <Stack.Screen name="vehicle-trip" options={{ presentation: "modal" }} />
         <Stack.Screen name="vehicle-cost" options={{ presentation: "modal" }} />

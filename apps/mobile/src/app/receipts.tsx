@@ -14,8 +14,8 @@ import { useTheme } from "../lib/theme.ts";
 
 export const RECEIPTS_QUERY = ["receipts"] as const;
 
-/** Receipts: photograph one (or share it to the app), open ones to work through, finished ones. */
-export default function ReceiptsScreen() {
+/** Receipts: photograph one (or share it to the app), open ones to work through, finished ones; `embedded` in the shopping area's switch (no title, no prices button). */
+export function ReceiptsView({ embedded = false }: { embedded?: boolean }) {
   const { t, lang } = useI18n();
   const k = t.receipts;
   const c = useTheme();
@@ -57,7 +57,7 @@ export default function ReceiptsScreen() {
       contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}
       refreshControl={<RefreshControl refreshing={open.isRefetching} onRefresh={() => void open.refetch()} />}
     >
-      <Stack.Screen options={{ title: k.title }} />
+      {!embedded && <Stack.Screen options={{ title: k.title }} />}
       <Muted>{k.intro}</Muted>
       {aiReady ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -96,7 +96,7 @@ export default function ReceiptsScreen() {
           )}
         </Card>
       )}
-      <Button title={k.pricesTitle} icon="sell" variant="secondary" onPress={() => router.push("/prices")} />
+      {!embedded && <Button title={k.pricesTitle} icon="sell" variant="secondary" onPress={() => router.push("/prices")} />}
     </ScrollView>
   );
 }
@@ -122,4 +122,9 @@ function ReceiptRow({ receipt: r }: { receipt: ReceiptSummaryDto }) {
       <Text style={{ color: c.text }}>{formatMoney(r.total, "EUR", locale)}</Text>
     </Pressable>
   );
+}
+
+/** Receipts as a screen of their own (shared photos, links). */
+export default function ReceiptsScreen() {
+  return <ReceiptsView />;
 }

@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { daysBetween, INVENTORY_QUERY, makeModel, PAPERLESS_SETTINGS_QUERY, paperlessLink, SOON_COLOR, taskText, useInventoryFinish } from "../components/inventory/format.ts";
-import { Button, Card, ErrorText, Icon, Input, Label, Muted } from "../components/ui.tsx";
+import { Button, Card, ErrorText, Icon, Input, Label, Muted, Segmented } from "../components/ui.tsx";
 import { dateText } from "../components/vehicles/format.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { today } from "../lib/format.ts";
@@ -15,10 +15,12 @@ import { useTheme } from "../lib/theme.ts";
  * One item: facts (serial number selectable to copy), purchase, legal warranty and guarantee with the
  * days left, status, Paperless documents (open in the browser), proof of purchase, open tasks
  * (mark done) and the history with its costs. Linking documents, receipts, bookings and the net
- * worth stays on the web.
+ * worth stays on the web. A switch below the header: details (facts, purchase, documents) ·
+ * care (tasks, history), kept in the route (`tab`).
  */
 export default function InventoryItemScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: param } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const tab = param === "care" ? "care" : "details";
   const { t, locale } = useI18n();
   const k = t.inventory;
   const c = useTheme();
@@ -102,115 +104,140 @@ export default function InventoryItemScreen() {
         }}
       />
 
-      <Card style={{ gap: 2 }}>
-        {makeModel(i) ? <Text style={{ color: c.text, fontSize: 16, fontWeight: "600", paddingBottom: 4 }}>{makeModel(i)}</Text> : null}
-        {i.category ? fact(k.category, i.category) : null}
-        {i.serialNumber
-          ? fact(
-              k.serialNumber,
-              <View>
-                <Text style={{ color: c.text, fontVariant: ["tabular-nums"] }} selectable>
-                  {i.serialNumber}
-                </Text>
-                <Muted style={{ fontSize: 11 }}>{k.copyHint}</Muted>
-              </View>,
-            )
-          : null}
-        {i.location ? fact(k.location, i.location) : null}
-        {fact(
-          k.status,
-          <Text style={{ color: i.status === "defective" ? c.danger : c.text }}>{i.statusDate ? k.statusSince(k.statuses[i.status], dateText(locale, i.statusDate)) : k.statuses[i.status]}</Text>,
-        )}
-        {i.notes ? <Text style={{ color: c.text, paddingTop: 6 }}>{i.notes}</Text> : null}
-      </Card>
+      <Segmented
+        stretch
+        value={tab}
+        options={[
+          { value: "details", label: k.tabs.details },
+          { value: "care", label: i.tasks.length ? `${k.tabs.care} (${i.tasks.length})` : k.tabs.care },
+        ]}
+        onChange={(x) => router.setParams({ tab: x })}
+      />
 
-      <Card style={{ gap: 2 }}>
-        <Label>{k.purchase}</Label>
-        {fact(k.purchaseDate, i.purchaseDate ? dateText(locale, i.purchaseDate) : k.notSet)}
-        {i.price !== null ? fact(k.price, money(i.price)) : null}
-        {i.shop ? fact(k.shop, i.shop) : null}
-        {fact(k.legalWarranty, cover(i.legalWarrantyEnd, i.legalWarrantyMonths === null ? k.noLegalWarranty : k.noPurchaseDate))}
-        {fact(k.guarantee, cover(i.guaranteeUntil, k.noGuarantee))}
-        {i.receipt && <Text style={{ color: c.text, paddingTop: 4 }}>{k.receipt(i.receipt.shopName, dateText(locale, i.receipt.date), money(i.receipt.total))}</Text>}
-        {i.payment && <Text style={{ color: c.text }}>{k.payment(i.payment.accountName, dateText(locale, i.payment.date), money(Math.abs(i.payment.amount)))}</Text>}
-        {i.value && (
-          <Pressable onPress={() => i.assetId && router.push({ pathname: "/asset-value", params: { id: i.assetId } })}>
-            <Text style={{ color: c.text }}>{k.value(money(i.value.amount), dateText(locale, i.value.date))}</Text>
-          </Pressable>
-        )}
-      </Card>
+      {tab === "details" && (
+        <>
+          <Card style={{ gap: 2 }}>
+            {makeModel(i) ? <Text style={{ color: c.text, fontSize: 16, fontWeight: "600", paddingBottom: 4 }}>{makeModel(i)}</Text> : null}
+            {i.category ? fact(k.category, i.category) : null}
+            {i.serialNumber
+              ? fact(
+                  k.serialNumber,
+                  <View>
+                    <Text style={{ color: c.text, fontVariant: ["tabular-nums"] }} selectable>
+                      {i.serialNumber}
+                    </Text>
+                    <Muted style={{ fontSize: 11 }}>{k.copyHint}</Muted>
+                  </View>,
+                )
+              : null}
+            {i.location ? fact(k.location, i.location) : null}
+            {fact(
+              k.status,
+              <Text style={{ color: i.status === "defective" ? c.danger : c.text }}>{i.statusDate ? k.statusSince(k.statuses[i.status], dateText(locale, i.statusDate)) : k.statuses[i.status]}</Text>,
+            )}
+            {i.notes ? <Text style={{ color: c.text, paddingTop: 6 }}>{i.notes}</Text> : null}
+          </Card>
 
-      {hasDocuments && (
-        <Card style={{ gap: 0 }}>
-          <Label>{k.documents}</Label>
-          {i.documentList.map((d) => (
-            <Pressable
-              key={d.id}
-              accessibilityRole="link"
-              disabled={!address}
-              onPress={() => address && void Linking.openURL(paperlessLink(address, d.paperlessId))}
-              style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }, pressed && { opacity: 0.6 }]}
-            >
-              <Icon name="description" size={18} color={c.muted} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text }} numberOfLines={2}>
-                  {d.title || `#${d.paperlessId}`}
-                </Text>
-                <Muted style={{ fontSize: 12 }}>{k.roles[d.role]}</Muted>
-              </View>
-              {address && <Icon name="open-in-new" size={18} color={c.brand} />}
-            </Pressable>
-          ))}
-          {paperless.data && !address && <Muted style={{ fontSize: 12 }}>{k.noPaperless}</Muted>}
-        </Card>
+          <Card style={{ gap: 2 }}>
+            <Label>{k.purchase}</Label>
+            {fact(k.purchaseDate, i.purchaseDate ? dateText(locale, i.purchaseDate) : k.notSet)}
+            {i.price !== null ? fact(k.price, money(i.price)) : null}
+            {i.shop ? fact(k.shop, i.shop) : null}
+            {fact(k.legalWarranty, cover(i.legalWarrantyEnd, i.legalWarrantyMonths === null ? k.noLegalWarranty : k.noPurchaseDate))}
+            {fact(k.guarantee, cover(i.guaranteeUntil, k.noGuarantee))}
+            {i.receipt && <Text style={{ color: c.text, paddingTop: 4 }}>{k.receipt(i.receipt.shopName, dateText(locale, i.receipt.date), money(i.receipt.total))}</Text>}
+            {i.payment && <Text style={{ color: c.text }}>{k.payment(i.payment.accountName, dateText(locale, i.payment.date), money(Math.abs(i.payment.amount)))}</Text>}
+            {i.value && (
+              <Pressable onPress={() => i.assetId && router.push({ pathname: "/asset-value", params: { id: i.assetId } })}>
+                <Text style={{ color: c.text }}>{k.value(money(i.value.amount), dateText(locale, i.value.date))}</Text>
+              </Pressable>
+            )}
+          </Card>
+
+          {hasDocuments && (
+            <Card style={{ gap: 0 }}>
+              <Label>{k.documents}</Label>
+              {i.documentList.map((d) => (
+                <Pressable
+                  key={d.id}
+                  accessibilityRole="link"
+                  disabled={!address}
+                  onPress={() => address && void Linking.openURL(paperlessLink(address, d.paperlessId))}
+                  style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }, pressed && { opacity: 0.6 }]}
+                >
+                  <Icon name="description" size={18} color={c.muted} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.text }} numberOfLines={2}>
+                      {d.title || `#${d.paperlessId}`}
+                    </Text>
+                    <Muted style={{ fontSize: 12 }}>{k.roles[d.role]}</Muted>
+                  </View>
+                  {address && <Icon name="open-in-new" size={18} color={c.brand} />}
+                </Pressable>
+              ))}
+              {paperless.data && !address && <Muted style={{ fontSize: 12 }}>{k.noPaperless}</Muted>}
+            </Card>
+          )}
+        </>
       )}
 
-      <Card style={{ gap: 6 }}>
-        <Label>{k.tasks}</Label>
-        {i.tasks.length === 0 && <Muted>{k.noTasks}</Muted>}
-        {i.tasks.map((task) => (
-          <View key={task.id} style={{ gap: 6 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Pressable style={{ flex: 1 }} onPress={() => editTask(task)} accessibilityRole="button">
-                <Text style={{ color: task.overdue ? c.danger : c.text }}>{taskText(t, locale, task)}</Text>
-                {task.intervalMonths !== null || task.note ? <Muted style={{ fontSize: 12 }}>{[task.intervalMonths !== null ? k.every(task.intervalMonths) : "", task.note].filter(Boolean).join(" · ")}</Muted> : null}
-              </Pressable>
-              <Button title={k.done} icon="check" variant="secondary" onPress={() => openDone(task)} />
-            </View>
-            {doneFor === task.id && (
-              <View style={{ gap: 6, paddingBottom: 6 }}>
-                <Input value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder={k.cost} accessibilityLabel={k.cost} />
-                <Input value={note} onChangeText={setNote} placeholder={k.note} accessibilityLabel={k.note} maxLength={1000} />
-                {invalid && <ErrorText>{t.errors.invalid_input}</ErrorText>}
-                <Button title={k.doneToday} icon="check" busy={done.isPending} onPress={() => submitDone(task)} />
+      {tab === "care" && (
+        <>
+          <Card style={{ gap: 6 }}>
+            <Label>{k.tasks}</Label>
+            {i.tasks.length === 0 && <Muted>{k.noTasks}</Muted>}
+            {i.tasks.map((task) => (
+              <View key={task.id} style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Pressable style={{ flex: 1 }} onPress={() => editTask(task)} accessibilityRole="button">
+                    <Text style={{ color: task.overdue ? c.danger : c.text }}>{taskText(t, locale, task)}</Text>
+                    {task.intervalMonths !== null || task.note ? (
+                      <Muted style={{ fontSize: 12 }}>{[task.intervalMonths !== null ? k.every(task.intervalMonths) : "", task.note].filter(Boolean).join(" · ")}</Muted>
+                    ) : null}
+                  </Pressable>
+                  <Button title={k.done} icon="check" variant="secondary" onPress={() => openDone(task)} />
+                </View>
+                {doneFor === task.id && (
+                  <View style={{ gap: 6, paddingBottom: 6 }}>
+                    <Input value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder={k.cost} accessibilityLabel={k.cost} />
+                    <Input value={note} onChangeText={setNote} placeholder={k.note} accessibilityLabel={k.note} maxLength={1000} />
+                    {invalid && <ErrorText>{t.errors.invalid_input}</ErrorText>}
+                    <Button title={k.doneToday} icon="check" busy={done.isPending} onPress={() => submitDone(task)} />
+                  </View>
+                )}
               </View>
-            )}
-          </View>
-        ))}
-        {done.error && <ErrorText>{errorText(t, done.error)}</ErrorText>}
-        <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
-          <Button title={k.addTask} icon="add" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/inventory-task", params: { id } })} />
-          <Button title={k.addHistory} icon="history" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/inventory-task", params: { id, history: "1" } })} />
-        </View>
-      </Card>
-
-      <Card style={{ gap: 0 }}>
-        <Label>{k.history}</Label>
-        {i.history.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noHistory}</Muted>}
-        {i.history.map((h) => (
-          <Pressable key={h.id} accessibilityRole="button" onPress={() => editTask(h)} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }, pressed && { opacity: 0.6 }]}>
-            <Icon name="history" size={18} color={c.muted} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: c.text }} numberOfLines={1}>
-                {h.title}
-              </Text>
-              <Muted style={{ fontSize: 12 }}>{[h.doneAt ? dateText(locale, h.doneAt) : "", h.note].filter(Boolean).join(" · ")}</Muted>
+            ))}
+            {done.error && <ErrorText>{errorText(t, done.error)}</ErrorText>}
+            <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
+              <Button title={k.addTask} icon="add" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/inventory-task", params: { id } })} />
+              <Button title={k.addHistory} icon="history" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/inventory-task", params: { id, history: "1" } })} />
             </View>
-            {h.cost !== null && <Text style={{ color: c.text, fontVariant: ["tabular-nums"] }}>{money(h.cost)}</Text>}
-          </Pressable>
-        ))}
-        {i.historyCost > 0 && <Text style={{ color: c.text, fontWeight: "600", paddingTop: 6 }}>{k.historyTotal(money(i.historyCost))}</Text>}
-      </Card>
+          </Card>
+
+          <Card style={{ gap: 0 }}>
+            <Label>{k.history}</Label>
+            {i.history.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noHistory}</Muted>}
+            {i.history.map((h) => (
+              <Pressable
+                key={h.id}
+                accessibilityRole="button"
+                onPress={() => editTask(h)}
+                style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }, pressed && { opacity: 0.6 }]}
+              >
+                <Icon name="history" size={18} color={c.muted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.text }} numberOfLines={1}>
+                    {h.title}
+                  </Text>
+                  <Muted style={{ fontSize: 12 }}>{[h.doneAt ? dateText(locale, h.doneAt) : "", h.note].filter(Boolean).join(" · ")}</Muted>
+                </View>
+                {h.cost !== null && <Text style={{ color: c.text, fontVariant: ["tabular-nums"] }}>{money(h.cost)}</Text>}
+              </Pressable>
+            ))}
+            {i.historyCost > 0 && <Text style={{ color: c.text, fontWeight: "600", paddingTop: 6 }}>{k.historyTotal(money(i.historyCost))}</Text>}
+          </Card>
+        </>
+      )}
 
       <Muted style={{ fontSize: 12 }}>{k.webOnly}</Muted>
       <Pressable onPress={() => void Linking.openURL(`${serverUrl}/inventory/${i.id}`)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6 }}>

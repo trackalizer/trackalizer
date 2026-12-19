@@ -75,4 +75,5 @@ reads all areas, this evaluation included.
 
 The home page shows a tile with the maintenance level and the weight change of the last 8 weeks,
 plus the note when calculation and scale disagree. The app shows the same cards as the browser, with
-the period as chips. The cash category is chosen in the browser.
+the period as chips and the switch **Health · Money** at the top (food, weight and activity – or
+food cost, cash and fuel). The cash category is chosen in the browser.

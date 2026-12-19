@@ -132,5 +132,6 @@ darauf hin, falls es das falsche Fahrzeug ist. Danach geht es mit **Fahrt bis hi
 ## In der App
 
 Die App zeigt die Fahrzeuge mit Übersicht, erfasst km-Stände, Fahrten und Kosten (auch per Foto),
-zeigt die letzten Einträge, storniert Fahrten und hakt Erinnerungen ab. Erinnerungen anlegen, der
+zeigt unter einem Umschalter **Übersicht · Fahrtenbuch** (bzw. **km-Stände**) **· Kosten** die
+letzten Einträge, storniert Fahrten und hakt Erinnerungen ab. Erinnerungen anlegen, der
 Export und die Einstellungen gehen im Browser.

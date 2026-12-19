@@ -84,6 +84,7 @@ Fälligkeiten stehen im Kalender **Inventar** und kommen als Erinnerung in die A
 
 ## In der App
 
-Die App zeigt die Liste und die Gegenstände wie im Browser, öffnet Paperless-Dokumente im Browser,
+Die App zeigt die Liste und die Gegenstände wie im Browser (ein Gegenstand mit dem Umschalter
+**Details · Wartung**), öffnet Paperless-Dokumente im Browser,
 legt Gegenstände an und bearbeitet sie, hakt Aufgaben ab und trägt Verlauf ein. Dokumente, Belege,
 Buchungen und das Vermögen verknüpfst du im Browser.

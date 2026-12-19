@@ -1,18 +1,54 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { inShop, type LedgerDto, type ShopDto, type ShoppingItemDto, type ShoppingListDto, type ShoppingSuggestionDto } from "@trackalizer/shared";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { LEDGERS_QUERY } from "../../components/ledgers/BalanceText.tsx";
-import { Button, Card, Chip, ErrorText, Icon, Input, Muted } from "../../components/ui.tsx";
+import { Button, Card, Chip, ErrorText, Icon, Input, Muted, Segmented } from "../../components/ui.tsx";
 import { errorText, useI18n } from "../../i18n/index.ts";
 import { useSession } from "../../lib/session.tsx";
 import { useTheme } from "../../lib/theme.ts";
+import { PricesView } from "../prices.tsx";
+import { ReceiptsView } from "../receipts.tsx";
+import { StockView } from "../stock.tsx";
 
 export const SHOPPING_QUERY = ["shopping"] as const;
 
-/** Shopping list in the shop: filter by shop, tick off with one tap, add with suggestions. */
+type Tab = "list" | "receipts" | "stock" | "prices";
+
+/**
+ * Shopping area: a switch at the top between the list, receipts, stock and prices (as on the web).
+ * The choice lives in the route (`tab`), as in the nutrition area.
+ */
 export default function ShoppingScreen() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const { api } = useSession();
+  const param = useLocalSearchParams<{ tab?: string }>().tab;
+  const tab: Tab = param === "receipts" || param === "stock" || param === "prices" ? param : "list";
+  const openReceipts = useQuery({ queryKey: ["receipts", "open"], queryFn: () => api.receipts("open") }).data?.length ?? 0;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+        <Segmented
+          stretch
+          value={tab}
+          options={[
+            { value: "list", label: t.shopping.tabs.list },
+            { value: "receipts", label: openReceipts ? `${t.shopping.tabs.receipts} (${openReceipts})` : t.shopping.tabs.receipts },
+            { value: "stock", label: t.shopping.tabs.stock },
+            { value: "prices", label: t.shopping.tabs.prices },
+          ]}
+          onChange={(v) => router.setParams({ tab: v })}
+        />
+      </View>
+      <View style={{ flex: 1 }}>{tab === "receipts" ? <ReceiptsView embedded /> : tab === "stock" ? <StockView embedded /> : tab === "prices" ? <PricesView embedded /> : <ShoppingList />}</View>
+    </View>
+  );
+}
+
+/** Shopping list in the shop: filter by shop, tick off with one tap, add with suggestions. */
+function ShoppingList() {
   const { t } = useI18n();
   const k = t.shopping;
   const c = useTheme();
@@ -47,7 +83,6 @@ export default function ShoppingScreen() {
     onSettled: refresh,
   });
   const clearDone = useMutation({ mutationFn: api.clearCheckedShoppingItems, onSuccess: refresh });
-  const receipts = useQuery({ queryKey: ["receipts", "open"], queryFn: () => api.receipts("open") });
 
   const row = (i: ShoppingItemDto) => {
     const checked = !!i.checkedAt;
@@ -127,21 +162,6 @@ export default function ShoppingScreen() {
           )}
         </>
       )}
-      <Pressable onPress={() => router.push("/receipts")} style={({ pressed }) => pressed && { opacity: 0.6 }}>
-        <Card style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Icon name="receipt-long" color={c.brand} />
-          <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{t.receipts.title}</Text>
-          {(receipts.data?.length ?? 0) > 0 && <Text style={{ color: "#b45309" }}>{t.receipts.openReceipts(receipts.data!.length)}</Text>}
-          <Icon name="chevron-right" color={c.muted} />
-        </Card>
-      </Pressable>
-      <Pressable onPress={() => router.push("/stock")} style={({ pressed }) => pressed && { opacity: 0.6 }}>
-        <Card style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Icon name="inventory-2" color={c.brand} />
-          <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{t.stock.title}</Text>
-          <Icon name="chevron-right" color={c.muted} />
-        </Card>
-      </Pressable>
       <Pressable onPress={() => void Linking.openURL(`${serverUrl}/shopping`)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6 }}>
         <Icon name="open-in-new" size={18} color={c.brand} />
         <Text style={{ color: c.brand }}>{k.manageShops}</Text>

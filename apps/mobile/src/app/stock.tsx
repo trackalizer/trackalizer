@@ -13,8 +13,8 @@ import { useTheme } from "../lib/theme.ts";
 
 export const STOCK_QUERY = ["stock"] as const;
 
-/** Stock at home; with `ledgerId` (from a ledger): pick what the person takes. */
-export default function StockScreen() {
+/** Stock at home; with `ledgerId` (from a ledger): pick what the person takes; `embedded` in the shopping area's switch. */
+export function StockView({ embedded = false }: { embedded?: boolean }) {
   const { t, locale } = useI18n();
   const k = t.stock;
   const c = useTheme();
@@ -38,7 +38,7 @@ export default function StockScreen() {
       contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}
       refreshControl={<RefreshControl refreshing={stock.isRefetching} onRefresh={() => void stock.refetch()} />}
     >
-      <Stack.Screen options={{ title: person ? k.fromStockTitle(person.name) : k.title }} />
+      {!embedded && <Stack.Screen options={{ title: person ? k.fromStockTitle(person.name) : k.title }} />}
       {!ledgerId && <Muted>{k.intro}</Muted>}
       {!ledgerId && <Button title={k.add} icon="add" onPress={() => router.push("/stock-add")} />}
       {listed && <Text style={{ color: "#b45309" }}>{k.listed}</Text>}
@@ -87,4 +87,9 @@ export default function StockScreen() {
       </Card>
     </ScrollView>
   );
+}
+
+/** Stock as a screen of its own (from a ledger, links). */
+export default function StockScreen() {
+  return <StockView />;
 }

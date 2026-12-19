@@ -99,6 +99,7 @@ Per stock item you set:
 
 ## In the app
 
-The app has the list, below it **Receipts** (photograph or share, open and finished ones, assign
+The app has a switch at the top, **List · Receipts · Stock · Prices** (Receipts with the number of
+open ones): the list, the **Receipts** (photograph or share, open and finished ones, assign
 lines by food search, barcode, new food or product), **Stock** (add by search or barcode, take out,
 count again, "lasts until") and **Prices**. Shops are managed in the browser.

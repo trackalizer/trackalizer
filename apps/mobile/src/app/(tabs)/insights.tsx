@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ABOVE_MAINTENANCE_KCAL, balanceMismatch, formatMoney, INSIGHT_WEEKS, type InsightsDto, type InsightWeeks } from "@trackalizer/shared";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { LineChart, SERIES_COLOR } from "../../components/LineChart.tsx";
-import { Card, Chip, ErrorText, Label, Muted } from "../../components/ui.tsx";
+import { Card, Chip, ErrorText, Label, Muted, Segmented } from "../../components/ui.tsx";
 import { errorText, useI18n } from "../../i18n/index.ts";
 import { useSession } from "../../lib/session.tsx";
 import { useTheme } from "../../lib/theme.ts";
@@ -26,32 +27,50 @@ export default function InsightsScreen() {
   const [weeks, setWeeks] = useState<InsightWeeks>(8);
   const query = useQuery({ queryKey: [...INSIGHTS_QUERY, weeks], queryFn: () => api.insights(weeks) });
   const data = query.data;
+  const router = useRouter();
+  const tab = useLocalSearchParams<{ tab?: string }>().tab === "money" ? "money" : "health";
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {INSIGHT_WEEKS.map((w) => (
-          <Chip key={w} label={s.weeks[w]} selected={weeks === w} onPress={() => setWeeks(w)} />
-        ))}
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+        <Segmented
+          stretch
+          value={tab}
+          options={[
+            { value: "health", label: s.tabs.health },
+            { value: "money", label: s.tabs.money },
+          ]}
+          onChange={(v) => router.setParams({ tab: v })}
+        />
       </View>
-      {query.isPending ? (
-        <ActivityIndicator color={c.brand} style={{ marginTop: 30 }} />
-      ) : query.error ? (
-        <ErrorText>{errorText(t, query.error)}</ErrorText>
-      ) : !data || (data.intake.loggedDays === 0 && !data.weight.end) ? (
-        <Muted>{s.empty}</Muted>
-      ) : (
-        <>
-          <Tiles data={data} />
-          <KcalWeight data={data} />
-          <Weekdays data={data} />
-          <Activity data={data} />
-          <FoodCost data={data} />
-          <Cash data={data} />
-          <Fuel data={data} />
-        </>
-      )}
-    </ScrollView>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {INSIGHT_WEEKS.map((w) => (
+            <Chip key={w} label={s.weeks[w]} selected={weeks === w} onPress={() => setWeeks(w)} />
+          ))}
+        </View>
+        {query.isPending ? (
+          <ActivityIndicator color={c.brand} style={{ marginTop: 30 }} />
+        ) : query.error ? (
+          <ErrorText>{errorText(t, query.error)}</ErrorText>
+        ) : !data ? null : tab === "money" ? (
+          <>
+            <FoodCost data={data} />
+            <Cash data={data} />
+            <Fuel data={data} />
+          </>
+        ) : data.intake.loggedDays === 0 && !data.weight.end ? (
+          <Muted>{s.empty}</Muted>
+        ) : (
+          <>
+            <Tiles data={data} />
+            <KcalWeight data={data} />
+            <Weekdays data={data} />
+            <Activity data={data} />
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 
   function Tiles({ data }: { data: InsightsDto }) {

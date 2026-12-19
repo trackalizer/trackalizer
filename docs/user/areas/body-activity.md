@@ -65,7 +65,9 @@ Abschreiben reicht ein kleines, günstiges Modell.
 ## Aktivität
 
 Die Seite **Aktivität** zeigt die Schritte und Aktivkalorien von heute, den Verlauf (ein Balken je
-Tag) mit den letzten Werten, deine Trainings und die Quellen.
+Tag) mit den letzten Werten, deine Trainings und die Quellen. In der App teilt ein Umschalter sie
+in **Verlauf** und **Trainings** (mit Polar und Health Connect); ebenso **Körper** in **Verlauf**
+und **Messungen**.
 
 - **Aktivitätsstufen** (mit Polar): wie sich ein Tag auf Ruhe, Sitzen, niedrige, mittlere und
   hohe Aktivität verteilt. Wähle einen Tag, um seine Zeiten zu sehen.
@@ -84,7 +86,7 @@ Health Connect ist die Sammelstelle von Android für Gesundheitsdaten. Dort land
 Handys und die Werte anderer Apps, etwa deiner Uhr. Ab Android 14 ist es eingebaut, davor gibt es
 die App „Health Connect“ im Play Store.
 
-1. In der App unter **Aktivität** auf der Karte Health Connect **Zugriff erlauben** tippen und
+1. In der App unter **Aktivität → Trainings** auf der Karte Health Connect **Zugriff erlauben** tippen und
    die Werte freigeben: Schritte, Aktivkalorien, Ruhepuls, Schlaf. Trackalizer liest nur, es
    schreibt nichts nach Health Connect.
 2. Die App gleicht beim Öffnen ab und wenn sie wieder in den Vordergrund kommt, höchstens alle

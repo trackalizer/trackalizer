@@ -82,6 +82,6 @@ Due dates appear in the **Inventory** calendar and as reminders in the app.
 
 ## In the app
 
-The app shows the list and the items as in the browser, opens Paperless documents in the browser,
+The app shows the list and the items as in the browser (an item with the switch **Details · Care**), opens Paperless documents in the browser,
 creates and edits items, marks tasks done and adds history entries. Documents, receipts, bookings
 and net worth are linked in the browser.

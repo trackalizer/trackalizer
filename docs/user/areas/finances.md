@@ -246,8 +246,10 @@ merkt sich deine Wahl.
 
 ## In der App
 
-Der Reiter **Finanzen** der App zeigt die Übersicht mit Zeitraum, Kacheln, Geldfluss (seitlich
+Der Reiter **Finanzen** der App hat oben einen Umschalter **Übersicht · Buchungen · Konten**. Er zeigt die Übersicht mit Zeitraum, Kacheln, Geldfluss (seitlich
 scrollen, tippen statt zeigen), Kategorien und Konten, die Budgets des Monats (nur lesen), die
-Buchungen (zuordnen, aufteilen, als Regel merken, von Hand hinzufügen) und das Vermögen (Werte
-eintragen, anlegen, bearbeiten). Konten, CSV-Import, Budgets, Kategorien, Regeln und die Depots
-verwaltest du im Browser.
+Buchungen (zuordnen, aufteilen, als Regel merken, von Hand hinzufügen), das Vermögen (Werte
+eintragen, anlegen, bearbeiten) und die Verträge (nur lesen): Fixkosten pro Monat und Jahr mit
+der Aufschlüsselung nach Art oder Kategorie und dem Anteil am Einkommen, die Verträge mit ihren
+Hinweisen und je Vertrag Laufzeit, Kündigungsfrist, Preisverlauf und Buchungen. Konten, CSV-Import,
+Budgets, Kategorien, Regeln, Verträge und Vorschläge sowie die Depots bearbeitest du im Browser.

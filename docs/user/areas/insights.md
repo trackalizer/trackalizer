@@ -79,4 +79,5 @@ es in Trackalizer keinen eigenen Chat. Dafür verbindest du einen KI-Client wie 
 
 Die Startseite zeigt eine Kachel mit dem Erhaltungsbedarf und der Gewichtsveränderung der letzten
 8 Wochen, dazu den Hinweis, wenn Rechnung und Waage nicht zusammenpassen. Die App zeigt dieselben
-Karten wie der Browser, mit dem Zeitraum als Chips. Die Bargeld-Kategorie wählst du im Browser.
+Karten wie der Browser, mit dem Zeitraum als Chips und oben dem Umschalter **Gesundheit · Geld**
+(Essen, Gewicht und Aktivität – oder Essenskosten, Bargeld und Sprit). Die Bargeld-Kategorie wählst du im Browser.

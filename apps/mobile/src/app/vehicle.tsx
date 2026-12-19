@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatMoney, type VehicleCostKind, type VehicleReminderDto } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
-import { Button, Card, ErrorText, Icon, Label, Muted, type IconName } from "../components/ui.tsx";
+import { Button, Card, ErrorText, Icon, Label, Muted, Segmented, type IconName } from "../components/ui.tsx";
 import { VEHICLES_QUERY, dateText, kmText, reminderText } from "../components/vehicles/format.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { today } from "../lib/format.ts";
@@ -14,10 +14,12 @@ const COST_ICONS: Partial<Record<VehicleCostKind, IconName>> = { fuel: "local-ga
 /**
  * One vehicle: odometer, what is due (mark done), and the quick entries of the road – a trip (tax
  * logbook) or an odometer reading (private), fuel and costs. Reminders, export and settings stay on
- * the web.
+ * the web. Below the header a switch: overview (due, statistics) · logbook or readings · costs,
+ * kept in the route (`tab`).
  */
 export default function VehicleScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: param } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const tab = param === "log" || param === "costs" ? param : "overview";
   const { t, locale } = useI18n();
   const k = t.vehicles;
   const c = useTheme();
@@ -82,7 +84,19 @@ export default function VehicleScreen() {
         <Button title={k.addCost} icon={v.fuel === "electric" ? "ev-station" : "local-gas-station"} variant="secondary" onPress={() => router.push({ pathname: "/vehicle-cost", params: { id } })} />
       </Card>
 
-      {v.reminders.length > 0 && (
+      <Segmented
+        stretch
+        value={tab}
+        options={[
+          { value: "overview", label: k.tabs.overview },
+          { value: "log", label: v.mode === "tax" ? k.tabs.logbook : k.tabs.readings },
+          { value: "costs", label: k.tabs.costs },
+        ]}
+        onChange={(x) => router.setParams({ tab: x })}
+      />
+
+      {tab === "overview" && v.reminders.length === 0 && !v.years[0] && <Muted>{k.noReminders}</Muted>}
+      {tab === "overview" && v.reminders.length > 0 && (
         <Card style={{ gap: 6 }}>
           <Label>{k.nextDue}</Label>
           {v.reminders.map((r) => (
@@ -95,52 +109,69 @@ export default function VehicleScreen() {
         </Card>
       )}
 
-      {v.mode === "tax" ? (
+      {tab !== "log" ? null : v.mode === "tax" ? (
         <Card style={{ gap: 0 }}>
           <Label>{k.recentTrips}</Label>
           {v.trips.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noTrips}</Muted>}
-          {v.trips.slice(0, 15).map((tr) =>
-            row(
-              tr.id,
-              () => router.push({ pathname: "/vehicle-trip", params: { id, tripId: tr.id } }),
-              tr.kind === "business" ? "work" : tr.kind === "commute" ? "home" : "person",
-              tr.kind === "business" ? `${tr.destination} · ${tr.purpose}` : k.tripKinds[tr.kind],
-              [dateText(locale, tr.date), `${nf.format(tr.startKm)}–${nf.format(tr.endKm)}`, tr.cancelledAt ? k.cancelled(tr.cancelReason ?? "") : "", tr.revisions.length ? k.changed(tr.revisions.length) : ""]
-                .filter(Boolean)
-                .join(" · "),
-              kmText(locale, tr.endKm - tr.startKm),
-              !!tr.cancelledAt,
-            ),
-          )}
+          {v.trips
+            .slice(0, 15)
+            .map((tr) =>
+              row(
+                tr.id,
+                () => router.push({ pathname: "/vehicle-trip", params: { id, tripId: tr.id } }),
+                tr.kind === "business" ? "work" : tr.kind === "commute" ? "home" : "person",
+                tr.kind === "business" ? `${tr.destination} · ${tr.purpose}` : k.tripKinds[tr.kind],
+                [
+                  dateText(locale, tr.date),
+                  `${nf.format(tr.startKm)}–${nf.format(tr.endKm)}`,
+                  tr.cancelledAt ? k.cancelled(tr.cancelReason ?? "") : "",
+                  tr.revisions.length ? k.changed(tr.revisions.length) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                kmText(locale, tr.endKm - tr.startKm),
+                !!tr.cancelledAt,
+              ),
+            )}
         </Card>
       ) : (
         <Card style={{ gap: 0 }}>
           <Label>{k.recentReadings}</Label>
           {v.readings.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noReadings}</Muted>}
-          {v.readings.slice(0, 10).map((r) =>
-            row(r.id, () => router.push({ pathname: "/vehicle-reading", params: { id, readingId: r.id } }), "speed", dateText(locale, r.date), r.note, kmText(locale, r.km)),
-          )}
+          {v.readings
+            .slice(0, 10)
+            .map((r) => row(r.id, () => router.push({ pathname: "/vehicle-reading", params: { id, readingId: r.id } }), "speed", dateText(locale, r.date), r.note, kmText(locale, r.km)))}
         </Card>
       )}
 
-      <Card style={{ gap: 0 }}>
-        <Label>{k.recentCosts}</Label>
-        {v.costs.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noCosts}</Muted>}
-        {v.costs.slice(0, 15).map((x) =>
-          row(
-            x.id,
-            () => (x.bookingId ? Alert.alert(k.fromBudget, k.fromBudgetHint) : router.push({ pathname: "/vehicle-cost", params: { id, costId: x.id } })),
-            COST_ICONS[x.kind] ?? "payments",
-            x.bookingId ? k.costKinds[x.kind] : x.note || k.costKinds[x.kind],
-            [dateText(locale, x.date), x.bookingId ? `${x.note} · ${k.fromBudget}` : "", x.payment ? k.paidWith(x.payment.accountName) : "", x.quantity !== null ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(x.quantity)} ${unit}` : "", x.km !== null ? kmText(locale, x.km) : ""]
-              .filter(Boolean)
-              .join(" · "),
-            formatMoney(x.amount, "EUR", locale),
-          ),
-        )}
-      </Card>
+      {tab === "costs" && (
+        <Card style={{ gap: 0 }}>
+          <Label>{k.recentCosts}</Label>
+          {v.costs.length === 0 && <Muted style={{ paddingVertical: 6 }}>{k.noCosts}</Muted>}
+          {v.costs
+            .slice(0, 15)
+            .map((x) =>
+              row(
+                x.id,
+                () => (x.bookingId ? Alert.alert(k.fromBudget, k.fromBudgetHint) : router.push({ pathname: "/vehicle-cost", params: { id, costId: x.id } })),
+                COST_ICONS[x.kind] ?? "payments",
+                x.bookingId ? k.costKinds[x.kind] : x.note || k.costKinds[x.kind],
+                [
+                  dateText(locale, x.date),
+                  x.bookingId ? `${x.note} · ${k.fromBudget}` : "",
+                  x.payment ? k.paidWith(x.payment.accountName) : "",
+                  x.quantity !== null ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(x.quantity)} ${unit}` : "",
+                  x.km !== null ? kmText(locale, x.km) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                formatMoney(x.amount, "EUR", locale),
+              ),
+            )}
+        </Card>
+      )}
 
-      {v.years[0] && (
+      {tab === "overview" && v.years[0] && (
         <Card style={{ gap: 4 }}>
           <Label>{`${k.statistics} · ${v.years[0].year}`}</Label>
           <Text style={{ color: c.text }}>

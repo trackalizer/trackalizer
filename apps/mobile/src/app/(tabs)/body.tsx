@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { groupByMoment, groupByMonth, isDailyMetric, METRICS, type MetricKey, type Weighing } from "@trackalizer/shared";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { HistoryCard, LatestValues } from "../../components/MetricHistory.tsx";
-import { Button, Card, ErrorText, Icon, Label, Muted } from "../../components/ui.tsx";
+import { Button, Card, ErrorText, Icon, Label, Muted, Segmented } from "../../components/ui.tsx";
 import { errorText, useI18n } from "../../i18n/index.ts";
 import { formatMeasurement, MEASUREMENTS_QUERY } from "../../lib/measurements.ts";
 import { useSession } from "../../lib/session.tsx";
@@ -19,7 +19,8 @@ const LATEST = 5;
 /**
  * Body area: history chart, latest value per metric, the weighings (deletable) – the latest few
  * directly, older ones by month –, "values from image". Daily device values (steps, sleep …)
- * live in the activity area.
+ * live in the activity area. A switch at the top: history (chart, latest values) · weighings,
+ * kept in the route (`tab`).
  */
 export default function BodyScreen() {
   const { t, locale } = useI18n();
@@ -27,6 +28,7 @@ export default function BodyScreen() {
   const { api } = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const tab = useLocalSearchParams<{ tab?: string }>().tab === "weighings" ? "weighings" : "history";
   const [open, setOpen] = useState<Set<string>>(new Set());
   const list = useQuery({ queryKey: [...MEASUREMENTS_QUERY, "weighings"], queryFn: () => api.measurements(5000, undefined, undefined, false) });
 
@@ -75,46 +77,59 @@ export default function BodyScreen() {
   );
 
   return (
-    <ScrollView
-      contentContainerStyle={{ padding: 14, gap: 12 }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
-    >
-      <Button title={t.measure.title} icon="photo-library" onPress={() => router.push("/measure")} />
-      {list.isPending ? (
-        <ActivityIndicator color={c.brand} style={{ marginTop: 30 }} />
-      ) : list.error ? (
-        <ErrorText>{errorText(t, list.error)}</ErrorText>
-      ) : rows.length === 0 ? (
-        <Muted>{t.bodyTab.empty}</Muted>
-      ) : (
-        <>
-          <HistoryCard rows={rows} order={ORDER} initial="body.weight" />
-          <LatestValues rows={rows} order={ORDER} title={t.bodyTab.latest} />
-          <Label>{t.bodyTab.history}</Label>
-          {weighings.slice(0, LATEST).map(card)}
-          {months.length > 0 && <Label>{t.bodyTab.older}</Label>}
-          {months.map((m) => {
-            const isOpen = open.has(m.month);
-            const avg = m.avgWeight === null ? null : formatMeasurement(locale, { metric: "body.weight", value: m.avgWeight });
-            return (
-              <View key={m.month} style={{ gap: 8 }}>
-                <Pressable
-                  onPress={() => toggle(m.month)}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: isOpen }}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6 }}
-                >
-                  <Icon name={isOpen ? "expand-less" : "expand-more"} color={c.muted} />
-                  <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>{monthName(m.month)}</Text>
-                  <Muted>{t.bodyTab.monthSummary(m.weighings.length, avg)}</Muted>
-                </Pressable>
-                {isOpen && m.weighings.map(card)}
-              </View>
-            );
-          })}
-        </>
-      )}
-      <ErrorText>{remove.error && errorText(t, remove.error)}</ErrorText>
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+        <Segmented
+          stretch
+          value={tab}
+          options={[
+            { value: "history", label: t.bodyTab.tabs.history },
+            { value: "weighings", label: t.bodyTab.tabs.weighings },
+          ]}
+          onChange={(v) => router.setParams({ tab: v })}
+        />
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}>
+        <Button title={t.measure.title} icon="photo-library" onPress={() => router.push("/measure")} />
+        {list.isPending ? (
+          <ActivityIndicator color={c.brand} style={{ marginTop: 30 }} />
+        ) : list.error ? (
+          <ErrorText>{errorText(t, list.error)}</ErrorText>
+        ) : rows.length === 0 ? (
+          <Muted>{t.bodyTab.empty}</Muted>
+        ) : tab === "history" ? (
+          <>
+            <HistoryCard rows={rows} order={ORDER} initial="body.weight" />
+            <LatestValues rows={rows} order={ORDER} title={t.bodyTab.latest} />
+          </>
+        ) : (
+          <>
+            <Label>{t.bodyTab.history}</Label>
+            {weighings.slice(0, LATEST).map(card)}
+            {months.length > 0 && <Label>{t.bodyTab.older}</Label>}
+            {months.map((m) => {
+              const isOpen = open.has(m.month);
+              const avg = m.avgWeight === null ? null : formatMeasurement(locale, { metric: "body.weight", value: m.avgWeight });
+              return (
+                <View key={m.month} style={{ gap: 8 }}>
+                  <Pressable
+                    onPress={() => toggle(m.month)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6 }}
+                  >
+                    <Icon name={isOpen ? "expand-less" : "expand-more"} color={c.muted} />
+                    <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>{monthName(m.month)}</Text>
+                    <Muted>{t.bodyTab.monthSummary(m.weighings.length, avg)}</Muted>
+                  </Pressable>
+                  {isOpen && m.weighings.map(card)}
+                </View>
+              );
+            })}
+          </>
+        )}
+        <ErrorText>{remove.error && errorText(t, remove.error)}</ErrorText>
+      </ScrollView>
+    </View>
   );
 }

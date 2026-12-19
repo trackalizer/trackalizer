@@ -77,7 +77,10 @@
   date and time dialogs, repetition, reminders as chips or the calendar's default, location,
   notes; changing or deleting an occurrence of a series asks "only this / all"). Birthdays,
   subscriptions and waste dates open read-only. Managing calendars stays on the web.
-- Shopping area: the list, below it "Receipts" (photograph or share a receipt, open and finished
+- Shopping area: a switch at the top (full width) List · Receipts · Stock · Prices, kept in the route
+  (`/shopping?tab=list|receipts|stock|prices`; Receipts shows the number of open ones); the same
+  screens stay reachable on their own (`/receipts`, `/stock?ledgerId=` for "From stock", `/prices`).
+  The list, then "Receipts" (photograph or share a receipt, open and finished
   ones; a line opens a screen to assign it – food search, **barcode of the pack**, new food,
   product, ignore – and asks a missing package size), "Stock" (add by search or barcode with the
   packs there now, take out for a person or used up – "−1" in the list when a pack is opened –, count again;
@@ -90,7 +93,9 @@
   or g/ml/pieces, day, where bought; in an item's history such prices show "by hand" with a bin. A finished receipt shows "Paid" with account, day and
   amount of its bank booking (open the booking's month, unlink) or the matching bookings with
   "sure"/"possible" and "Link".
-- Vehicles area (list with odometer, next due and logbook gaps): a vehicle shows its odometer, what
+- Vehicles area (list with odometer, next due and logbook gaps): a vehicle shows its odometer and
+  the quick entries, below them a switch Overview · Logbook (tax) or Readings (private) · Costs, kept
+  in the route (`tab=overview|log|costs`); overview: what
   is due ("done" with today and the current km), the latest trips (tax logbook) or readings
   (private) and costs, the current year's statistics; quick entries as modal screens – trip (kind
   as a segment, start km from the chain, end km or km driven; a change asks for the reason,
@@ -104,13 +109,25 @@
   item shows facts, legal warranty and guarantee with days left, status, its Paperless documents
   (open in the browser), receipt/booking read-only, open tasks ("done" with optional cost and note)
   and the history; create/edit item and task/history entry as modal screens. Linking documents,
-  receipts, bookings and the net-worth toggle stay on the web.
-- Budget area: month with arrows, income/expenses/balance, the month's bookings (all or without a
-  category), the accounts with balances. Tapping a booking opens it as a modal screen: transfer,
+  receipts, bookings and the net-worth toggle stay on the web. A switch below the
+  header: Details (facts, purchase, documents) · Care (tasks with their count, history), `?tab=`.
+- Budget area: a switch at the top (full width) Overview · Bookings · Accounts, kept in the route
+  (`/budget?tab=overview|bookings|accounts`). Overview: period with arrows, income/expenses/balance,
+  money flow, categories, the month's budgets; Bookings: month with arrows, the month's bookings (all
+  or without a category), "Add booking"; Accounts: the accounts with balances and the net worth and
+  contracts tiles. Tapping a booking opens it as a modal screen: transfer,
   category as chips (top categories, then their subcategories), "remember as a rule" with a
   suggested text, note, delete; imported bookings show the bank's data read-only, split ones
   their parts (splitting on the web). "Add booking" books by hand (cash account preselected).
   Accounts, CSV import, categories and rules stay on the web.
+- Contracts (read only; tile in the budget area with fixed costs per month and the next deadline):
+  `contracts` – tiles (per month and year open `contract-costs`, count, next deadline), a hint to
+  take over suggestions in the browser, the contracts grouped by kind or top category (switch kept
+  while the app runs) with amount, interval, last/next payment and warnings, ended and archived
+  ones behind a toggle; `contract` – amount, warnings, facts, term and notice, notes, price history
+  and the linked bookings (each opens `budget-booking`); `contract-costs` – month/year and grouping,
+  ring, share of the average monthly income of the last four whole quarters, groups with their
+  contracts. Adding, editing, prices and suggestions stay on the web.
 - **Reminders as local notifications** (`expo-notifications`, `lib/reminders.tsx`): the app asks
   `GET /api/calendar/reminders` for the next 30 days and schedules them on the phone (channel
   "Calendar reminders", up to 100) – no push service. Rescheduled on start, on coming to the
@@ -122,10 +139,13 @@
   "edit" (same fields as the web, birthday with "year unknown").
 - Nutrition area: switch at the top (full width) Diary · History · Foods; the choice and the day
   are route parameters (`/nutrition?tab=diary&date=…`), so the overview and the history open a day.
-- Body area: "Body values from image", history chart, latest value per metric, the last weighings
+- Body area: "Body values from image", a switch at the top History · Weighings (`?tab=`): history
+  chart and latest value per metric, or the last weighings
   (values of one moment, with their source) with delete – weighing values only (`?daily=false`).
-- Activity area: today's steps and active calories, history chart and latest daily values
-  (`?daily=true`), training sessions, and the Health Connect card: allow access, which values it
+- Activity area: a switch at the top History · Trainings (`?tab=`). History: today's steps and
+  active calories, history chart and latest daily values (`?daily=true`); Trainings: training
+  sessions, the Polar card and the Health Connect card (shown on History too while there are no
+  values yet): allow access, which values it
   reads (after a sync: which app delivered each value, or "no data"), last sync with the number
   of daily values, "Sync now", Health Connect settings.
 - Day view: date with arrows (tap = today), calories against the target as a bar, macros

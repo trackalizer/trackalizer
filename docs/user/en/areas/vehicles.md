@@ -123,5 +123,5 @@ wrong vehicle. Then you continue with **Add trip up to here** or **Fuel stop wit
 ## In the app
 
 The app shows the vehicles with their overview, records odometer readings, trips and costs (also by
-photo), shows the latest entries, cancels trips and marks reminders done. Creating reminders, the
+photo), shows the latest entries under a switch **Overview · Logbook** (or **Readings**) **· Costs**, cancels trips and marks reminders done. Creating reminders, the
 export and the settings are done in the browser.

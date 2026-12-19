@@ -62,7 +62,9 @@ enough for copying values.
 ## Activity
 
 The **Activity** page shows today's steps and active calories, the history (one bar per day) with
-the latest values, your training sessions and the sources.
+the latest values, your training sessions and the sources. In the app a switch splits it into
+**History** and **Trainings** (with Polar and Health Connect); likewise **Body** into **History**
+and **Weighings**.
 
 - **Activity zones** (with Polar): how a day splits into rest, sitting, low, medium and high
   activity. Pick a day to see its times.
@@ -82,7 +84,7 @@ Health Connect is Android's hub for health data. The phone's steps and the value
 such as your watch's, end up there. It is built into Android 14 and later; before that the
 "Health Connect" app is in the Play Store.
 
-1. In the app under **Activity**, tap **Allow access** on the Health Connect card and grant the
+1. In the app under **Activity → Trainings**, tap **Allow access** on the Health Connect card and grant the
    values: steps, active calories, resting heart rate, sleep. Trackalizer only reads; it writes
    nothing to Health Connect.
 2. The app syncs when it opens and when it returns to the foreground, at most every 15 minutes.
