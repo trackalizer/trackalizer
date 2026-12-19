@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
-import type { ApiTokenDto, CreatedApiTokenDto, McpAdminLogDto, McpLogEntryDto, McpSettingsDto, MeasurementDto } from "@trackalizer/shared";
+import type { ApiTokenDto, ContractDto, ContractsDto, CreatedApiTokenDto, McpAdminLogDto, McpLogEntryDto, McpSettingsDto, MeasurementDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
@@ -351,6 +351,41 @@ describe("mcp", () => {
     const left = (await call(token, "get_bookings", { categoryId })).data as { note: string }[];
     expect(left.map((b) => b.note)).toEqual(["Torte"]);
     expect((await call(token, "save_budget_rule", { categoryId })).isError).toBe(true);
+  });
+
+  it("creates and changes contracts with a write token, keeping the fields not given", async () => {
+    const { token } = await createToken("write", "Contracts");
+    const { token: readOnly } = await createToken("read", "Read");
+    expect(await toolNames(readOnly)).not.toContain("save_contract");
+
+    const giro = await call(token, "save_budget_account", { name: "Giro", kind: "giro" });
+    const accountId = (giro.data as { id: string }).id;
+    await app.request("/api/budget/bookings", session("POST", { accountId, date: "2026-10-19", amount: -2556, counterparty: "Example AI Subscription" }));
+    await app.request("/api/budget/bookings", session("POST", { accountId, date: "2026-11-19", amount: -10710, counterparty: "Example AI Subscription" }));
+
+    expect((await call(token, "save_contract", { amount: 100 })).isError).toBe(true);
+    const created = await call(token, "save_contract", {
+      name: "AI plan",
+      provider: "Example AI Ltd.",
+      kind: "subscription",
+      accountId,
+      amount: 10710,
+      interval: 1,
+      startDate: "2026-10-18",
+      noticeMonths: 0,
+      counterpartyText: "Example AI",
+      amountMin: 9000,
+      amountMax: 12500,
+      notes: "monthly plan",
+    });
+    expect(created.isError).toBe(false);
+    const contract = created.data as ContractDto;
+    expect(contract).toMatchObject({ name: "AI plan", counterpartyText: "example ai", amount: 10710, bookingCount: 1 });
+
+    const changed = await call(token, "save_contract", { id: contract.id, contractNumber: "C-1" });
+    expect(changed.data).toMatchObject({ contractNumber: "C-1", name: "AI plan", notes: "monthly plan", amountMin: 9000, startDate: "2026-10-18", bookingCount: 1 });
+    expect((await call(token, "save_contract", { id: "nope", notes: "x" })).data).toEqual({ error: "not_found" });
+    expect(((await call(token, "get_contracts")).data as ContractsDto).contracts.map((c) => c.contractNumber)).toEqual(["C-1"]);
   });
 
   it("imports measurements marked with the token, skips duplicates, deletes only its own", async () => {

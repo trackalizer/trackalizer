@@ -1,6 +1,6 @@
 import { measurement, type Db } from "@trackalizer/db";
 import { McpServer } from "@modelcontextprotocol/server";
-import { BUDGET_ACCOUNT_KINDS, FOOD_LISTS, METRICS, importMeasurementsSchema, metricKeySchema, periodQuery, type InventoryItemDto } from "@trackalizer/shared";
+import { BUDGET_ACCOUNT_KINDS, CONTRACT_KINDS, FOOD_LISTS, NOTICE_TO, METRICS, importMeasurementsSchema, metricKeySchema, periodQuery, type ContractDto, type ContractsDto, type InventoryItemDto } from "@trackalizer/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { serverToday } from "./routes/goals.ts";
@@ -764,6 +764,53 @@ export function createMcpServer(db: Db, auth: TokenAuth, get: InternalGet, versi
       annotations: write,
     },
     async ({ id, ...account }) => answer(id ? `/budget/accounts/${encodeURIComponent(id)}` : "/budget/accounts", { method: id ? "PUT" : "POST", body: account }),
+  );
+
+  const contractFields = {
+    name: z.string().min(1).max(100).optional().describe("Name, e.g. the product or tariff (required when creating)"),
+    provider: z.string().max(100).optional(),
+    kind: z.enum(CONTRACT_KINDS).optional(),
+    categoryId: z.string().nullable().optional().describe("Budget category (from get_budget)"),
+    accountId: z.string().nullable().optional().describe("Account it is paid from"),
+    amount: cents.min(0).optional().describe("Amount per interval in positive cents (required when creating)"),
+    interval: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12), z.literal(0)]).optional().describe("Months between payments; 0 = irregular"),
+    startDate: dateSchema.nullable().optional(),
+    endDate: dateSchema.nullable().optional().describe("Ended or cancelled to this day"),
+    minTermUntil: dateSchema.nullable().optional().describe("End of the minimum term"),
+    noticeMonths: z.number().int().min(0).max(120).nullable().optional().describe("Notice period in months"),
+    noticeTo: z.enum(NOTICE_TO).optional().describe("Notice to the end of the term, of a month or to any day"),
+    autoRenewMonths: z.number().int().min(1).max(120).nullable().optional().describe("Renews by this many months after the minimum term"),
+    contractNumber: z.string().max(100).optional(),
+    notes: z.string().max(1000).optional(),
+    mandateRef: z.string().max(100).optional().describe("SEPA mandate reference (matching)"),
+    creditorId: z.string().max(50).optional().describe("SEPA creditor id (matching)"),
+    counterpartyIban: z.string().max(50).optional().describe("Counterparty IBAN (matching)"),
+    counterpartyText: z.string().max(100).optional().describe("Contained in the counterparty (matching)"),
+    purposeText: z.string().max(100).optional().describe("Contained in the purpose (matching)"),
+    amountMin: cents.min(0).nullable().optional().describe("Matching amount from, cents without sign"),
+    amountMax: cents.min(0).nullable().optional().describe("Matching amount up to, cents without sign"),
+    archived: z.boolean().optional(),
+  };
+
+  server.registerTool(
+    "save_contract",
+    {
+      description:
+        "Creates a contract (without `id`: name and amount required; the rest as in get_contracts) or changes one (with `id`: only the fields given change). Bookings are matched by its conditions (mandate, creditor id, IBAN, texts – at least one – and the amount range) right away; `bookingIds` (when creating) links bookings directly, e.g. those of a suggestion. Changing the amount adds a price from today; for a price from another day the user uses the price history on the web. Returns the contract.",
+      inputSchema: z.object({ id: z.string().optional(), ...contractFields, bookingIds: z.array(z.string()).max(1000).optional().describe("Bookings to link when creating") }),
+      annotations: write,
+    },
+    async ({ id, bookingIds, ...fields }) => {
+      if (!id) return answer("/budget/contracts", { method: "POST", body: { ...fields, bookingIds } });
+      const list = await get("/budget/contracts");
+      if (list.status >= 300) return failure(list.body);
+      const current = (list.body as ContractsDto).contracts.find((c) => c.id === id);
+      if (!current) return failure({ error: "not_found" });
+      // The fields not given stay as they are
+      const kept = Object.fromEntries(Object.keys(contractFields).map((k) => [k, current[k as keyof ContractDto]]));
+      const given = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+      return answer(`/budget/contracts/${encodeURIComponent(id)}`, { method: "PUT", body: { ...kept, ...given } });
+    },
   );
 
   server.registerTool(

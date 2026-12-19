@@ -356,7 +356,9 @@ dismisses the key.
   "Contract" select (automatic, none, or one by hand) and, for a booking without a contract,
   "new contract from this booking": `/finance/contracts?fromBooking=&month=&account=` opens the form
   filled by `suggestionFromBooking` (its group's conditions, amount monthly, range without mandate).
-- MCP `get_contracts` (contracts with derived values, suggestions, totals).
+- MCP `get_contracts` (contracts with derived values, suggestions, totals); `save_contract` for
+  write tokens creates a contract or changes the fields given (prices by day and suggestions stay
+  on the web).
 - Android app: read only (list, detail, fixed costs breakdown), see `web-ui.md`.
 - Not built yet: linking a single split part by hand, Paperless documents, calendar
   entries for deadlines.

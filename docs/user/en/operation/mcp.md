@@ -46,7 +46,7 @@ and the **rights**:
 - **Read only:** read all areas. Enough for questions.
 - **Read and write measurements:** also add and delete measurements (such as weights from a
   spreadsheet; only values this token wrote can be deleted) and, under Finances, change categories,
-  rules and how bookings are assigned, for example when going through the uncategorised bookings
+  rules and how bookings are assigned and add contracts, for example when going through the uncategorised bookings
   together.
 
 The token is shown **only once**; copy it right away. The page also shows a ready command for

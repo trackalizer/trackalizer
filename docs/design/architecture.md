@@ -352,7 +352,8 @@ income statements in `depots.md`. Shared by several areas:
   values of this token's source); for the budget review with the user `save_budget_rule`,
   `delete_budget_rule`, `move_budget_rule`, `update_bookings` (category, transfer, note, splits;
   up to 500), `save_budget_category`, `delete_budget_category`, `save_budget_account` and
-  `apply_budget_rules`; `set_inventory_budget_category` (items' budget category, up to 200) – they call the regular API routes (`InternalGet` with method and body),
+  `apply_budget_rules`; `save_contract` (create, or change only the fields given – the rest is read
+  first and sent along); `set_inventory_budget_category` (items' budget category, up to 200) – they call the regular API routes (`InternalGet` with method and body),
   so the same checks apply. Files (spreadsheets, backups) stay with the client: the AI
   reads them locally and sends the values.
 

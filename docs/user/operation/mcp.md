@@ -47,8 +47,8 @@ Unter **Profil → API-Tokens** legst du mit **Token erstellen** einen Token an:
 - **Nur lesen:** alle Bereiche lesen. Für Fragen reicht das.
 - **Lesen und Messwerte schreiben:** dazu Messwerte eintragen und löschen (etwa Gewichte aus einer
   Tabelle; gelöscht werden nur Werte, die dieser Token geschrieben hat) und unter Finanzen
-  Kategorien, Regeln und die Zuordnung von Buchungen ändern, etwa beim gemeinsamen Durchgehen der
-  Buchungen ohne Kategorie.
+  Kategorien, Regeln und die Zuordnung von Buchungen ändern und Verträge anlegen, etwa beim
+  gemeinsamen Durchgehen der Buchungen ohne Kategorie.
 
 Der Token wird **nur einmal** angezeigt, kopiere ihn gleich. Die Seite zeigt dazu einen fertigen
 Befehl für Claude Code:
