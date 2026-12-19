@@ -16,6 +16,8 @@ import { createDb, runMigrations } from "@trackalizer/db";
 import type {
   BudgetAccountDto,
   CalendarDto,
+  ContractInput,
+  ContractsDto,
   ContactDto,
   DiaryEntryDto,
   DishDto,
@@ -661,6 +663,7 @@ async function seedBudget() {
     ["Spotify", "preset-subscriptions"],
     ["Netflix", "preset-subscriptions"],
     ["Muster Versicherung", "preset-insurance"],
+    ["Beispiel Leben", "preset-insurance"],
     ["Yogastudio Lotus", "preset-sports"],
     ["dm-drogerie", "preset-drugstore"],
     ["Apotheke", "preset-pharmacy"],
@@ -690,6 +693,7 @@ async function seedBudget() {
     const label = `${month.slice(5)}/${month.slice(0, 4)}`;
     await booking("giro", dayOfMonth(month, 1), -98_000, "Hausverwaltung Keller", `Miete ${label} Wohnung 3. OG links`);
     await booking("giro", dayOfMonth(month, 1), -4_850, "Muster Versicherung AG", "Beitrag Hausrat/Haftpflicht");
+    await booking("giro", dayOfMonth(month, 1), -9_000, "Beispiel Leben AG", "Beitrag MUSTERRENTE 77-123456-1");
     await booking("giro", dayOfMonth(month, 2), -24_000, "Petra Schmid", "Reinigung");
     await booking("giro", dayOfMonth(month, 5), -9_200, "Stadtwerke Stuttgart", "Abschlag Strom/Gas");
     await booking("giro", dayOfMonth(month, 10), -3_999, "NetzPlus GmbH", "Internet und Festnetz");
@@ -935,6 +939,34 @@ async function seedDepot() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Contracts: the suggestions found in the recurring bookings, taken over with term and notice,
+// plus one kept by hand without bookings.
+
+async function seedContracts() {
+  const { suggestions } = await get<ContractsDto>("/api/budget/contracts");
+  const endOfMonth = (n: number) => dayOfMonth(addMonths(monthOf(TODAY), n), 31);
+  // By counterparty: name, kind and the facts from the contract papers (none for salary, savings, household help)
+  const facts: [string, Partial<ContractInput>][] = [
+    ["hausverwaltung", { name: "Miete Wohnung", kind: "housing", startDate: yearsBefore(TODAY, 4), noticeMonths: 3, noticeTo: "month" }],
+    ["muster versicherung", { name: "Hausrat und Haftpflicht", kind: "insurance", contractNumber: "HV-2210-55", minTermUntil: endOfMonth(2), noticeMonths: 1, autoRenewMonths: 12 }],
+    ["beispiel leben", { name: "MUSTERRENTE", kind: "insurance", contractNumber: "77-123456-1", startDate: yearsBefore(TODAY, 4) }],
+    ["stadtwerke", { name: "Strom und Gas", kind: "energy", noticeMonths: 1, noticeTo: "month" }],
+    ["netzplus", { name: "Internet und Festnetz", kind: "telecom", minTermUntil: endOfMonth(7), noticeMonths: 1, autoRenewMonths: 1 }],
+    ["yogastudio", { name: "Yoga", kind: "membership", noticeMonths: 1, noticeTo: "month" }],
+    ["spotify", { name: "Spotify Premium Family", kind: "subscription" }],
+    ["netflix", { name: "Netflix", kind: "subscription" }],
+  ];
+  for (const sg of suggestions) {
+    const match = facts.find(([key]) => `${sg.provider} ${sg.name}`.toLowerCase().includes(key));
+    if (!match) continue;
+    const { key, first, last, count, yearly, bookings, ...rest } = sg;
+    await post("/api/budget/contracts", { ...rest, ...match[1], suggestionKey: key });
+  }
+  // Paid in cash once a quarter, so no booking to find it from
+  await post("/api/budget/contracts", { name: "Rundfunkbeitrag", provider: "Beitragsservice", kind: "tax", amount: 5_508, interval: 3, notes: "Quartalsweise, Beitragsnummer 000 000 000" });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Pensions: the newest statements as a CSV of the Digitale Rentenübersicht (with the yes/no facts),
 // older ones entered by hand. Providers, numbers and amounts are invented.
 
@@ -1038,6 +1070,13 @@ async function seedPensions() {
   const statement = (claim: PensionClaimDto, asOf: string, values: Partial<PensionValueInput>) =>
     post(`/api/budget/pensions/${claim.id}/values`, { ...empty, currentCapital: null, ...values, asOf });
 
+  // The private one has the number of a contract: link it, as the card offers
+  const linked = claims.find((c) => c.suggestedContract);
+  if (linked) {
+    const { id, values, contract, suggestedContract, flags, ...claim } = linked;
+    await put(`/api/budget/pensions/${id}`, { ...claim, contractId: suggestedContract!.id });
+  }
+
   // Statutory: one information a year, the reached pension growing with every year of contributions
   const statutory = claimOf("statutory");
   for (let n = 1; n <= 5; n++) {
@@ -1093,6 +1132,7 @@ async function summary() {
     ["Vehicles", `${vehicle.readings.length} readings, ${vehicle.costs.length} costs, ${vehicle.reminders.length} open reminders`],
     ["Budget", `${await count("/api/budget/accounts")} accounts, ${bookingCount} bookings created, ${await count(`/api/budget/bookings?month=${month}&limit=1000`)} this month, ${await count("/api/budget/rules")} rules, ${await count("/api/budget/assets")} assets`],
     ["Depot", portfolios.map((p) => `${p.name}: ${p.transactions} transactions, ${p.holdings.length} holdings`).join("; ")],
+    ["Contracts", `${(await get<ContractsDto>("/api/budget/contracts")).contracts.length} contracts`],
     ["Pensions", (await get<PensionsDto>("/api/budget/pensions")).claims.map((c) => `${c.product || c.provider}: ${c.values.length} statements`).join("; ")],
   ];
   return rows;
@@ -1113,6 +1153,7 @@ const steps: [string, () => Promise<void>][] = [
   ["budget", seedBudget],
   ["inventory", seedInventory],
   ["depot", seedDepot],
+  ["contracts", seedContracts],
   ["pensions", seedPensions],
 ];
 
