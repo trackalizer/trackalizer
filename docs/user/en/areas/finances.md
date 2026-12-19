@@ -259,14 +259,17 @@ These are forecasts of the providers; they do not count towards the net worth.
   percent. The projection is for the year the pension starts; the row **Projection in today's
   money** takes it back to today with 2 % inflation a year. All pensions are gross – tax and
   health and care insurance still come off.
-- **Documents:** with Paperless connected, **Documents in Paperless** on each card lists the
+- **Statements:** at the bottom of each card, **… statements** opens a window with all stored
+  statements: the reachable pension as bars over the years, the list below.
+- **Documents:** with Paperless connected, **Documents** on each card opens a window with the
   matching letters, by date; a click opens them in Paperless. The search is for the
   reference, with and without spaces. If that finds too little or too much, enter a search of
   your own under **Paperless search** in the edit dialog, such as a tag.
 - **By hand:** **Add entitlement** for pensions not in the portal, and **Add statement** for a
   reference date (from an older letter, say). The form is filled in from the newest statement,
   and the note below the date names it. Pick a date that is already stored and it shows that
-  statement's values; saving replaces it. In the history, the pencil opens a statement for editing.
+  statement's values; saving replaces it. In the **… statements** window, the pencil opens a statement
+  for editing.
 
 ## In the app
 

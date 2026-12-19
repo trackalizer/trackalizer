@@ -46,6 +46,8 @@ export function BudgetPensionsPage() {
   const { data, isLoading, error } = useQuery({ queryKey: PENSIONS, queryFn: api.pensions });
   const [editing, setEditing] = useState<PensionClaimDto | "new" | null>(null);
   const [valuing, setValuing] = useState<{ claim: PensionClaimDto; asOf?: string } | null>(null);
+  // Statements and Paperless letters open in a dialog: both lists can be long. The claim is looked up by id so the dialog follows changes.
+  const [showing, setShowing] = useState<{ id: string; what: "history" | "documents" } | null>(null);
   const [importing, setImporting] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const refresh = () => void queryClient.invalidateQueries({ queryKey: PENSIONS });
@@ -57,6 +59,7 @@ export function BudgetPensionsPage() {
   const paperlessUrl = paperless.data?.url && paperless.data.hasToken ? paperless.data.url : null;
   const claims = data?.claims ?? [];
   const visible = claims.filter((c) => showArchived || !c.archived);
+  const shown = showing ? claims.find((c) => c.id === showing.id) : undefined;
   const archived = claims.filter((c) => c.archived).length;
   const totals = data?.totals;
   const day = today();
@@ -65,7 +68,7 @@ export function BudgetPensionsPage() {
     const latest = c.values[0];
     const name = c.product || c.provider;
     return (
-      <section key={c.id} className={`card space-y-3 ${c.archived ? "opacity-60" : ""}`}>
+      <section key={c.id} className={`card flex flex-col space-y-3 ${c.archived ? "opacity-60" : ""}`}>
         <div className="flex items-start gap-2">
           <Icon name="elderly" className="mt-0.5 size-5 text-brand-700 dark:text-brand-500" />
           <div className="min-w-0 flex-1">
@@ -143,9 +146,25 @@ export function BudgetPensionsPage() {
             </ul>
           </details>
         )}
-        {paperlessUrl && pensionPaperlessQuery(c) && <Documents claim={c} url={paperlessUrl} />}
-        {c.values.length > 0 && <History claim={c} onEdit={(v) => setValuing({ claim: c, asOf: v.asOf })} onDelete={async (v) => (await confirm(p.confirmDeleteValues)) && removeValues.mutate({ id: c.id, valueId: v.id })} />}
-        <div className="flex flex-wrap gap-2">
+        {/* Links and buttons sit at the bottom, so the cards of a row line up. */}
+        <div className="mt-auto space-y-3">
+          {(c.values.length > 0 || (paperlessUrl && pensionPaperlessQuery(c))) && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {c.values.length > 0 && (
+                <button className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={() => setShowing({ id: c.id, what: "history" })}>
+                  <Icon name="trending_up" className="size-4" />
+                  {p.history(c.values.length)}
+                </button>
+              )}
+              {paperlessUrl && pensionPaperlessQuery(c) && (
+                <button className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={() => setShowing({ id: c.id, what: "documents" })}>
+                  <Icon name="description" className="size-4" />
+                  {p.documentsButton}
+                </button>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => setValuing({ claim: c })}>
             <Icon name="add" className="size-4" />
             {p.addValues}
@@ -157,6 +176,7 @@ export function BudgetPensionsPage() {
           <button className="btn-secondary text-red-600" aria-label={t.common.delete} title={t.common.delete} onClick={async () => (await confirm(p.confirmDelete(name))) && remove.mutate(c.id)}>
             <Icon name="delete" className="size-4" />
           </button>
+        </div>
         </div>
       </section>
     );
@@ -208,6 +228,23 @@ export function BudgetPensionsPage() {
           <Icon name={showArchived ? "expand_less" : "expand_more"} className="size-4" />
           {t.budget.showArchived(archived)}
         </button>
+      )}
+      {shown && showing?.what === "history" && (
+        <Modal title={`${p.historyTitle} · ${shown.product || shown.provider}`} onClose={() => setShowing(null)}>
+          <History
+            claim={shown}
+            onEdit={(v) => {
+              setShowing(null);
+              setValuing({ claim: shown, asOf: v.asOf });
+            }}
+            onDelete={async (v) => (await confirm(p.confirmDeleteValues)) && removeValues.mutate({ id: shown.id, valueId: v.id })}
+          />
+        </Modal>
+      )}
+      {shown && showing?.what === "documents" && paperlessUrl && (
+        <Modal title={`${p.documentsButton} · ${shown.product || shown.provider}`} onClose={() => setShowing(null)}>
+          <Documents claim={shown} url={paperlessUrl} />
+        </Modal>
       )}
       {editing && (
         <Modal title={editing === "new" ? p.add : p.edit} onClose={() => setEditing(null)}>
@@ -311,13 +348,12 @@ function Coverage({ coverage, guaranteed, projected }: { coverage: PensionCovera
 function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
-  const [open, setOpen] = useState(false);
   const query = pensionPaperlessQuery(claim);
-  const docs = useQuery({ queryKey: ["paperless", "documents", "pension", query], queryFn: () => api.paperlessDocuments({ q: query, limit: 20, contentChars: 0 }), enabled: open, staleTime: 5 * 60_000 });
+  const docs = useQuery({ queryKey: ["paperless", "documents", "pension", query], queryFn: () => api.paperlessDocuments({ q: query, limit: 20, contentChars: 0 }), staleTime: 5 * 60_000 });
   return (
-    <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer text-stone-500">{p.documents}</summary>
-      <div className="mt-1 space-y-1">
+    <div className="space-y-2 text-sm">
+      <p className="text-xs text-stone-500">{p.documentsQuery(query)}</p>
+      <div className="space-y-1">
         {docs.isPending ? (
           <p className="text-stone-500">{t.common.loading}</p>
         ) : docs.error ? (
@@ -326,7 +362,7 @@ function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
           <p className="text-stone-500">{p.documentsNone(query)}</p>
         ) : (
           <>
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {[...docs.data.documents].sort((a, b) => b.created.localeCompare(a.created)).map((d) => (
                 <li key={d.id} className="flex items-center gap-2">
                   <Icon name="description" className="size-4 shrink-0 text-stone-400" />
@@ -341,7 +377,7 @@ function Documents({ claim, url }: { claim: PensionClaimDto; url: string }) {
           </>
         )}
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -358,15 +394,18 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
   const capitalOnly = (v: PensionValueDto) => reachable(v) === null && v.currentCapital !== null;
   const maxCapital = Math.max(1, ...claim.values.filter(capitalOnly).map((v) => v.currentCapital!));
   const oldestFirst = [...claim.values].reverse();
+  // At most about eight year labels: every step-th from the oldest and always the newest, leaving out one that would crowd it.
+  const n = oldestFirst.length;
+  const step = Math.ceil(n / 8);
+  const labelled = (i: number) => i === n - 1 || (i % step === 0 && n - 1 - i >= step);
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-stone-500">{p.history(claim.values.length)}</summary>
+    <div className="text-sm">
       {claim.values.length > 1 && (
-        <div className="mt-2 flex h-20 items-end gap-2">
-          {oldestFirst.map((v) => (
+        <div className={`flex h-28 items-end ${n > 10 ? "gap-1" : "gap-2"}`}>
+          {oldestFirst.map((v, i) => (
             <div
               key={v.id}
-              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
               title={`${dateText(locale, v.asOf)}: ${capitalOnly(v) ? p.historyCapital(money(locale, v.currentCapital!)) : reachable(v) === null ? "–" : money(locale, reachable(v)!)}`}
             >
               {capitalOnly(v) ? (
@@ -374,12 +413,12 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
               ) : (
                 <div className="w-2/3 max-w-8 rounded-t bg-brand-600" style={{ height: `${((reachable(v) ?? 0) / max) * 100}%` }} />
               )}
-              <span className="text-xs text-stone-500">{v.asOf.slice(0, 4)}</span>
+              <span className={`text-xs whitespace-nowrap text-stone-500 ${labelled(i) ? "" : "invisible"}`}>{v.asOf.slice(0, 4)}</span>
             </div>
           ))}
         </div>
       )}
-      <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+      <ul className="mt-3 divide-y divide-stone-100 dark:divide-stone-800">
         {claim.values.map((v) => (
           <li key={v.id} className="flex items-center gap-2 py-1">
             <span className="w-24 shrink-0 text-stone-500">{dateText(locale, v.asOf)}</span>
@@ -397,7 +436,7 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
 }
 

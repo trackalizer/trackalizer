@@ -21,7 +21,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   shows them read only (a tile in the finances accounts tab). A card sets the expected pension
   against today's fixed costs (without the contributions to the pension contracts) and the average
   expenses, the projection also in today's money; with Paperless connected, each entitlement lists
-  its letters from there (found by the reference or a search of its own). MCP read tool
+  its letters from there (found by the reference or a search of its own). On the web the
+  statements and the letters open in a dialog, and the bars of the statements fit at any count. MCP read tool
   `get_pensions`.
 - **Android app:** the contracts, read only, from a tile in the finances area: fixed costs per
   month and year with the next cancellation deadline, the breakdown by kind or top category with

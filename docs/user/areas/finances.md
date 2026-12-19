@@ -271,15 +271,17 @@ sollen. Das sind Prognosen der Anbieter; sie zählen nicht zum Vermögen.
   Striche, dazu der Anteil in Prozent. Die Prognose gilt für das Jahr des Rentenbeginns; die Zeile
   **Prognose in heutiger Kaufkraft** rechnet sie mit 2 % Inflation im Jahr auf heute zurück. Alle
   Renten sind brutto – Steuer sowie Kranken- und Pflegeversicherung gehen noch ab.
-- **Dokumente:** Ist Paperless verbunden, zeigt **Dokumente in Paperless** auf jeder Karte die
+- **Stände:** Unten auf jeder Karte öffnet **… Stände** ein Fenster mit allen gespeicherten
+  Ständen: oben die erreichbare Rente als Balken über die Jahre, darunter die Liste.
+- **Dokumente:** Ist Paperless verbunden, öffnet **Dokumente** auf jeder Karte ein Fenster mit den
   passenden Schreiben, nach Datum; ein Klick öffnet sie in Paperless. Gesucht wird nach
   dem Aktenzeichen, mit und ohne Leerzeichen. Findet das zu wenig oder zu viel, trag im
   Bearbeiten-Dialog unter **Paperless-Suche** einen eigenen Suchbegriff ein, etwa ein Tag.
 - **Von Hand:** **Anspruch anlegen** für Vorsorge, die nicht im Portal steht, und **Stand
   eintragen** für einen Stichtag (etwa aus einem älteren Brief). Das Formular ist mit dem
   neuesten Stand vorbelegt, der Hinweis unter dem Stichtag nennt ihn. Wählst du einen Stichtag,
-  der schon gespeichert ist, zeigt es dessen Werte, und Speichern ersetzt ihn. Im Verlauf öffnet
-  der Stift einen Stand direkt zum Bearbeiten.
+  der schon gespeichert ist, zeigt es dessen Werte, und Speichern ersetzt ihn. Im Fenster
+  **… Stände** öffnet der Stift einen Stand direkt zum Bearbeiten.
 
 ## In der App
 

@@ -430,9 +430,11 @@ are forecasts of the providers and never count towards net worth.
   beside the start of the pension (usually one card per pillar): the four monthly values, lump
   sum and capital value as lines when given, current capital, reference date (amber with a
   warning when older than 15 months, `isPensionStale`), linked or suggested contract, notes
-  (two lines), the facts behind "Facts", the statements behind "n statements" (bars of the
-  reachable pension from two on, a statement with the capital only shows that with a pale bar on
-  its own scale; edit and delete per statement); add statement, edit, delete.
+  (two lines), the facts behind "Facts"; at the bottom (so the cards of a row line up) the links
+  "n statements" and "Documents", each opening a dialog because both lists grow long, then add
+  statement, edit, delete. The statements dialog: bars of the reachable pension from two on (a
+  statement with the capital only shows that with a pale bar on its own scale; at most about
+  eight year labels, always the newest), below them the list with edit and delete per statement.
   Archived ones behind a toggle. The statement form starts from the stored statement of the
   chosen date (saving replaces it, said in amber) or, for a new date, from the newest one (said
   below the date); the fields refill when the date moves to another source.
@@ -447,8 +449,8 @@ are forecasts of the providers and never count towards net worth.
   costs (amber) and the expenses (red) and their shares; the note says what is left out, that the
   pensions are gross (tax, health and care insurance still come off) and how today's money is
   reckoned. Nothing is deducted by guesswork.
-- **Paperless documents** (web and app, shown when Paperless is set up): "Documents in Paperless"
-  on each card searches when opened (`GET /api/paperless/documents`, the 20 best hits by date, no stored links,
+- **Paperless documents** (web and app, shown when Paperless is set up): "Documents" on each
+  card (a dialog on the web, a toggle in the app) searches when opened (`GET /api/paperless/documents`, the 20 best hits by date, no stored links,
   so new letters show up by themselves; the release tag applies as everywhere). The search
   (`pensionPaperlessQuery`): the claim's `paperlessQuery`, else the reference as a phrase of its
   parts or written together (`"77 123456 1" OR 771234561`); a German pension insurance number gets
