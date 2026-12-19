@@ -1228,6 +1228,7 @@ export const en: Messages = {
       history: (n: number) => (n === 1 ? "1 statement" : `${n} statements`),
       addValues: "Add statement",
       editValues: "Edit statement",
+      historyCapital: (amount: string) => `Capital ${amount}`,
       valuesPrefilled: (date: string) => `Filled in from the statement of ${date}; change what the new letter says differently.`,
       valuesReplace: (date: string) => `A statement for ${date} is already stored: the fields show it, and saving replaces it.`,
       confirmDelete: (name: string) => `Delete “${name}” with all its statements?`,

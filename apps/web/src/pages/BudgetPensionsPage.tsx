@@ -239,12 +239,18 @@ const claimInput = (c: PensionClaimDto) => ({
   archived: c.archived,
 });
 
-/** The value sets, newest first, with bars of the reachable monthly pension once there are two. */
+/**
+ * The value sets, newest first, with bars of the reachable monthly pension once there are two. A set
+ * without pension values (an older letter with the capital only) shows the capital, with a pale bar
+ * on its own scale.
+ */
 function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: (v: PensionValueDto) => void; onDelete: (v: PensionValueDto) => void }) {
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const reachable = (v: PensionValueDto) => v.pensionProjectedReachable ?? v.pensionGuaranteedReachable ?? v.pensionGuaranteedReached;
   const max = Math.max(1, ...claim.values.map((v) => reachable(v) ?? 0));
+  const capitalOnly = (v: PensionValueDto) => reachable(v) === null && v.currentCapital !== null;
+  const maxCapital = Math.max(1, ...claim.values.filter(capitalOnly).map((v) => v.currentCapital!));
   const oldestFirst = [...claim.values].reverse();
   return (
     <details className="text-sm">
@@ -252,8 +258,16 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
       {claim.values.length > 1 && (
         <div className="mt-2 flex h-20 items-end gap-2">
           {oldestFirst.map((v) => (
-            <div key={v.id} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${dateText(locale, v.asOf)}: ${reachable(v) === null ? "–" : money(locale, reachable(v)!)}`}>
-              <div className="w-2/3 max-w-8 rounded-t bg-brand-600" style={{ height: `${((reachable(v) ?? 0) / max) * 100}%` }} />
+            <div
+              key={v.id}
+              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+              title={`${dateText(locale, v.asOf)}: ${capitalOnly(v) ? p.historyCapital(money(locale, v.currentCapital!)) : reachable(v) === null ? "–" : money(locale, reachable(v)!)}`}
+            >
+              {capitalOnly(v) ? (
+                <div className="w-2/3 max-w-8 rounded-t bg-brand-600/30" style={{ height: `${(v.currentCapital! / maxCapital) * 100}%` }} />
+              ) : (
+                <div className="w-2/3 max-w-8 rounded-t bg-brand-600" style={{ height: `${((reachable(v) ?? 0) / max) * 100}%` }} />
+              )}
               <span className="text-xs text-stone-500">{v.asOf.slice(0, 4)}</span>
             </div>
           ))}
@@ -264,7 +278,9 @@ function History({ claim, onEdit, onDelete }: { claim: PensionClaimDto; onEdit: 
           <li key={v.id} className="flex items-center gap-2 py-1">
             <span className="w-24 shrink-0 text-stone-500">{dateText(locale, v.asOf)}</span>
             <span className="min-w-0 flex-1 truncate tabular-nums">
-              {[v.pensionGuaranteedReached, v.pensionProjectedReachable].map((x) => (x === null ? "–" : money(locale, x))).join(" · ")}
+              {capitalOnly(v)
+                ? p.historyCapital(money(locale, v.currentCapital!))
+                : [v.pensionGuaranteedReached, v.pensionProjectedReachable].map((x) => (x === null ? "–" : money(locale, x))).join(" · ")}
             </span>
             <button className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" aria-label={p.editValues} title={p.editValues} onClick={() => onEdit(v)}>
               <Icon name="edit" className="size-4" />

@@ -1230,6 +1230,7 @@ export const de = {
       history: (n: number) => (n === 1 ? "1 Stand" : `${n} Stände`),
       addValues: "Stand eintragen",
       editValues: "Stand bearbeiten",
+      historyCapital: (amount: string) => `Guthaben ${amount}`,
       valuesPrefilled: (date: string) => `Vorbelegt mit dem Stand vom ${date}; ändere, was im neuen Schreiben anders ist.`,
       valuesReplace: (date: string) => `Für den ${date} ist schon ein Stand gespeichert: Die Felder zeigen ihn, Speichern ersetzt ihn.`,
       confirmDelete: (name: string) => `„${name}“ mit allen Ständen löschen?`,
