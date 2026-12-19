@@ -362,3 +362,62 @@ dismisses the key.
 - Android app: read only (list, detail, fixed costs breakdown), see `web-ui.md`.
 - Not built yet: linking a single split part by hand, Paperless documents, calendar
   entries for deadlines.
+
+## Pension entitlements (draft, not built)
+
+What the statutory, occupational and private pensions will pay later, next to what the contracts
+cost today. Source: the export of the German "Digitale Rentenübersicht" (rentenuebersicht.de),
+which gathers the yearly statements of all providers. It has no interface for third parties and
+keeps no history, so Trackalizer keeps one value set per claim and reference date. Pension values
+are forecasts of the providers and never count towards net worth.
+
+### Source: the portal's exports
+
+- **CSV** ("Vorsorgeansprüche"): UTF-8 without BOM, `;`, CRLF, one header row, one row per claim,
+  44 named columns; amounts in German format without currency (euro), dates `DD.MM.YYYY`, an
+  empty cell = no value. Columns: provider and contact (name, street, house number, town,
+  postcode, PO box, country, URL, e-mail, phone, brand), `Aktenzeichen / Ordnungsbegriff` (the
+  provider's reference), product type and name, start of the pension and of a lump sum, end,
+  interval, kind of benefit (`Anspruch`, `Leistungsart`, `Ratenzahlung`), `Stichtag Wertangaben`
+  (reference date, its own per claim), twelve values – pension, lump sum and capital value, each
+  guaranteed/projected × reached (today) / reachable (at the start, with further contributions) –,
+  `Stand Kapital` (current capital, not payable), and yes/no flags (pension adjusted while paid,
+  no claim yet, no contributions, invalidity, survivors, social contributions, tax, `Anrechnung`).
+- **PDF** "Detaillierte Gesamtübersicht": the same values printed from the browser; not needed
+  when the CSV is there.
+- **ZIP**: the providers' own yearly statements as PDFs (named `<date>_<provider>_<reference>_<id>.pdf`),
+  each in its own layout – more detail (contributions per tariff, fund holdings, disability
+  pension), but not read by Trackalizer. They belong in Paperless and could be linked later.
+
+### Data model
+
+- `pension_claim` (per user): provider, product name, product type (text from the export),
+  `pillar` statutory/occupational/private (derived from the product type: statutory pension
+  insurance and civil service pensions → statutory; direct insurance, Pensionskasse,
+  Pensionsfonds, support fund, direct promise → occupational; the rest private), reference,
+  start of pension and lump sum, end, kind of benefit, the flags (from the newest import),
+  optional `contractId`, notes, archived. Unique per user, provider and reference.
+- `pension_value` (claim, `asOf`, the twelve values and the current capital as cents or null).
+  Unique per claim and `asOf`; a later import with the same reference date changes nothing.
+
+### Import and linking
+
+- `POST /api/budget/pensions/import` (CSV, base64, dry run first like the booking import): columns
+  by header name, not position; shows new claims, new value sets and the ones already known.
+- Claims are found again by provider and reference. A reference equal to a contract's number
+  (compared on letters and digits only) suggests the link, so a private pension shows its
+  contribution per month next to the expected pension. Claims paid from salary (direct insurance)
+  or the statutory pension have no contract.
+- Claims outside the portal can be entered by hand in the same form.
+
+### UI and MCP
+
+- Web: a tab "Pensions" under finances. A card per claim with its pillar, the four monthly values
+  (lump sum and capital value below when given), start, reference date (amber when older than
+  15 months), current capital and the linked contract; a small chart of the reachable values over
+  the reference dates. Tiles: sum of the monthly pensions per value kind, with the portal's note
+  that start, length and frequency differ, lump sums kept apart.
+- MCP `get_pensions` (claims with their value sets) from the start; no write tool.
+- Later: insight "expected pension vs. today's fixed costs", Paperless links by reference,
+  Android read only.
+- Tests use the header row and invented rows only.
