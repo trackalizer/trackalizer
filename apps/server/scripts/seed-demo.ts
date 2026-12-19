@@ -24,6 +24,9 @@ import type {
   InventoryDetailDto,
   LedgerDetailDto,
   LedgerDto,
+  PensionClaimDto,
+  PensionsDto,
+  PensionValueInput,
   PeriodSummaryDto,
   PortfolioDto,
   ProductDto,
@@ -34,6 +37,7 @@ import type {
   StockItemDto,
   VehicleDetailDto,
 } from "@trackalizer/shared";
+import { PENSION_VALUE_KEYS } from "@trackalizer/shared";
 import { createApp } from "../src/app.ts";
 import { loadEnv } from "../src/env.ts";
 
@@ -931,6 +935,138 @@ async function seedDepot() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Pensions: the newest statements as a CSV of the Digitale Rentenübersicht (with the yes/no facts),
+// older ones entered by hand. Providers, numbers and amounts are invented.
+
+const PENSION_CSV_HEADER = [
+  "Unternehmensbezeichnung", "Kontakt-Straße", "Kontakt-Hausnummer", "Kontakt-Ort", "Kontakt-PLZ", "Kontakt-Postfach",
+  "Kontakt-Staat", "Kontakt-URL", "Anspruch", "Ansprechpartner-E-Mail", "Ansprechpartner-Telefon",
+  "Bezeichnung der Gesellschaft / Marke / Firma", "Aktenzeichen / Ordnungsbegriff", "Produktart", "Produktbezeichnung", "URL",
+  "Leistungsbeginn Einmalbetrag", "Leistungsbeginn Rente", "Leistungsende Rente", "Intervall Rentenangabe", "Leistungsart",
+  "Ratenzahlung", "Stichtag Wertangaben", "Garantiert erreichter Einmalbetrag", "Garantiert erreichte Rente",
+  "Prognostiziert erreichter Einmalbetrag", "Prognostiziert erreichte Rente", "Garantiert erreichbarer Einmalbetrag",
+  "Garantiert erreichbare Rente", "Prognostiziert erreichbarer Einmalbetrag", "Prognostiziert erreichbare Rente",
+  "Garantiert erreichter Kapitalwert", "Prognostiziert erreichter Kapitalwert", "Garantiert erreichbarer Kapitalwert",
+  "Prognostiziert erreichbarer Kapitalwert", "Stand Kapital", "Rentenanpassung", "Noch kein Anspruch", "Keine Beitragszahlung",
+  "Invaliditätsabsicherung", "Hinterbliebenenabsicherung", "Sozialabgabenpflicht", "Steuerpflicht", "Anrechnung",
+];
+/** Cents as the portal writes them ("1.234,56"). */
+const deAmount = (cents: number) => (cents / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const deDate = (day: string) => `${day.slice(8)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+
+async function seedPensions() {
+  const year = Number(TODAY.slice(0, 4));
+  const statutoryAsOf = daysAgo(45);
+  const occupationalAsOf = `${year - 1}-12-31`;
+  const privateAsOf = dayOfMonth(addMonths(monthOf(TODAY), -3), 1);
+  const yes = "Ja";
+  const no = "Nein";
+  const rows: Record<string, string>[] = [
+    {
+      Unternehmensbezeichnung: "Muster Rentenkasse",
+      "Aktenzeichen / Ordnungsbegriff": "12 150385 D 123",
+      Produktart: "Gesetzliche Rentenversicherung",
+      Produktbezeichnung: "Regelaltersrente",
+      "Leistungsbeginn Rente": "01.07.2052",
+      "Intervall Rentenangabe": "Monatsrente",
+      Anspruch: "Nur Rentenzahlung",
+      "Stichtag Wertangaben": deDate(statutoryAsOf),
+      "Garantiert erreichte Rente": deAmount(118_240),
+      "Garantiert erreichbare Rente": deAmount(241_060),
+      "Prognostiziert erreichbare Rente": deAmount(385_000),
+      Rentenanpassung: yes,
+      Invaliditätsabsicherung: yes,
+      Hinterbliebenenabsicherung: yes,
+      Sozialabgabenpflicht: yes,
+      Steuerpflicht: yes,
+    },
+    {
+      Unternehmensbezeichnung: "Beispiel Direkt Lebensversicherung AG",
+      "Aktenzeichen / Ordnungsbegriff": "BD-4711-0815",
+      Produktart: "Direktversicherung",
+      "Leistungsbeginn Einmalbetrag": "01.07.2052",
+      "Leistungsbeginn Rente": "01.07.2052",
+      "Intervall Rentenangabe": "Monatsrente",
+      Anspruch: "Kombination oder Wahlrecht",
+      Leistungsart: "Wahlrecht Vorauswahl Rente",
+      "Stichtag Wertangaben": deDate(occupationalAsOf),
+      "Prognostiziert erreichbare Rente": deAmount(41_200),
+      "Prognostiziert erreichbarer Kapitalwert": deAmount(9_650_000),
+      "Stand Kapital": deAmount(1_884_000),
+      Rentenanpassung: yes,
+      "Noch kein Anspruch": no,
+      "Keine Beitragszahlung": no,
+      Invaliditätsabsicherung: no,
+      Hinterbliebenenabsicherung: yes,
+      Sozialabgabenpflicht: yes,
+      Steuerpflicht: yes,
+      Anrechnung: no,
+    },
+    {
+      Unternehmensbezeichnung: "Beispiel Leben AG",
+      "Aktenzeichen / Ordnungsbegriff": "77-123456-1",
+      Produktart: "Fonds- oder Indexgebundene private Altersvorsorge mit Garantieleistung",
+      Produktbezeichnung: "MUSTERRENTE",
+      "Leistungsbeginn Einmalbetrag": "01.10.2050",
+      "Leistungsbeginn Rente": "01.10.2050",
+      "Intervall Rentenangabe": "Monatsrente",
+      Anspruch: "Kombination oder Wahlrecht",
+      Leistungsart: "Wahlrecht keine Vorauswahl",
+      "Stichtag Wertangaben": deDate(privateAsOf),
+      "Garantiert erreichte Rente": deAmount(1_420),
+      "Garantiert erreichbare Rente": deAmount(5_210),
+      "Prognostiziert erreichbare Rente": deAmount(17_130),
+      "Garantiert erreichter Einmalbetrag": deAmount(410_000),
+      "Garantiert erreichbarer Einmalbetrag": deAmount(1_850_000),
+      "Prognostiziert erreichbarer Einmalbetrag": deAmount(3_990_000),
+      "Stand Kapital": deAmount(495_000),
+      Rentenanpassung: yes,
+      "Keine Beitragszahlung": no,
+      Invaliditätsabsicherung: no,
+      Hinterbliebenenabsicherung: yes,
+      Sozialabgabenpflicht: no,
+      Steuerpflicht: yes,
+      Anrechnung: no,
+    },
+  ];
+  const csv = [PENSION_CSV_HEADER.join(";"), ...rows.map((r) => PENSION_CSV_HEADER.map((h) => r[h] ?? "").join(";"))].join("\n");
+  await post("/api/budget/pensions/import", { csv, dryRun: false });
+
+  const { claims } = await get<PensionsDto>("/api/budget/pensions");
+  const claimOf = (pillar: PensionClaimDto["pillar"]) => claims.find((c) => c.pillar === pillar)!;
+  const empty = Object.fromEntries(PENSION_VALUE_KEYS.map((k) => [k, null]));
+  const statement = (claim: PensionClaimDto, asOf: string, values: Partial<PensionValueInput>) =>
+    post(`/api/budget/pensions/${claim.id}/values`, { ...empty, currentCapital: null, ...values, asOf });
+
+  // Statutory: one information a year, the reached pension growing with every year of contributions
+  const statutory = claimOf("statutory");
+  for (let n = 1; n <= 5; n++) {
+    await statement(statutory, yearsBefore(statutoryAsOf, n), {
+      pensionGuaranteedReached: 118_240 - n * 10_900,
+      pensionGuaranteedReachable: 241_060 - n * 6_300,
+      pensionProjectedReachable: 385_000 - n * 9_000,
+    });
+  }
+  // Occupational: yearly statements; the two oldest only state the capital
+  const occupational = claimOf("occupational");
+  for (let n = 1; n <= 4; n++) {
+    const capital = 1_884_000 - n * 268_000;
+    await statement(occupational, `${year - 1 - n}-12-31`, n <= 2 ? { pensionProjectedReachable: 41_200 - n * 1_500, capitalProjectedReachable: 9_650_000 - n * 120_000, currentCapital: capital } : { currentCapital: capital });
+  }
+  // Private: the fund's projection moves with the market
+  const privat = claimOf("private");
+  const privateHistory: [number, number, number][] = [[1_270, 18_020, 412_000], [1_110, 15_480, 330_500], [960, 16_230, 251_000]];
+  for (const [i, [reached, projected, capital]] of privateHistory.entries()) {
+    await statement(privat, yearsBefore(privateAsOf, i + 1), {
+      pensionGuaranteedReached: reached,
+      pensionGuaranteedReachable: 5_210 - (i + 1) * 230,
+      pensionProjectedReachable: projected,
+      currentCapital: capital,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Summary
 
 async function summary() {
@@ -957,6 +1093,7 @@ async function summary() {
     ["Vehicles", `${vehicle.readings.length} readings, ${vehicle.costs.length} costs, ${vehicle.reminders.length} open reminders`],
     ["Budget", `${await count("/api/budget/accounts")} accounts, ${bookingCount} bookings created, ${await count(`/api/budget/bookings?month=${month}&limit=1000`)} this month, ${await count("/api/budget/rules")} rules, ${await count("/api/budget/assets")} assets`],
     ["Depot", portfolios.map((p) => `${p.name}: ${p.transactions} transactions, ${p.holdings.length} holdings`).join("; ")],
+    ["Pensions", (await get<PensionsDto>("/api/budget/pensions")).claims.map((c) => `${c.product || c.provider}: ${c.values.length} statements`).join("; ")],
   ];
   return rows;
 }
@@ -976,6 +1113,7 @@ const steps: [string, () => Promise<void>][] = [
   ["budget", seedBudget],
   ["inventory", seedInventory],
   ["depot", seedDepot],
+  ["pensions", seedPensions],
 ];
 
 try {
