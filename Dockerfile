@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Base images are pinned by digest; Renovate updates the digests by pull request (renovate.json).
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@12.29.0
 WORKDIR /app
@@ -22,7 +22,7 @@ COPY packages/shared/package.json packages/shared/
 # systems (only the musl ones are used). Type definitions, source maps, TypeScript sources and
 # READMEs of the packages go as well: node never loads them (it strips types only outside
 # node_modules).
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod-deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS prod-deps
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@12.29.0 && apk add --no-cache python3 make g++
 WORKDIR /app
@@ -58,7 +58,7 @@ RUN node apps/mobile/scripts/export-update.mjs /app/mobile-update
 # The package managers of the base image (npm, npx, corepack, yarn) are removed: nothing runs them
 # at runtime, and their bundled dependencies only add findings to vulnerability scans. apk upgrade
 # brings in Alpine's security fixes (zlib, OpenSSL, busybox …) published after the base image.
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && apk upgrade --no-cache \
