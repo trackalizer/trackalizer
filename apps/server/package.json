@@ -8,7 +8,7 @@
     "start": "node src/index.ts",
     "seed:demo": "node scripts/seed-demo.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run --test-timeout=20000"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.21.0",

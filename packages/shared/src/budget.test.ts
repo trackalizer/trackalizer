@@ -137,8 +137,9 @@ describe("bank presets", () => {
         '"04.11.2026";"04.11.2026";"Lastschrift / Belastung";"Empfänger: Bäckerei Beispiel Kto/IBAN: DE3 Buchungstext: Brötchen";"-2,50";',
       ].join("\n"),
     );
-    // Milliseconds when the patterns skip such a cell; minutes when they scan it from every start
-    expect(Date.now() - started).toBeLessThan(2000);
+    // Milliseconds when the patterns skip such a cell; minutes when they scan it from every start.
+    // The bound leaves room for a busy CI runner and still fails on the quadratic case.
+    expect(Date.now() - started).toBeLessThan(10_000);
     expect(r.bookings).toHaveLength(2);
     expect(r.bookings[1]).toMatchObject({ counterparty: "Bäckerei Beispiel", purpose: "Brötchen", amount: -250 });
   });

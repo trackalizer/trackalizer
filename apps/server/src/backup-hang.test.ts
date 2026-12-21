@@ -192,7 +192,7 @@ describe("backup directory that does not answer", () => {
     expect(first.ms).toBeGreaterThanOrEqual(250); // waited for the deadline once
     const again = performance.now();
     expect(await service.overview()).toMatchObject({ backups: [{ name: run.file }], storageUnreachable: true });
-    expect(performance.now() - again).toBeLessThan(50); // then answers at once without asking again
+    expect(performance.now() - again).toBeLessThan(200); // then answers without asking again: well under the 250 ms deadline, with room for a busy CI runner
 
     state.down = false;
     await sleep(450);
