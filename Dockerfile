@@ -19,7 +19,9 @@ COPY packages/shared/package.json packages/shared/
 # binaries; the build tools are only a fallback). Better Auth lists build and test tools
 # (vitest, drizzle-kit, react-dom …) as optional peers that pnpm installs along – the server never
 # loads them, so they are removed – as are better-sqlite3's sources and its binaries for other
-# systems (only the musl ones are used).
+# systems (only the musl ones are used). Type definitions, source maps, TypeScript sources and
+# READMEs of the packages go as well: node never loads them (it strips types only outside
+# node_modules).
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod-deps
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN npm install -g pnpm@10.34.9 && apk add --no-cache python3 make g++
@@ -29,7 +31,9 @@ RUN pnpm install --frozen-lockfile --prod --filter @trackalizer/server... \
  && cd node_modules/.pnpm \
  && rm -rf vitest@* @vitest+* vite@* rolldown@* @rolldown+* lightningcss* esbuild@* @esbuild+* @esbuild-kit+* \
     drizzle-kit@* @drizzle-team+brocli@* react@* react-dom@* scheduler@* @types+* typescript@* tsx@* jiti@* \
-    chai@* tinybench@* why-is-node-running@* postcss@* \
+    chai@* tinybench@* why-is-node-running@* postcss@* terser@* \
+ && find . -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.map' \
+    -o -name '*.ts' -o -name '*.mts' -o -name '*.cts' -o -iname '*.md' \) -delete \
  && cd better-sqlite3@*/node_modules/better-sqlite3 \
  && rm -rf deps src prebuilds/darwin-* prebuilds/win32-* prebuilds/linux-x64.node prebuilds/linux-arm64.node
 
