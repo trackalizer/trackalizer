@@ -1,6 +1,7 @@
 {
   "name": "@trackalizer/docs",
   "private": true,
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
     "dev": "vitepress dev",

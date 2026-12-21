@@ -3,7 +3,7 @@
 # Base images are pinned by digest; Renovate updates the digests by pull request (renovate.json).
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN npm install -g pnpm@10.34.9
+RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 
 # Only the manifests, so dependency layers are cached between source changes
@@ -24,7 +24,7 @@ COPY packages/shared/package.json packages/shared/
 # node_modules).
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod-deps
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN npm install -g pnpm@10.34.9 && apk add --no-cache python3 make g++
+RUN npm install -g pnpm@12.29.0 && apk add --no-cache python3 make g++
 WORKDIR /app
 COPY --from=manifests /app ./
 RUN pnpm install --frozen-lockfile --prod --filter @trackalizer/server... \

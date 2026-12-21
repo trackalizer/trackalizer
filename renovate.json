@@ -126,6 +126,27 @@
       "schedule": [
         "* 0-9 1-7 * 1"
       ]
+    },
+    {
+      "description": "pnpm is pinned in several places (packageManager of the app and the docs, npm install in the Dockerfile): one pull request moves them together.",
+      "matchPackageNames": [
+        "pnpm"
+      ],
+      "groupName": "pnpm"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "The Dockerfile installs pnpm with npm; keep it at the packageManager version.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile$/"
+      ],
+      "matchStrings": [
+        "npm install -g pnpm@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
     }
   ]
 }
