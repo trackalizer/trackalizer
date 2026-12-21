@@ -542,7 +542,8 @@ export function cancellation(
 /**
  * Cost, next payment, missing debit, price change and cancellation of a contract from its linked
  * bookings (newest first). A contract without conditions is entered by hand: it never shows as
- * missing, its next payment counts from the start.
+ * missing, its next payment counts from the end of its minimum term (paid ahead until then) and its
+ * renewals or, without a term, from the start.
  */
 export function contractStatus(
   c: ContractMatch & {
@@ -575,6 +576,10 @@ export function contractStatus(
     if (hasConditions(c) && lastDate) {
       nextDue = addMonths(lastDate, c.interval);
       missing = dayNumber(today) - dayNumber(nextDue) > Math.round((c.interval * 30) / 3);
+    } else if (!hasConditions(c) && c.minTermUntil && c.autoRenewMonths) {
+      // Kept by hand with a term (e.g. a domain paid ahead): due when the term ends, then per renewal
+      nextDue = c.minTermUntil;
+      for (let i = 0; i < 2000 && nextDue < today; i++) nextDue = addMonths(nextDue, c.autoRenewMonths);
     } else if (c.startDate) {
       nextDue = c.startDate;
       for (let i = 0; i < 2000 && nextDue < today; i++) nextDue = addMonths(nextDue, c.interval);

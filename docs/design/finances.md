@@ -329,7 +329,9 @@ dismisses the key.
   debit's price.
 - **Price source** (`source` per price, derived, no column): `planned` (after today), `booking` (a
   linked debit of that day and amount), `manual` (all else, e.g. an old price added by hand).
-- Next payment: last booking + interval; for contracts kept by hand, the start stepped forward.
+- Next payment: last booking + interval; for contracts kept by hand, the end of the minimum term
+  stepped forward by the renewal (paid ahead until the term ends, e.g. a domain after a transfer),
+  without a term the start stepped forward.
   **Missing** when overdue by more than a third of the interval (only with conditions).
 - **Price change**: the latest booking differs from `amount` – for monthly and quarterly ones only
   when the two latest agree; shown until confirmed (`POST …/:id/price` with `fromBooking`), which

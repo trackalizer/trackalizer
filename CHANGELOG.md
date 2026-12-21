@@ -60,6 +60,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Contracts:** a contract kept by hand with a minimum term and a renewal (e.g. a domain paid
+  ahead for two years) is next due when its term ends, no longer a year after its start.
 - **Contracts:** a SEPA debit whose premium rises by more than 20 % from one payment to the next
   (e.g. a yearly pet insurance) is suggested as a contract again.
 - **Contracts:** a price change confirmed before the day of a planned price no longer falls back

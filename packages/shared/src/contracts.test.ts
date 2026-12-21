@@ -151,6 +151,13 @@ describe("status", () => {
     expect(contractStatus(base, [{ date: "2026-04-01", amount: -1000 }], "2026-06-05").missing).toBe(true);
     // Entered by hand: next payment from the start, never missing
     expect(contractStatus({ ...base, mandateRef: "", startDate: "2026-01-15" }, [], "2026-06-20")).toMatchObject({ nextDue: "2026-07-15", missing: false });
+    // Entered by hand with a term: paid ahead until the term ends, then per renewal
+    const ahead = { ...base, mandateRef: "", interval: 12, startDate: "2026-12-21", minTermUntil: "2028-12-21", autoRenewMonths: 12 };
+    expect(contractStatus(ahead, [], "2026-12-22").nextDue).toBe("2028-12-21");
+    expect(contractStatus(ahead, [], "2028-12-22").nextDue).toBe("2029-12-21");
+    expect(contractStatus({ ...ahead, startDate: null }, [], "2026-12-22").nextDue).toBe("2028-12-21");
+    // With conditions the term does not move the payments
+    expect(contractStatus({ ...ahead, mandateRef: "M" }, [], "2027-01-05").nextDue).toBe("2027-12-21");
     expect(contractStatus({ ...base, interval: 3, amount: 3000 }, [], "2026-06-05")).toMatchObject({ monthly: 1000, yearly: 12000 });
     expect(contractStatus({ ...base, interval: 0 }, [{ date: "2026-05-01", amount: -500 }, { date: "2025-01-01", amount: -900 }], "2026-06-05")).toMatchObject({ yearly: 500, nextDue: null });
   });
