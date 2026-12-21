@@ -68,6 +68,23 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "@types/node follows the Node major of the Dockerfile and engines (24, chosen by hand): types of a newer Node would offer APIs the runtime lacks.",
+      "matchPackageNames": [
+        "@types/node"
+      ],
+      "allowedVersions": "<25"
+    },
+    {
+      "description": "Expo's CLI and Metro load TypeScript as a library, and TypeScript 7 has no programmatic API until 7.1: the mobile app stays on TypeScript 6 until Expo supports 7.",
+      "matchFileNames": [
+        "apps/mobile/package.json"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
       "description": "vitepress 1.6 only works with vite up to 6 (the security override in docs/user/pnpm-workspace.yaml).",
       "matchFileNames": [
         "docs/user/**"
