@@ -10,6 +10,11 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. The defaults stay
+  as they are. Opus 5.6 only works with Anthropic accounts that allow 30-day data retention.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

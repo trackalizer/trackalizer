@@ -406,7 +406,11 @@ export class AiService {
           : {}),
       }, maxTokens > 16000 ? { timeout: 15 * 60_000 } : undefined);
       if (response.stop_reason === "refusal") throw new AiError("ai_refused");
-      if (response.stop_reason === "max_tokens" || !response.parsed_output) throw new AiError("ai_failed");
+      // The 5.6 models can stop with an answer that does not match the schema; the SDK's types do not list that reason yet
+      const stopReason: string | null = response.stop_reason;
+      if (stopReason === "max_tokens" || stopReason === "schema_enforcement_failed" || !response.parsed_output) {
+        throw new AiError("ai_failed");
+      }
       return response.parsed_output as z.infer<T>;
     } catch (err) {
       if (err instanceof AiError) throw err;

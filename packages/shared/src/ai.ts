@@ -7,12 +7,14 @@ export const AI_PROVIDERS = ["anthropic"] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
 
 /**
- * Models offered per provider; the first is the default. Labels are product names, not UI texts.
+ * Models offered per provider, newest first within a line (default: DEFAULT_AI_SETTINGS). Labels are product names, not UI texts.
  * `fallback`: the provider can answer a declined request with another model.
  */
 export const AI_MODELS = {
   anthropic: [
+    { id: "claude-opus-5-6", label: "Claude Opus 5.6", fallback: true },
     { id: "claude-opus-5-5", label: "Claude Opus 5.5", fallback: true },
+    { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6", fallback: true },
     { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", fallback: true },
     { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", fallback: false },
   ],
@@ -67,7 +69,8 @@ export type AiSettingsInput = z.input<typeof aiSettingsInputSchema>;
 export const DEFAULT_AI_SETTINGS = {
   enabled: false,
   provider: "anthropic",
-  model: AI_MODELS.anthropic[0].id,
+  // Opus 5.6 is opt-in: the provider keeps its requests for 30 days and rejects accounts without data retention
+  model: "claude-opus-5-5",
   effort: "medium",
   promptCaching: true,
   refusalFallback: true,

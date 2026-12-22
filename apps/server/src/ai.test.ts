@@ -195,6 +195,14 @@ describe("ai settings api", () => {
     expect((await putFeature("other", { model: null, effort: null })).status).toBe(404);
   });
 
+  it.each(["claude-opus-5-6", "claude-sonnet-5-6"])("offers %s with the refusal fallback", async (model) => {
+    await put({ ...settings, apiKey: KEY });
+    expect((await putFeature("estimate", { model, effort: "medium" })).status).toBe(200);
+    reply = { stop_reason: "end_turn", parsed_output: { items: [], note: "" } };
+    expect((await post("estimate", { text: "Apfel" })).status).toBe(200);
+    expect(requests.at(-1)).toMatchObject({ model, fallbacks: "default" });
+  });
+
   it("leaves out fallback and caching when they are off or unsupported", async () => {
     await put({ ...settings, model: "claude-haiku-5-5", promptCaching: false, apiKey: KEY });
     reply = { stop_reason: "end_turn", parsed_output: { items: [], note: "" } };
@@ -348,6 +356,12 @@ describe("ai settings api", () => {
 
     reply = { stop_reason: "max_tokens", parsed_output: null };
     expect(await (await post("estimate", { text: "x" })).json()).toEqual({ error: "ai_failed" });
+
+    // the answer broke off outside the schema: never used, even if something could be parsed
+    reply = { stop_reason: "schema_enforcement_failed", parsed_output: { items: [], note: "" } };
+    const broken = await post("estimate", { text: "x" });
+    expect(broken.status).toBe(502);
+    expect(await broken.json()).toEqual({ error: "ai_failed" });
 
     await put({ ...settings, apiKey: "sk-ant-wrong-key-000000" });
     const wrong = await post("estimate", { text: "x" });
