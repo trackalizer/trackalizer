@@ -22,6 +22,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Connected AI apps:** the approval page says that the app chose its name itself. For an app on the
   device it names the app's address scheme as the place you go back to; for websites it keeps showing
   the host.
+- **MCP:** open items (`get_ledgers`) are marked as containing text from third parties, like receipts
+  and the shopping list.
 
 ### Fixed
 
