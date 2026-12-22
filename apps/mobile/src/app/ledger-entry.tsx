@@ -3,6 +3,7 @@ import { LEDGER_ENTRY_KINDS, LEDGER_KIND_SIGN, moneyInputValue, parseMoney, type
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { LEDGERS_QUERY } from "../components/ledgers/BalanceText.tsx";
 import { Button, Card, ErrorText, Input, Label, Muted, Segmented } from "../components/ui.tsx";
@@ -40,6 +41,7 @@ function EntryForm({
   currency: string;
   entry: { id: string; date: string; kind: LedgerEntryKind; description: string; amount: number } | null;
 }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t, locale } = useI18n();
   const k = t.ledgers;
@@ -71,7 +73,7 @@ function EntryForm({
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: entry ? k.editEntry : `${k.addEntry} · ${name}` }} />
       <Card style={{ gap: 8 }}>
         <Label>{k.kind}</Label>

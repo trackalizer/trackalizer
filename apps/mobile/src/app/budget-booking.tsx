@@ -3,6 +3,7 @@ import { moneyInputValue, parseMoney, suggestRuleText, type BudgetAccountDto, ty
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BUDGET_QUERY, money, useCategories } from "../components/budget/categories.ts";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { Button, Card, CheckRow, Chip, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
@@ -37,6 +38,7 @@ export default function BudgetBookingScreen() {
 const signedInput = (cents: number, locale: string) => `${cents < 0 ? "-" : ""}${moneyInputValue(cents, locale)}`;
 
 function BookingForm({ booking, accounts }: { booking: BudgetBookingDto | null; accounts: BudgetAccountDto[] }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t, locale } = useI18n();
   const b = t.budget;
@@ -81,7 +83,7 @@ function BookingForm({ booking, accounts }: { booking: BudgetBookingDto | null; 
   const valid = cents !== null && cents !== 0 && !!accountId;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: booking ? b.booking : b.add }} />
       {imported ? (
         <Card style={{ gap: 4 }}>

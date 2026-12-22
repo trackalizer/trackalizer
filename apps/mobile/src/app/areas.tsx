@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MAX_PINNED_AREAS, type AreaSetting } from "@trackalizer/shared";
 import { Stack } from "expo-router";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Card, ErrorText, Icon, Muted } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { AREA_META, AREAS_QUERY, useAreas } from "../lib/areas.ts";
@@ -10,6 +11,7 @@ import { useTheme } from "../lib/theme.ts";
 
 /** Switch areas on/off, pin up to MAX_PINNED_AREAS to the tab bar and order them; saved at once. */
 export default function AreasScreen() {
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const c = useTheme();
   const { api } = useSession();
@@ -33,7 +35,7 @@ export default function AreasScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen options={{ title: t.areas.title }} />
       <Muted>{t.areas.hint(MAX_PINNED_AREAS)}</Muted>
       {all.map((a, i) => {

@@ -3,6 +3,7 @@ import type { LedgerDto, ShopDto, ShoppingItemDto } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, Chip, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { useSession } from "../lib/session.tsx";
@@ -30,6 +31,7 @@ export default function ShoppingItemScreen() {
 }
 
 function ItemForm({ item, shops, ledgers }: { item: ShoppingItemDto; shops: ShopDto[]; ledgers: LedgerDto[] }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t } = useI18n();
   const k = t.shopping;
@@ -49,7 +51,7 @@ function ItemForm({ item, shops, ledgers }: { item: ShoppingItemDto; shops: Shop
   const remove = useMutation({ mutationFn: () => api.deleteShoppingItem(item.id), onSuccess: done });
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: k.edit }} />
       <Card style={{ gap: 8 }}>
         <Label>{k.name}</Label>

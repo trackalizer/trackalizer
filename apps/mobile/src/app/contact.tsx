@@ -3,6 +3,7 @@ import { addressLine, contactGroups, contactName, type Address, type ContactDto,
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { Button, Card, Chip, ErrorText, Icon, Input, Label, Muted, type IconName } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
@@ -57,6 +58,7 @@ function useFormatDate() {
 }
 
 function ContactView({ contact: x, onEdit }: { contact: ContactDto; onEdit: () => void }) {
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const c = useTheme();
   const { api } = useSession();
@@ -84,7 +86,7 @@ function ContactView({ contact: x, onEdit }: { contact: ContactDto; onEdit: () =
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen
         options={{
           title: contactName(x),
@@ -162,6 +164,7 @@ function ContactDateInput({ label, value, onChange }: { label: string; value: st
 }
 
 function ContactForm({ contact, onDone }: { contact: ContactDto | null; onDone: () => void }) {
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const k = t.contacts;
   const c = useTheme();
@@ -212,7 +215,7 @@ function ContactForm({ contact, onDone }: { contact: ContactDto | null; onDone: 
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: contact ? contactName(contact) : k.add, headerRight: undefined }} />
       <Card style={{ gap: 8 }}>
         {(["firstName", "lastName", "nickname", "company"] as const).map((key) => (

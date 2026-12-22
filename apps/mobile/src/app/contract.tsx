@@ -3,6 +3,7 @@ import { hasConditions } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BUDGET_QUERY, money, useCategories } from "../components/budget/categories.ts";
 import { CONTRACT_ICONS, ContractWarnings, contractEnded, dayText, useContracts } from "../components/budget/contracts.tsx";
 import { Card, ErrorText, Icon, Muted } from "../components/ui.tsx";
@@ -12,6 +13,7 @@ import { useTheme } from "../lib/theme.ts";
 
 /** One contract, read-only: amount, warnings, term and notice, price history and its bookings (tap one to open it). */
 export default function ContractScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
@@ -53,7 +55,7 @@ export default function ContractScreen() {
   ].filter(Boolean);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen options={{ title: x.name }} />
       <Card style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

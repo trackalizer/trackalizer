@@ -26,6 +26,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   devices trusted for two-factor sign-in and sessions opened in the meantime are removed as well,
   not only API tokens and connected AI apps.
 - **Users:** on a phone the buttons no longer cover the account's name and address.
+- **Android app:** the settings behind the gear, the finance sub-pages and other pages leave room for
+  Android's navigation bar, which covered their lower edge.
 - **Foods:** an own food can no longer be deleted while another account has stock or prices for it;
   before, their stock and prices went with it. The delete dialog now says what of your own goes.
 - **Depots:** the price-fetch status (MCP `get_price_fetch`) covers only your own depots' days and

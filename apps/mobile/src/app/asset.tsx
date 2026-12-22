@@ -3,6 +3,7 @@ import { BUDGET_ASSET_KINDS, type BudgetAssetDto, type BudgetAssetKind } from "@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BUDGET_QUERY } from "../components/budget/categories.ts";
 import { VEHICLES_QUERY } from "../components/vehicles/format.ts";
 import { Button, Card, CheckRow, ChoiceGrid, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
@@ -29,6 +30,7 @@ export default function AssetScreen() {
 }
 
 function AssetForm({ asset }: { asset: BudgetAssetDto | null }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t } = useI18n();
   const a = t.budget.assets;
@@ -52,7 +54,7 @@ function AssetForm({ asset }: { asset: BudgetAssetDto | null }) {
     },
   });
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: asset ? a.edit : a.add }} />
       <Card style={{ gap: 8 }}>
         <ChoiceGrid value={kind} options={BUDGET_ASSET_KINDS.map((k) => ({ value: k, label: a.kinds[k] }))} onChange={setKind} />

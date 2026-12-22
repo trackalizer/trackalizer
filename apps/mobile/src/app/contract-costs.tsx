@@ -3,6 +3,7 @@ import { FLOW_PALETTE, type ContractDto } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G, Text as SvgText } from "react-native-svg";
 import { percent } from "../components/budget/MoneyFlow.tsx";
 import { BUDGET_QUERY, money } from "../components/budget/categories.ts";
@@ -24,6 +25,7 @@ function lastQuarters(): string[] {
 
 /** The running contracts' fixed costs per month or year by kind or top category: ring, share of income, each group with its contracts – as on the web. */
 export default function ContractCostsScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ unit?: string }>();
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
@@ -60,7 +62,7 @@ export default function ContractCostsScreen() {
   const label = (text: string) => (text.length > 22 ? `${text.slice(0, 21)}…` : text);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen options={{ title: k.breakdown }} />
       <Segmented
         stretch

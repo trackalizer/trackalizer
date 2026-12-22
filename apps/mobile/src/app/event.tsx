@@ -15,6 +15,7 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, ScrollView, Switch, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { Button, Card, Chip, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
@@ -52,6 +53,7 @@ export default function EventScreen() {
 }
 
 function OccurrenceView({ occurrence: o, event }: { occurrence: OccurrenceDto; event: EventDto | null }) {
+  const insets = useSafeAreaInsets();
   const { t, locale } = useI18n();
   const c = useTheme();
   const router = useRouter();
@@ -65,7 +67,7 @@ function OccurrenceView({ occurrence: o, event }: { occurrence: OccurrenceDto; e
       : `${date(o.start)} – ${date(o.end)}`
     : `${date(o.start)}, ${timeOf(o.start)}–${timeOf(o.end)}`;
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}>
       <Stack.Screen options={{ title: occurrenceTitle(t, o) }} />
       <Card style={{ gap: 8 }}>
         <Text style={{ color: c.text, fontSize: 17, fontWeight: "600" }}>{occurrenceTitle(t, o)}</Text>
@@ -103,6 +105,7 @@ function OccurrenceView({ occurrence: o, event }: { occurrence: OccurrenceDto; e
 type EndMode = "never" | "until" | "count";
 
 function EventForm({ occurrence, event, date }: { occurrence: OccurrenceDto | null; event: EventDto | null; date: string | null }) {
+  const insets = useSafeAreaInsets();
   const { t } = useI18n();
   const c = useTheme();
   const router = useRouter();
@@ -213,7 +216,7 @@ function EventForm({ occurrence, event, date }: { occurrence: OccurrenceDto | nu
     setReminders((r) => (r.includes(m) ? r.filter((x) => x !== m) : r.length < 5 ? [...r, m].sort((a, b) => b - a) : r));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: event ? t.calendar.editEvent : t.calendar.newEvent }} />
       <Card style={{ gap: 8 }}>
         <Label>{t.calendar.title}</Label>

@@ -2,6 +2,7 @@ import { hasConditions, type ContractDto } from "@trackalizer/shared";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { money } from "../components/budget/categories.ts";
 import { CONTRACT_ICONS, ContractWarnings, contractEnded, dayText, nextDeadline, useContracts, useGroupBy, useGroupContracts } from "../components/budget/contracts.tsx";
 import { Card, ErrorText, Icon, Muted, Segmented } from "../components/ui.tsx";
@@ -11,6 +12,7 @@ import { useTheme } from "../lib/theme.ts";
 
 /** Contracts, read-only: fixed cost tiles (open the breakdown), the contracts by kind or category with warnings; tap one for its details. */
 export default function ContractsScreen() {
+  const insets = useSafeAreaInsets();
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
   const c = useTheme();
@@ -84,7 +86,7 @@ export default function ContractsScreen() {
   const openCosts = (unit: "month" | "year") => router.push({ pathname: "/contract-costs", params: { unit } });
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
       <Stack.Screen options={{ title: k.title }} />
       {contracts.isPending ? (
         <ActivityIndicator color={c.brand} />

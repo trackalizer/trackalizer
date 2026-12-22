@@ -3,6 +3,7 @@ import { type VehicleDetailDto, type VehicleReadingDto, type VehicleReadingInput
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { Button, Card, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
 import { PhotoReadButton } from "../components/vehicles/PhotoRead.tsx";
@@ -32,6 +33,7 @@ export default function VehicleReadingScreen() {
 }
 
 function ReadingForm({ v, reading, initialKm }: { v: VehicleDetailDto; reading: VehicleReadingDto | null; initialKm?: string }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t } = useI18n();
   const k = t.vehicles;
@@ -54,7 +56,7 @@ function ReadingForm({ v, reading, initialKm }: { v: VehicleDetailDto; reading: 
     if (n !== null) save.mutate({ date, km: n, note });
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: `${k.odometer} · ${v.name}` }} />
       <Card style={{ gap: 8 }}>
         <Label>{k.odometer}</Label>

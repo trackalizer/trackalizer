@@ -3,6 +3,7 @@ import { parseMoney, shoppingBookingText } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { LEDGERS_QUERY } from "../components/ledgers/BalanceText.tsx";
 import { Button, Card, CheckRow, ErrorText, Input, Label, Muted } from "../components/ui.tsx";
@@ -14,6 +15,7 @@ import { SHOPPING_QUERY } from "./(tabs)/shopping.tsx";
 
 /** Checked items bought for one person → one purchase on their ledger, amount from the receipt. */
 export default function ShoppingBookScreen() {
+  const insets = useSafeAreaInsets();
   const { ledgerId } = useLocalSearchParams<{ ledgerId: string }>();
   const { api } = useSession();
   const { t } = useI18n();
@@ -56,7 +58,7 @@ export default function ShoppingBookScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: k.bookTitle(ledger.name) }} />
       <Card style={{ gap: 4 }}>
         <Label>{k.bookItems}</Label>

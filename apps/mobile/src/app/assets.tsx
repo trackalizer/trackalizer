@@ -3,6 +3,7 @@ import { isLiability, type BudgetAssetDto, type BudgetAssetKind } from "@trackal
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BUDGET_QUERY, money, thisMonth } from "../components/budget/categories.ts";
 import { Button, Card, ErrorText, Icon, Muted, type IconName } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
@@ -14,6 +15,7 @@ export const ASSET_ICONS: Record<BudgetAssetKind, IconName> = { vehicle: "direct
 
 /** Net worth: accounts + assets − loans, and the assets and loans with their current value; tap one to enter a value. */
 export default function AssetsScreen() {
+  const insets = useSafeAreaInsets();
   const { t, locale } = useI18n();
   const a = t.budget.assets;
   const c = useTheme();
@@ -54,7 +56,7 @@ export default function AssetsScreen() {
   const owed = visible.filter((x) => isLiability(x.kind));
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
       <Stack.Screen options={{ title: a.title }} />
       {current && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

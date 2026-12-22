@@ -3,6 +3,7 @@ import { formatMoney, parseMoney, type InventoryTaskDto } from "@trackalizer/sha
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { daysBetween, INVENTORY_QUERY, makeModel, PAPERLESS_SETTINGS_QUERY, paperlessLink, SOON_COLOR, taskText, useInventoryFinish } from "../components/inventory/format.ts";
 import { Button, Card, ErrorText, Icon, Input, Label, Muted, Segmented } from "../components/ui.tsx";
 import { dateText } from "../components/vehicles/format.ts";
@@ -19,6 +20,7 @@ import { useTheme } from "../lib/theme.ts";
  * care (tasks, history), kept in the route (`tab`).
  */
 export default function InventoryItemScreen() {
+  const insets = useSafeAreaInsets();
   const { id, tab: param } = useLocalSearchParams<{ id: string; tab?: string }>();
   const tab = param === "care" ? "care" : "details";
   const { t, locale } = useI18n();
@@ -89,7 +91,7 @@ export default function InventoryItemScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 14, gap: 12 }}
+      contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
     >

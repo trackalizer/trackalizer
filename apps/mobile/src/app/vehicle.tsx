@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatMoney, type VehicleCostKind, type VehicleReminderDto } from "@trackalizer/shared";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, ErrorText, Icon, Label, Muted, Segmented, type IconName } from "../components/ui.tsx";
 import { VEHICLES_QUERY, dateText, kmText, reminderText } from "../components/vehicles/format.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
@@ -18,6 +19,7 @@ const COST_ICONS: Partial<Record<VehicleCostKind, IconName>> = { fuel: "local-ga
  * kept in the route (`tab`).
  */
 export default function VehicleScreen() {
+  const insets = useSafeAreaInsets();
   const { id, tab: param } = useLocalSearchParams<{ id: string; tab?: string }>();
   const tab = param === "log" || param === "costs" ? param : "overview";
   const { t, locale } = useI18n();
@@ -63,7 +65,7 @@ export default function VehicleScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
       <Stack.Screen options={{ title: v.name }} />
       <Card style={{ gap: 8 }}>
         {(v.plate || v.model) && <Muted>{[v.plate, v.model].filter(Boolean).join(" · ")}</Muted>}

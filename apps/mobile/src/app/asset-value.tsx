@@ -3,6 +3,7 @@ import { isLiability, moneyInputValue, parseMoney, type BudgetAssetDto } from "@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BUDGET_QUERY, money } from "../components/budget/categories.ts";
 import { DateTimeField } from "../components/DateTimeField.tsx";
 import { VEHICLES_QUERY } from "../components/vehicles/format.ts";
@@ -32,6 +33,7 @@ export default function AssetValueScreen() {
 }
 
 function ValueForm({ asset }: { asset: BudgetAssetDto }) {
+  const insets = useSafeAreaInsets();
   const { api } = useSession();
   const { t, locale } = useI18n();
   const a = t.budget.assets;
@@ -53,7 +55,7 @@ function ValueForm({ asset }: { asset: BudgetAssetDto }) {
   });
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale);
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: `${loan ? a.addDebt : a.addValue} · ${asset.name}` }} />
       <Card style={{ gap: 8 }}>
         <Label>{loan ? a.debt : a.value}</Label>

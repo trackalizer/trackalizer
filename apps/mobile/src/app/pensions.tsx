@@ -3,6 +3,7 @@ import { isPensionStale, PENSION_FLAGS, PENSION_INFLATION, pensionDeductionsText
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { money } from "../components/budget/categories.ts";
 import { dayText } from "../components/budget/contracts.tsx";
 import { usePensions } from "../components/budget/pensions.ts";
@@ -24,6 +25,7 @@ const reachable = (v: PensionValueDto) => v.pensionProjectedReachable ?? v.pensi
  * stay on the web.
  */
 export default function PensionsScreen() {
+  const insets = useSafeAreaInsets();
   const { t, locale } = useI18n();
   const p = t.budget.pensions;
   const c = useTheme();
@@ -193,7 +195,7 @@ export default function PensionsScreen() {
   );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}>
       <Stack.Screen options={{ title: p.title }} />
       {pensions.isPending ? (
         <ActivityIndicator color={c.brand} />

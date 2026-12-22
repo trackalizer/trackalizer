@@ -3,6 +3,7 @@ import { formatMoney, ledgerMonthlyAverage, signedMoney, ledgerMonths, previousM
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BalanceText, LEDGERS_QUERY } from "../components/ledgers/BalanceText.tsx";
 import { Button, Card, ErrorText, Icon, Label, Muted, type IconName } from "../components/ui.tsx";
 import { errorText, useI18n } from "../i18n/index.ts";
@@ -15,6 +16,7 @@ const KIND_ICONS: Record<LedgerEntryKind, IconName> = { charge: "event-repeat", 
 
 /** One account: balance, recurring entries, bookings (tap to edit) and "add entry". */
 export default function LedgerScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useI18n();
   const c = useTheme();
@@ -40,7 +42,7 @@ export default function LedgerScreen() {
   const addEntry = () => router.push({ pathname: "/ledger-entry", params: { ledgerId: ledger.id } });
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 14 + insets.bottom, gap: 12 }} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
       <Stack.Screen options={{ title: ledger.name }} />
       <Card style={{ gap: 8 }}>
         {ledger.contactName && <Muted>{ledger.contactName}</Muted>}
