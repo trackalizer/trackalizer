@@ -163,11 +163,26 @@ export const oauthDecisionSchema = oauthAuthorizeQuerySchema.extend({
 });
 export type OAuthDecisionInput = z.infer<typeof oauthDecisionSchema>;
 
+// The shared package compiles without DOM or Node types
+declare const URL: new (input: string) => { protocol: string; host: string };
+
+/**
+ * Where the browser goes after the answer: a web host for http(s) addresses, else an app on the
+ * device, named by its scheme only (whatever follows the scheme is not shown).
+ */
+export type RedirectTarget = { kind: "web"; host: string } | { kind: "app"; scheme: string };
+
+export function redirectTarget(uri: string): RedirectTarget {
+  const url = new URL(uri);
+  if (url.protocol === "https:" || url.protocol === "http:") return { kind: "web", host: url.host };
+  return { kind: "app", scheme: url.protocol.slice(0, -1) };
+}
+
 /** What the consent page shows about a request. */
 export interface OAuthRequestDto {
   clientName: string;
-  /** Host the browser returns to (e.g. claude.ai). */
-  redirectHost: string;
+  /** Where the browser returns to. */
+  returnTo: RedirectTarget;
   /** Rights the client asked for ("write" when its scope names it, else "read"). */
   requested: TokenScope;
   /** Whether the user already granted this client access (it is replaced). */

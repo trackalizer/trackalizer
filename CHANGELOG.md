@@ -19,6 +19,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 - **Profile:** after a password change the page says what stays valid (API tokens, connected AI
   apps, passkeys, the calendar address) and where to remove it.
+- **Connected AI apps:** the approval page says that the app chose its name itself. For an app on the
+  device it names the app's address scheme as the place you go back to; for websites it keeps showing
+  the host.
 
 ### Fixed
 

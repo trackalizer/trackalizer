@@ -41,12 +41,16 @@ export function OAuthAuthorizePage() {
   if (!info.data) return <Shell><p className="text-sm text-stone-500">{t.common.loading}</p></Shell>;
 
   const chosen = grant ?? info.data.requested;
+  const target = info.data.returnTo;
   const reachable = settings.data?.access === "any";
   return (
     <Shell>
       <div className="space-y-2">
         <p className="font-medium">{o.asks(info.data.clientName)}</p>
-        <p className="text-sm text-stone-500">{o.returnsTo(info.data.redirectHost)}</p>
+        <p className="text-sm text-stone-500">{o.nameUnchecked}</p>
+        <p className="text-sm wrap-anywhere text-stone-500">
+          {target.kind === "web" ? o.returnsTo(target.host) : o.returnsToApp(target.scheme)}
+        </p>
         {info.data.existing && <p className="text-sm text-stone-500">{o.existing}</p>}
       </div>
       <fieldset className="space-y-2">

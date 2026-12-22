@@ -121,7 +121,7 @@ describe("oauth for MCP clients", () => {
     // Consent page: needs the session, shows the client and where the browser returns to
     expect((await app.request(`/api/oauth/authorize?${new URLSearchParams(query(client.client_id))}`)).status).toBe(401);
     const info = (await (await app.request(`/api/oauth/authorize?${new URLSearchParams(query(client.client_id, { scope: "read write" }))}`, session())).json()) as OAuthRequestDto;
-    expect(info).toEqual({ clientName: "Claude", redirectHost: "claude.ai", requested: "write", existing: false });
+    expect(info).toEqual({ clientName: "Claude", returnTo: { kind: "web", host: "claude.ai" }, requested: "write", existing: false });
     // An unregistered redirect URI or another resource is refused on the page (never redirected to)
     expect((await app.request(`/api/oauth/authorize?${new URLSearchParams(query(client.client_id, { redirect_uri: "https://evil.example/cb" }))}`, session())).status).toBe(400);
     expect((await app.request(`/api/oauth/authorize?${new URLSearchParams(query(client.client_id, { resource: "https://other.example/mcp" }))}`, session())).status).toBe(400);

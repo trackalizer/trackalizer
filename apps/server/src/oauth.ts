@@ -6,6 +6,7 @@ import {
   OAUTH_CODE_SECONDS,
   OAUTH_REFRESH_DAYS,
   OAUTH_REFRESH_PREFIX,
+  redirectTarget,
   type OAuthAuthorizeQuery,
   type OAuthDecisionInput,
   type OAuthRequestDto,
@@ -204,7 +205,7 @@ export function describeRequest(db: Db, urls: OAuthUrls, userId: string, q: OAut
     .from(apiToken)
     .where(and(eq(apiToken.userId, userId), eq(apiToken.clientId, client.id)))
     .get();
-  return { clientName: client.name, redirectHost: new URL(q.redirect_uri).host, requested: requestedScope(q.scope), existing };
+  return { clientName: client.name, returnTo: redirectTarget(q.redirect_uri), requested: requestedScope(q.scope), existing };
 }
 
 function redirectWith(uri: string, params: Record<string, string | undefined>): string {

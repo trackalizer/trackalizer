@@ -668,7 +668,9 @@ export const de = {
   oauth: {
     title: "Zugriff freigeben",
     asks: (client: string) => `„${client}“ möchte auf deine Trackalizer-Daten zugreifen.`,
+    nameUnchecked: "Diesen Namen hat sich die App selbst gegeben; er wurde nicht geprüft.",
     returnsTo: (host: string) => `Nach deiner Antwort geht es zurück zu ${host}.`,
+    returnsToApp: (scheme: string) => `Nach deiner Antwort geht es zurück zu einer App auf diesem Gerät (Adressschema „${scheme}“).`,
     existing: "Diese App hat schon Zugriff – eine neue Freigabe ersetzt die bisherige.",
     rights: "Rechte",
     scopes: { read: "Nur lesen", write: "Lesen und schreiben (Messwerte, Finanz-Kategorien und -Regeln)" },

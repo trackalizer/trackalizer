@@ -666,7 +666,9 @@ export const en: Messages = {
   oauth: {
     title: "Approve access",
     asks: (client: string) => `"${client}" wants to access your Trackalizer data.`,
+    nameUnchecked: "The app chose this name itself; it has not been checked.",
     returnsTo: (host: string) => `After your answer you go back to ${host}.`,
+    returnsToApp: (scheme: string) => `After your answer you go back to an app on this device (address scheme "${scheme}").`,
     existing: "This app already has access – approving again replaces it.",
     rights: "Rights",
     scopes: { read: "Read only", write: "Read and write (measurements, finance categories and rules)" },

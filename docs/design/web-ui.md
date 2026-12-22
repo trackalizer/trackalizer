@@ -264,8 +264,9 @@ redirect, the query kept.
   (`/login?next=…`, only paths of this site: `safeNextPath` in shared parses it against the own
   origin, refuses backslashes, control characters and a parsed path that starts with `//`, and
   goes to the parsed path, query and hash;
-  the login page checks it again, since the router merges the root route's unchecked search in), then shows which app asks, where the browser goes
-  back to, whether it already has access, the rights (read, or read and write; preset from the
+  the login page checks it again, since the router merges the root route's unchecked search in), then shows which app asks (with a note that the name is
+  the client's own and unchecked), where the browser goes back to (the host for http(s), else an
+  app on this device named by its scheme: `redirectTarget` in shared), whether it already has access, the rights (read, or read and write; preset from the
   requested scope) and a warning when MCP is not set to "Internet"; Allow / Deny return to the
   app; an invalid or expired request says so instead of redirecting.
 - **Connections** (`/profile/connections`): overview of Polar, Paperless, Open Food Facts and
