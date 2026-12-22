@@ -240,7 +240,8 @@ redirect, the query kept.
   `user.image` points to), name, email (read only).
 - Body data (`/profile/body`): sex, birth date, height, activity, BMR formula – used by
   automatic goals.
-- Security (`/profile/security`): password change (other sessions are signed out), two-factor
+- Security (`/profile/security`): password change (other sessions are signed out; names what
+  stays valid – API tokens, AI apps, passkeys, calendar address – and where to remove it), two-factor
   sign-in (password → QR code and key → first code → backup codes shown once with download/copy;
   when on: new backup codes, switch off), passkeys
   (named after browser and system, e.g. "Chrome unter Windows"; rename, remove with confirmation).
@@ -286,8 +287,8 @@ redirect, the query kept.
 The profile menu shows the entry only to admins; others get a hint on the page.
 
 - **Users** (`/system/users`): accounts with admin/disabled badge, creation date and last
-  sign-in; set password (inline form; ends the account's sessions, "also delete API tokens and
-  connected AI apps" ticked by default → `DELETE /api/users/:id/tokens`) and disable (asks first)/enable for other accounts;
+  sign-in; set password (inline form; ends the account's sessions, "also delete every other
+  access": API tokens, connected AI apps, passkeys, calendar address; ticked by default → `DELETE /api/users/:id/tokens`) and disable (asks first)/enable for other accounts;
   "Create account" (name, email, password ≥ 12 characters, role user).
 
 - **App** (`/system/app`): upload a new APK or remove it (downloading is under Profile → Android

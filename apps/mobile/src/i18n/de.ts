@@ -257,6 +257,7 @@ export const de = {
     filter: "Filtern",
     empty: "Noch keine eigenen Lebensmittel angelegt.",
     keepsEntries: "Änderungen und Löschen betreffen nur künftige Einträge; bisherige behalten ihre Werte.",
+    deleteAlso: "Dein Vorrat davon samt Verlauf und deine von Hand eingetragenen Preise werden mitgelöscht, Bonzeilen verlieren die Zuordnung.",
     confirmDelete: (name: string) => `„${name}“ löschen?`,
   },
   ledgers: {
@@ -1476,7 +1477,7 @@ export const de = {
     end_before_start: "Das Ende liegt vor dem Beginn.",
     invalid_date: "Ungültiges Datum.",
     required: "Bitte einen Namen oder eine Firma angeben.",
-    food_in_use: "Das Lebensmittel wird in einem Rezept verwendet – entferne es dort zuerst (im Web).",
+    food_in_use: "Das Lebensmittel wird noch verwendet: in einem Rezept (entferne es dort zuerst, im Web) oder ein anderes Konto hat Vorrat oder Preise dazu.",
     generic: "Etwas ist schiefgelaufen",
     offline: "Server nicht erreichbar",
     unauthorized: "Sitzung abgelaufen – bitte neu anmelden",

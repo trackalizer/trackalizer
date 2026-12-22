@@ -1,4 +1,4 @@
-import { food, foodEntry, foodFavorite, recipeIngredient, user, type Db } from "@trackalizer/db";
+import { food, foodEntry, foodFavorite, manualPrice, receipt, receiptLine, recipeIngredient, stockItem, user, type Db } from "@trackalizer/db";
 import {
   createFoodSchema,
   foodPackageSchema,
@@ -9,7 +9,7 @@ import {
   type FoodUnit,
   type Nutrients,
 } from "@trackalizer/shared";
-import { and, asc, desc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { z } from "zod";
 import { requireUser } from "../middleware.ts";
@@ -110,6 +110,20 @@ function ownFoodValues(parsed: z.output<typeof createFoodSchema>) {
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+
+/** Whether another account keeps the food in stock or has prices for it (by hand or from receipts), which deleting it would take away. */
+function keptByOthers(db: Db, foodId: string, me: string): boolean {
+  return (
+    !!db.select({ id: stockItem.id }).from(stockItem).where(and(eq(stockItem.foodId, foodId), ne(stockItem.userId, me))).get() ||
+    !!db.select({ id: manualPrice.id }).from(manualPrice).where(and(eq(manualPrice.foodId, foodId), ne(manualPrice.userId, me))).get() ||
+    !!db
+      .select({ id: receiptLine.id })
+      .from(receiptLine)
+      .innerJoin(receipt, eq(receipt.id, receiptLine.receiptId))
+      .where(and(eq(receiptLine.foodId, foodId), ne(receipt.userId, me)))
+      .get()
+  );
+}
 
 /** Own food of the user (only those may be changed or deleted). */
 const ownFood = (id: string, userId: string) => and(eq(food.id, id), eq(food.userId, userId), eq(food.source, "own"));
@@ -262,7 +276,7 @@ export function foodRoutes(off: OpenFoodFacts) {
           .from(recipeIngredient)
           .where(eq(recipeIngredient.foodId, c.req.param("id")))
           .get();
-        if (usedIn) return c.json({ error: "food_in_use" }, 409);
+        if (usedIn || keptByOthers(db, c.req.param("id"), c.get("user")!.id)) return c.json({ error: "food_in_use" }, 409);
         const deleted = db
           .delete(food)
           .where(ownFood(c.req.param("id"), c.get("user")!.id))

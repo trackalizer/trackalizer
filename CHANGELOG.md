@@ -15,6 +15,25 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. The defaults stay
   as they are. Opus 5.6 only works with Anthropic accounts that allow 30-day data retention.
 
+### Changed
+
+- **Profile:** after a password change the page says what stays valid (API tokens, connected AI
+  apps, passkeys, the calendar address) and where to remove it.
+
+### Fixed
+
+- **Users:** when an admin sets a new password with the box ticked, passkeys, the calendar address,
+  devices trusted for two-factor sign-in and sessions opened in the meantime are removed as well,
+  not only API tokens and connected AI apps.
+- **Users:** on a phone the buttons no longer cover the account's name and address.
+- **Foods:** an own food can no longer be deleted while another account has stock or prices for it;
+  before, their stock and prices went with it. The delete dialog now says what of your own goes.
+- **Depots:** the price-fetch status (MCP `get_price_fetch`) covers only your own depots' days and
+  holdings, no longer those of other accounts.
+- **Users:** accounts can no longer be deleted through the sign-in API (the web UI never offered
+  it): other accounts' stock and prices for the deleted account's foods would have gone too.
+  Disable the account instead.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

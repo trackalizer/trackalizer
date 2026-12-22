@@ -78,6 +78,7 @@ const fakeFetch = (async (input: string | URL | Request) => {
 describe("price fetching", () => {
   let send: (method: string, path: string, body?: unknown) => Promise<Response>;
   let prices: PriceService;
+  let app: ReturnType<typeof createApp>["app"];
   const json = async <T>(res: Promise<Response>) => (await (await res).json()) as T;
   const sunday = new Date("2026-11-15T11:00:00Z");
 
@@ -86,7 +87,7 @@ describe("price fetching", () => {
     runMigrations(db);
     const created = createApp(db, env, { priceFetch: fakeFetch });
     prices = created.prices;
-    const { app } = created;
+    app = created.app;
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin: "https://track.example.org" },
@@ -180,6 +181,41 @@ describe("price fetching", () => {
     await prices.syncDue(new Date("2026-11-17T23:30:00Z"));
     expect(await json<JobRunDto[]>(send("GET", "/api/jobs?job=prices"))).toHaveLength(runs);
     expect((await json<PriceFetchStatus>(send("GET", "/api/budget/portfolios/price-fetch"))).enabled).toBe(false);
+  });
+
+  it("shows each account only the days and holdings of its own depots, while a run fetches for all", async () => {
+    await send("POST", "/api/auth/admin/create-user", { email: "other@example.com", password: "another-secure-password", name: "Other" });
+    const signIn = await app.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://track.example.org" },
+      body: JSON.stringify({ email: "other@example.com", password: "another-secure-password" }),
+    });
+    const headers = { cookie: signIn.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json", origin: "https://track.example.org" };
+    const asOther = async (method: string, path: string, body?: unknown) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const depot = await json<PortfolioDto>(asOther("POST", "/api/budget/portfolios", { name: "Scalable", broker: "scalable" }));
+    // Bought and sold off again; the first account still holds both, bought on 2026-06-08
+    const imported = await asOther("POST", `/api/budget/portfolios/${depot.id}/import`, {
+      data: file(
+        '2026-06-05;10:00:00;Executed;"X1";"MSCI ACWI";Security;Buy;LU2903252349;5;11,40;-57,00;0,00;0,00;EUR',
+        '2026-06-05;10:00:00;Executed;"X2";"TUI";Security;Buy;DE000TUAG505;5;7,40;-37,00;0,00;0,00;EUR',
+        '2026-06-08;10:00:00;Executed;"X3";"MSCI ACWI";Security;Sell;LU2903252349;5;11,50;57,50;0,00;0,00;EUR',
+        '2026-06-08;10:00:00;Executed;"X4";"TUI";Security;Sell;DE000TUAG505;5;7,50;37,50;0,00;0,00;EUR',
+      ),
+      dryRun: false,
+    });
+    expect(imported.status).toBe(200);
+    // The run covers both: ACWI from the other account's first day until the first account's last
+    expect(await prices.sync(sunday)).toEqual({ saved: 5 });
+
+    const theirs = (await json<PriceFetchStatus>(asOther("GET", "/api/budget/portfolios/price-fetch"))).securities;
+    expect(theirs).toHaveLength(2);
+    const none = { rows: 0, next: null, error: null };
+    expect(theirs.find((s) => s.isin === "LU2903252349")).toMatchObject({ held: false, from: "2026-06-05", to: "2026-06-08", latestFetched: "2026-06-08", dividends: none });
+    expect(theirs.find((s) => s.isin === "DE000TUAG505")).toMatchObject({ held: false, from: "2026-06-05", to: "2026-06-08", latestFetched: null, dividends: none });
+
+    const mine = (await json<PriceFetchStatus>(send("GET", "/api/budget/portfolios/price-fetch"))).securities;
+    expect(mine.find((s) => s.isin === "LU2903252349")).toMatchObject({ held: true, from: "2026-06-08", latestFetched: "2026-11-13" });
+    expect(mine.find((s) => s.isin === "DE000TUAG505")).toMatchObject({ held: true, from: "2026-06-08", latestSource: "tradegate" });
   });
 
   it("logs each run in the job log, failed parts included (admins only)", async () => {

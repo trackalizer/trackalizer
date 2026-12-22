@@ -64,6 +64,7 @@ const line = (text: string, price: number, extra: Record<string, unknown> = {}) 
 });
 
 describe("receipts", () => {
+  let asOther: (method: string, path: string, body?: unknown) => Promise<Response>;
   let reply: unknown;
   let prompts: string[];
   let send: (method: string, path: string, body?: unknown) => Promise<Response>;
@@ -94,7 +95,61 @@ describe("receipts", () => {
     const headers = { cookie: res.headers.get("set-cookie")!.split(";")[0]!, "content-type": "application/json", origin: "https://track.example.org" };
     send = async (method, path, body) => app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     get = async <T>(path: string) => (await (await app.request(path, { headers })).json()) as T;
+    // A second account of the household, signed in on first use
+    let other: Promise<Record<string, string>> | null = null;
+    asOther = async (method, path, body) => {
+      other ??= (async () => {
+        await send("POST", "/api/auth/admin/create-user", { email: "partner@example.com", password: "another-secure-password", name: "Partner" });
+        const login = await app.request("/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "https://track.example.org" },
+          body: JSON.stringify({ email: "partner@example.com", password: "another-secure-password" }),
+        });
+        return { ...headers, cookie: login.headers.get("set-cookie")!.split(";")[0]! };
+      })();
+      return app.request(path, { method, headers: await other, body: body === undefined ? undefined : JSON.stringify(body) });
+    };
     await send("PUT", "/api/ai/settings", { enabled: true, provider: "anthropic", model: "claude-opus-5-5", effort: "medium", promptCaching: false, refusalFallback: false, apiKey: KEY });
+  });
+
+  it("keeps an own food while another account has stock or prices for it", async () => {
+    const nutrients = { energyKcal: 64, protein: 3.4, carbs: 4.8, fat: 3.5, sugar: null, saturatedFat: null, fiber: null, salt: null };
+    const create = async (name: string) => (await (await send("POST", "/api/foods", { name, nutrients, packageAmount: 1000 })).json()) as FoodDto;
+    const remove = (id: string) => send("DELETE", `/api/foods/${id}`);
+    const refused = async (id: string) => {
+      const res = await remove(id);
+      expect([res.status, await res.json()]).toEqual([409, { error: "food_in_use" }]);
+    };
+
+    // In the other account's stock, even at zero packs (its history)
+    const milk = await create("Milch");
+    const stock = (await (await asOther("POST", "/api/stock", { foodId: milk.id, quantity: 2, date: "2026-11-01" })).json()) as StockDetailDto;
+    await asOther("PUT", `/api/stock/${stock.id}`, { quantity: 0, date: "2026-11-02" });
+    await refused(milk.id);
+    expect(((await (await asOther("GET", `/api/stock/${stock.id}`)).json()) as StockDetailDto).moves).toHaveLength(2);
+
+    // A price the other account entered by hand
+    const butter = await create("Butter");
+    const price = (await (await asOther("POST", "/api/receipts/prices", { foodId: butter.id, date: "2026-11-01", price: 199, packs: 1 })).json()) as { id: string };
+    await refused(butter.id);
+    expect((await asOther("DELETE", `/api/receipts/prices/${price.id}`)).status).toBe(204);
+    expect((await remove(butter.id)).status).toBe(204);
+
+    // Bought on a receipt of the other account
+    const cheese = await create("Käse");
+    await asOther("PUT", "/api/ai/settings", { enabled: true, provider: "anthropic", model: "claude-opus-5-5", effort: "medium", promptCaching: false, refusalFallback: false, apiKey: KEY });
+    reply = { readable: true, shop: "Markt", date: "2026-11-01", time: null, total: 2.99, lines: [line("KAESE", 2.99)] };
+    const receipt = (await (await asOther("POST", "/api/receipts/scan", { file: image, today: "2026-11-11" })).json()) as ReceiptDto;
+    const bought = receipt.lines[0]!;
+    expect((await asOther("PUT", `/api/receipts/${receipt.id}/lines/${bought.id}`, { ...bought, state: "food", foodId: cheese.id })).status).toBe(200);
+    await refused(cheese.id);
+
+    // Only the own stock and prices: they go with the food
+    const quark = await create("Quark");
+    expect((await send("POST", "/api/stock", { foodId: quark.id, quantity: 1, date: "2026-11-01" })).status).toBe(201);
+    expect((await send("POST", "/api/receipts/prices", { foodId: quark.id, date: "2026-11-01", price: 99, packs: 1 })).status).toBe(201);
+    expect((await remove(quark.id)).status).toBe(204);
+    expect(await get<StockItemDto[]>("/api/stock")).toEqual([]);
   });
 
   const scan = (today = "2026-11-11") => send("POST", "/api/receipts/scan", { file: image, today });

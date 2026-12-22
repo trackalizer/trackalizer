@@ -44,7 +44,10 @@ die Formel für den Grundumsatz. Mehr dazu unter [Ziele](../areas/nutrition#ziel
 
 Unter **Profil → Sicherheit**:
 
-- **Kennwort ändern.** Andere angemeldete Geräte werden danach abgemeldet.
+- **Kennwort ändern.** Andere angemeldete Geräte werden danach abgemeldet. API-Tokens, verbundene
+  KI-Apps, Passkeys und die Kalender-Adresse bleiben gültig. Hatte jemand anderes Zugang, entferne
+  sie auch: Tokens und KI-Apps unter **Profil → API-Tokens**, Passkeys hier, die Adresse unter
+  **Kalender → Kalender verwalten**.
 - **Zwei-Faktor-Anmeldung.** Nach dem Passwort fragt Trackalizer zusätzlich einen 6-stelligen Code
   aus einer Authenticator-App, etwa Aegis, 2FAS oder deinem Passwortmanager. Beim Einrichten
   scannst du einen QR-Code, gibst den ersten Code ein und bekommst Backup-Codes. Bewahre sie
@@ -81,9 +84,12 @@ sieht nur seine eigenen Daten. Gemeinsam genutzt werden die Lebensmitteldaten vo
 und eigene Lebensmittel und Gerichte der anderen sind mit „von …“ sichtbar und nutzbar, aber nur
 von ihrem Besitzer änderbar.
 
-Hier kannst du auch ein neues Passwort setzen oder ein Konto sperren. Ein neues Passwort meldet
-das Konto auf allen Geräten ab; mit dem Haken darunter (Standard) löschst du auch seine
-API-Tokens und verbundenen KI-Apps, etwa wenn jemand anderes Zugang hatte. Die Systemeinstellungen
+Hier kannst du auch ein neues Passwort setzen oder ein Konto sperren. Löschen lässt sich ein Konto
+nicht; beim Sperren bleiben seine Daten erhalten. Ein neues Passwort meldet das Konto auf allen
+Geräten ab. Mit dem Haken darunter (Standard) löschst du auch alle anderen Zugänge, etwa wenn
+jemand anderes in das Konto gekommen ist: API-Tokens, verbundene KI-Apps, Passkeys und die
+Kalender-Adresse. Die Person legt sie danach neu an, und Geräte, denen sie bei der
+Zwei-Faktor-Anmeldung vertraut hat, fragen wieder nach dem Code. Die Systemeinstellungen
 (Benutzer, Datensicherung, App, Anbindungen, Protokoll) sehen nur Admins.
 
 ## Als Nächstes

@@ -42,7 +42,10 @@ the basal metabolic rate. More under [Goals](../areas/nutrition#goals).
 
 Under **Profile → Security**:
 
-- **Change the password.** Other signed-in devices are signed out afterwards.
+- **Change the password.** Other signed-in devices are signed out afterwards. API tokens, connected
+  AI apps, passkeys and the calendar address stay valid. If someone else had access, remove them
+  too: tokens and AI apps under **Profile → API tokens**, passkeys here, the address under
+  **Calendar → Manage calendars**.
 - **Two-factor sign-in.** After the password Trackalizer also asks for a 6-digit code from an
   authenticator app, such as Aegis, 2FAS or your password manager. To set it up you scan a QR
   code, enter the first code and get backup codes. Keep them safe; they are shown only once. When
@@ -74,10 +77,12 @@ and pass the password on. The person can change it in their profile afterwards. 
 only its own data. Shared are the food data from Open Food Facts; the other accounts' own foods and
 dishes show with "by …" and can be used, but only their owner can change them.
 
-Here you can also set a new password or disable an account. A new password signs the account out
-on every device; with the box below it ticked (the default) its API tokens and connected AI apps
-are deleted as well, e.g. when someone else got into it. Only admins see the system settings
-(users, backup, app, connections, log).
+Here you can also set a new password or disable an account. Accounts cannot be deleted; disabling
+one keeps its data. A new password signs the account out on every device. With the box below it
+ticked (the default) every other access is deleted as well, e.g. when someone else got into it:
+API tokens, connected AI apps, passkeys and the calendar address. The person sets them up again
+afterwards, and devices trusted for two-factor sign-in ask for the code again. Only admins see the
+system settings (users, backup, app, connections, log).
 
 ## Next
 

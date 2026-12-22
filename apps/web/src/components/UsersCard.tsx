@@ -60,7 +60,7 @@ export function UsersCard() {
               return (
                 <li key={user.id} className="space-y-2 py-3 text-sm">
                   <div className="flex flex-wrap items-start gap-3">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-48 flex-1">
                       <p className="flex flex-wrap items-center gap-2 font-medium">
                         {user.name}
                         {user.role === "admin" && <span className="rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700 dark:bg-brand-700/15 dark:text-brand-500">{u.admin}</span>}
@@ -115,8 +115,9 @@ export function UsersCard() {
 }
 
 /**
- * New password for another account: the server ends its sessions; its API tokens and OAuth
- * grants go too unless unticked (an account someone else got into).
+ * New password for another account: the server ends its sessions; API tokens, OAuth grants,
+ * passkeys and the calendar address go too unless unticked (an account someone else got into).
+ * Password first: the second call ends the sessions again, so nothing opened in between stays.
  */
 function PasswordForm({ user, onDone }: { user: UserAdminDto; onDone: () => void }) {
   const { t } = useI18n();
@@ -153,7 +154,7 @@ function PasswordForm({ user, onDone }: { user: UserAdminDto; onDone: () => void
       <button className="btn-primary" disabled={save.isPending}>{t.common.save}</button>
       <button type="button" className="btn-secondary" onClick={onDone}>{t.common.cancel}</button>
       <label className="flex w-full items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4 accent-brand-700" checked={deleteTokens} onChange={(e) => setDeleteTokens(e.target.checked)} />
+        <input type="checkbox" className="size-4 shrink-0 accent-brand-700" checked={deleteTokens} onChange={(e) => setDeleteTokens(e.target.checked)} />
         {u.deleteTokens}
       </label>
       {save.error && <p className="w-full text-sm text-red-600">{errorText(t, save.error)}</p>}

@@ -200,7 +200,10 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
 - **Security prices from exchanges** (built, `apps/server/src/prices.ts`): on weekday evenings
   after 23:15 Berlin time (L&S trades until 23:00; a missed evening is caught up after a restart;
   a run on demand, `POST /api/budget/portfolios/price-fetch`, at most once in 5 minutes per instance,
-  else 429 `price_fetch_too_soon`)
+  else 429 `price_fetch_too_soon`; the status, `GET` on the same path, is worked out from the
+  caller's own depots only, while a run covers those of all accounts; accepted: fetched prices are
+  stored once for all accounts, so a price already there can hint that another account has or had
+  the security, but not who or how much)
   the server fetches, for every ISIN a depot holds or held, the daily mid prices from **Lang &
   Schwarz** (`ls-tc.de/_rpc/json/.lstc/instrument/search/main?q=<ISIN>` → instrument id, then
   `instrument/chart/dataForInstrument?instrumentId=…&marketId=1&quotetype=mid&series=history`; EUR,

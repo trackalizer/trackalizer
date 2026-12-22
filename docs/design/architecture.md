@@ -179,11 +179,16 @@ income statements in `depots.md`. Shared by several areas:
   A password set by an admin ends all sessions of the account (after hook on
   `/admin/set-user-password`); `/change-password` always revokes the other sessions
   (`revokeOtherSessions` forced in the before hook). `DELETE /api/users/:id/tokens` (admins)
-  deletes the account's API tokens, OAuth grants and pending OAuth codes.
+  removes every other way in, in one transaction: API tokens, OAuth grants and pending OAuth codes,
+  passkeys, the calendar feed address, half-finished two-factor sign-ins and trusted devices, and
+  last the sessions again (the web client calls it after setting the password). A user's own
+  password change leaves tokens, passkeys and the feed address; the page says so and where they are.
   `/admin/create-user` applies the 12-character minimum too (`PASSWORD_TOO_SHORT`), and
-  set-role, update-user, ban-user and remove-user are refused when they would leave no active
+  set-role, update-user and ban-user are refused when they would leave no active
   (unbanned) admin (`LAST_ADMIN`, 400); for update-user, any truthy `banned` and any `role`
-  that is not a name or list containing `admin` count as leaving.
+  that is not a name or list containing `admin` count as leaving. `/admin/remove-user` is blocked
+  (404): deleting an account would delete its own foods and with them other accounts' stock and
+  prices. Disabling keeps the data; a real delete would first have to hand over the foods in use.
   `requireAdmin` guards the instance settings: backups, APK upload/removal, MCP reachability,
   Polar client, `GET /api/users` (accounts with role, state, last sign-in; also in MCP
   `get_system_status`). `GET /api/signup` → `{ open, origin }`: whether the login page offers

@@ -1,7 +1,8 @@
-import { apiToken, loginEvent, oauthCode, twoFactor, user } from "@trackalizer/db";
+import { apiToken, loginEvent, oauthCode, passkey, session, twoFactor, user, userSetting, verification } from "@trackalizer/db";
 import type { UserAdminDto } from "@trackalizer/shared";
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, max } from "drizzle-orm";
 import { Hono } from "hono";
+import { FEED_KEY } from "../calendar.ts";
 import { requireAdmin } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 
@@ -12,13 +13,22 @@ import type { AppEnv } from "../types.ts";
  */
 export const userRoutes = new Hono<AppEnv>()
   .use(requireAdmin)
-  // After a new password: the account's API tokens, OAuth grants and pending OAuth codes go too
+  // After a new password: every other way into the account goes too – API tokens, OAuth grants and
+  // pending codes, passkeys, the calendar feed address, sign-ins waiting for their second factor
+  // and trusted devices. Sessions last: one may have been opened since the password was set
   .delete("/:id/tokens", (c) => {
     const db = c.get("db");
     const id = c.req.param("id");
     if (!db.select({ id: user.id }).from(user).where(eq(user.id, id)).get()) return c.json({ error: "not_found" }, 404);
-    db.delete(apiToken).where(eq(apiToken.userId, id)).run();
-    db.delete(oauthCode).where(eq(oauthCode.userId, id)).run();
+    db.transaction((tx) => {
+      tx.delete(apiToken).where(eq(apiToken.userId, id)).run();
+      tx.delete(oauthCode).where(eq(oauthCode.userId, id)).run();
+      tx.delete(passkey).where(eq(passkey.userId, id)).run();
+      tx.delete(userSetting).where(and(eq(userSetting.userId, id), eq(userSetting.key, FEED_KEY))).run();
+      // Better Auth's two-factor plugin keeps the user id as the value of both
+      tx.delete(verification).where(eq(verification.value, id)).run();
+      tx.delete(session).where(eq(session.userId, id)).run();
+    });
     return c.body(null, 204);
   })
   // Two-factor authentication off for an account that lost its phone and backup codes

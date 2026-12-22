@@ -43,7 +43,9 @@ von Hand vor DKB-Export vor Scalable vor den Börsen.
 
 - **Von Hand:** in der Ansicht **Depots** auf den Kurs einer Position klicken, **Kurs eintragen**.
   Kurse von Hand, aus dem DKB-Export und über Claude gelten nur für deine eigenen Depots; die
-  automatisch geholten teilen sich alle Konten.
+  automatisch geholten teilen sich alle Konten. Ist für ein Wertpapier schon ein Kurs da, kann das
+  deshalb darauf hindeuten, dass ein anderes Konto es hat oder hatte; wer und wie viel, siehst du
+  nicht.
 - **Automatisch:** Wochentags nach 23:15 Uhr holt der Server die Tageskurse aller Wertpapiere, die
   ein Depot hält oder hielt, von Lang & Schwarz (sonst Tradegate). Die Börsen sehen dabei die
   ISINs. Ein Admin schaltet das unter **Systemeinstellungen → Anbindungen → Kurse & Dividenden**

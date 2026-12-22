@@ -256,6 +256,7 @@ export const en: Messages = {
     filter: "Filter",
     empty: "No own foods yet.",
     keepsEntries: "Changes and deleting only affect future entries; logged ones keep their values.",
+    deleteAlso: "Your stock of it with its history and the prices you entered by hand are deleted too, receipt lines lose the assignment.",
     confirmDelete: (name: string) => `Delete “${name}”?`,
   },
   ledgers: {
@@ -1472,7 +1473,7 @@ export const en: Messages = {
     end_before_start: "The end is before the start.",
     invalid_date: "Invalid date.",
     required: "Please enter a name or a company.",
-    food_in_use: "This food is used in a recipe – remove it there first (on the web).",
+    food_in_use: "This food is still used: in a recipe (remove it there first, on the web), or another account has stock or prices for it.",
     generic: "Something went wrong",
     offline: "Server not reachable",
     unauthorized: "Session expired – please sign in again",

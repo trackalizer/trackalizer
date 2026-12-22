@@ -114,7 +114,7 @@ export function FoodsPage() {
                       aria-label={t.common.delete}
                       title={t.common.delete}
                       onClick={async () => {
-                        if (await confirm(f.confirmDelete(food.name))) remove.mutate(food);
+                        if (await confirm((food.source === "recipe" ? t.recipes : f).confirmDelete(food.name))) remove.mutate(food);
                       }}
                     >
                       <Icon name="delete" className="size-5" />

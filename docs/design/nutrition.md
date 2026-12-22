@@ -20,7 +20,9 @@ Foods, diary, recipes, dishes and daily goals: data model, sources and UI. Cross
   `packages/shared/src/recipes.ts`) and stored on the food row – searching and logging then work
   as for any food. Per 100 g refers to the cooked weight if given (cooking changes water, not
   nutrients), else to the ingredient weight (ml counted as g). No recipes inside recipes. Own
-  foods used as ingredients cannot be deleted (`food_in_use`).
+  foods used as ingredients cannot be deleted (`food_in_use`); the same answer when another account
+  has the food in stock, or prices for it (by hand or from receipts). The own stock and hand-entered
+  prices go with the food; the delete dialog says so.
 - **Dishes:** `dish` (owner, name) and `dish_item` (position plus a copy of a diary entry: kind,
   optional food link, name, amount, serving, totals). Saved from chosen diary entries
   (`POST /api/dishes`); logging (`POST /api/dishes/:id/log`, factor 0.1–10) inserts the parts as

@@ -97,6 +97,10 @@ stimmen nicht? Eigene Version anlegen**.
 Eigene Lebensmittel anderer Konten deiner Instanz siehst du mit „von …“. Du kannst sie nutzen,
 ändern kann sie nur, wer sie angelegt hat.
 
+Löschst du ein eigenes Lebensmittel, werden auch dein Vorrat davon samt Verlauf und deine von Hand
+eingetragenen Preise gelöscht, und Bonzeilen verlieren die Zuordnung. Solange es in einem Rezept
+steckt oder ein anderes Konto Vorrat oder Preise dazu hat, lässt es sich nicht löschen.
+
 ### Rezepte
 
 Ein Rezept ist Selbstgekochtes aus mehreren Zutaten. Es wird als ein Eintrag gegessen, in

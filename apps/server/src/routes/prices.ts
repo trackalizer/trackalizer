@@ -1,7 +1,6 @@
 import { securityDataSettingsSchema } from "@trackalizer/shared";
 import { Hono } from "hono";
 import { requireAdmin, requireUser } from "../middleware.ts";
-import { depotTransactions, ownPortfolios } from "../portfolios.ts";
 import type { PriceService } from "../prices.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -14,12 +13,7 @@ export const priceFetchRoutes = (prices: PriceService) => {
   let lastManual = -Infinity;
   return new Hono<AppEnv>()
     .use(requireUser)
-    .get("/", (c) => {
-      const db = c.get("db");
-      const own = new Set(depotTransactions(db, ownPortfolios(db, c.get("user")!.id)).flatMap((t) => (t.isin ? [t.isin] : [])));
-      const status = prices.status(c.get("user")!.id);
-      return c.json({ ...status, securities: status.securities.filter((s) => own.has(s.isin)) });
-    })
+    .get("/", (c) => c.json(prices.status(c.get("user")!.id)))
     .post("/", async (c) => {
       if (Date.now() - lastManual < MANUAL_INTERVAL_MS) return c.json({ error: "price_fetch_too_soon" }, 429);
       lastManual = Date.now();

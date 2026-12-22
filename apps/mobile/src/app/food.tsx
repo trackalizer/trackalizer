@@ -10,7 +10,7 @@ import { takeSharedPhoto } from "../lib/sharedPhoto.ts";
 import { useSession } from "../lib/session.tsx";
 import { useTheme } from "../lib/theme.ts";
 
-/** Edits an own food (`id`) or creates a new one; delete is refused while a recipe uses it. */
+/** Edits an own food (`id`) or creates a new one; delete is refused while a recipe uses it or another account has stock or prices for it. */
 export default function FoodScreen() {
   const { t } = useI18n();
   const c = useTheme();
@@ -52,7 +52,7 @@ export default function FoodScreen() {
                   variant="ghost"
                   busy={remove.isPending}
                   onPress={() =>
-                    Alert.alert(t.foods.confirmDelete(food.data.name), undefined, [
+                    Alert.alert(t.foods.confirmDelete(food.data.name), t.foods.deleteAlso, [
                       { text: t.common.cancel, style: "cancel" },
                       { text: t.day.delete, style: "destructive", onPress: () => remove.mutate() },
                     ])

@@ -45,12 +45,12 @@ const sameCode = (given: unknown, expected: string) => {
 const MIN_PASSWORD_LENGTH = 12;
 
 /**
- * Whether an admin endpoint takes the account out of the active admins: demoted, disabled or
- * deleted. Roles may come as one name or a list.
+ * Whether an admin endpoint takes the account out of the active admins: demoted or
+ * disabled. Roles may come as one name or a list.
  */
 function leavesAdmins(path: string, body: Record<string, unknown> | undefined): boolean {
   const isAdmin = (role: unknown) => (Array.isArray(role) ? role.includes("admin") : typeof role === "string" && role.split(",").includes("admin"));
-  if (path === "/admin/remove-user" || path === "/admin/ban-user") return true;
+  if (path === "/admin/ban-user") return true;
   if (path === "/admin/set-role") return !isAdmin(body?.role);
   if (path === "/admin/update-user") {
     const data = body?.data as Record<string, unknown> | undefined;
@@ -70,8 +70,12 @@ function isLastAdmin(db: Db, userId: string): boolean {
   return admins.length === 1 && admins[0]!.id === userId;
 }
 
-/** Admin plugin endpoints Trackalizer does not offer (signing in as another user). */
-const BLOCKED_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating"]);
+/**
+ * Admin plugin endpoints Trackalizer does not offer: signing in as another user, and deleting an
+ * account – its own foods go with it, and with them other accounts' stock and prices. Disabling an
+ * account keeps the data.
+ */
+const BLOCKED_PATHS = new Set(["/admin/impersonate-user", "/admin/stop-impersonating", "/admin/remove-user"]);
 
 /**
  * Logs sign-in attempts for existing accounts (successful and failed). A plugin, not a hook in

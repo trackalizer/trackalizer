@@ -90,6 +90,10 @@ Facts'. In the app the amount step offers **Values wrong? Create your own versio
 Other accounts' own foods on your instance show with "by …". You can use them; only their creator
 can change them.
 
+Deleting an own food also deletes your stock of it with its history and the prices you entered by
+hand, and receipt lines lose the assignment. While a recipe uses it, or another account has stock or
+prices for it, it cannot be deleted.
+
 ### Recipes
 
 A recipe is home cooking from several ingredients. It is eaten as one entry, in servings or

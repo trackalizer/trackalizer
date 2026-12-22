@@ -1,6 +1,6 @@
 import { portfolio, securityDividend, securityPrice, type Db } from "@trackalizer/db";
 import { outcomeOf, writeJobRun } from "./jobLog.ts";
-import { allPrices, announcedDividends, depotTransactions } from "./portfolios.ts";
+import { allPrices, announcedDividends, depotTransactions, ownPortfolios } from "./portfolios.ts";
 import { anchorFetchedPrices, holdings, MICRO, priceChecks, splitRatios, unadjustedPrice, type PriceCheckDto, type SecurityDataSettings } from "@trackalizer/shared";
 import { limitBody } from "./network.ts";
 import { getSetting, setSetting } from "./settings.ts";
@@ -64,9 +64,12 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** Which ISINs to fetch, and for which days: from the first transaction until today, or until sold off. */
-export function wantedRanges(db: Db, today: string): Map<string, { from: string; to: string; held: boolean; splits: { date: string; ratio: number }[] }> {
-  const rows = db.select().from(portfolio).all();
+/** Which ISINs to fetch, and for which days: from the first transaction until today, or until sold off; over all depots unless `rows` names some. */
+export function wantedRanges(
+  db: Db,
+  today: string,
+  rows = db.select().from(portfolio).all(),
+): Map<string, { from: string; to: string; held: boolean; splits: { date: string; ratio: number }[] }> {
   const txs = depotTransactions(db, rows);
   const out = new Map<string, { from: string; to: string; held: boolean; splits: { date: string; ratio: number }[] }>();
   for (const t of txs) {
@@ -359,9 +362,13 @@ export class PriceService {
     return saved;
   }
 
-  /** The fetch status, its checks against the prices of `me` (the shared ones and the account's own). */
+  /**
+   * The fetch status of the securities in the depots of `me`, its checks against the shared prices
+   * and the account's own. Fetched prices and dividends count only for the days those depots held
+   * the security: the later ones are there for other accounts' depots.
+   */
   status(me: string, now = new Date()): PriceFetchStatus {
-    const ranges = wantedRanges(this.#db, berlin(now).day);
+    const ranges = wantedRanges(this.#db, berlin(now).day, ownPortfolios(this.#db, me));
     const prices = allPrices(this.#db, me, [...ranges.keys()]);
     const today = berlin(now).day;
     const dividends = announcedDividends(this.#db, [...ranges.keys()], addDays(today, -DIVIDEND_DAYS));
@@ -372,8 +379,11 @@ export class PriceService {
       running: this.#running,
       dueDay: dueDay(now),
       securities: [...ranges].map(([isin, r]) => {
-        const rows = prices.get(isin) ?? [];
-        const fetched = rows.filter((p) => p.source === "lstc" || p.source === "tradegate").sort((a, b) => b.date.localeCompare(a.date))[0];
+        const isFetched = (p: { source: string }) => p.source === "lstc" || p.source === "tradegate";
+        // A run fetches up to OVERLAP_DAYS before the first day held
+        const first = addDays(r.from, -OVERLAP_DAYS);
+        const rows = (prices.get(isin) ?? []).filter((p) => !isFetched(p) || (p.date >= first && p.date <= r.to));
+        const fetched = rows.filter(isFetched).sort((a, b) => b.date.localeCompare(a.date))[0];
         const checks = priceChecks(rows);
         const { scaled, dropped } = anchorFetchedPrices(rows);
         return {
@@ -390,6 +400,7 @@ export class PriceService {
           flagged: checks.filter((c) => c.flagged).reverse().slice(0, 20),
           latestCheck: checks.at(-1) ?? null,
           dividends: (() => {
+            if (!r.held) return { rows: 0, next: null, error: null };
             const list = dividends.get(isin) ?? [];
             const next = list.find((d) => d.payDate >= today);
             return { rows: list.length, next: next ? { exDate: next.exDate, payDate: next.payDate, amount: next.amount, currency: next.currency, amountEur: next.amountEur } : null, error: this.#dividendErrors.get(isin) ?? null };

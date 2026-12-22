@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { createDb, runMigrations } from "@trackalizer/db";
-import { loginEvent, session, user } from "@trackalizer/db";
+import { apiToken, loginEvent, oauthClient, oauthCode, passkey, session, user, verification } from "@trackalizer/db";
 import type { AndroidAppDto, LoginEventDto, SessionDto, UserAdminDto } from "@trackalizer/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { androidPasskeyOrigin } from "./android.ts";
@@ -511,7 +511,66 @@ describe("api", () => {
     const removeTokens = (headers: Record<string, string>) => app.request(`/api/users/${userId}/tokens`, { method: "DELETE", headers });
     expect((await removeTokens(current)).status).toBe(403);
     expect((await removeTokens(adminHeaders)).status).toBe(204);
-    expect(await (await app.request("/api/tokens", { headers: current })).json()).toEqual([]);
+    expect(await status(current)).toBe(401);
+    expect(await (await app.request("/api/tokens", { headers: await signIn("yet-another-password") })).json()).toEqual([]);
+  });
+
+  it("leaves no other way into an account after a reset that also deletes its access", async () => {
+    const db = createDb(":memory:");
+    runMigrations(db);
+    const { app } = createApp(db, env);
+    const origin = "http://localhost:3000";
+    const cookiesOf = (res: Response) =>
+      res.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0]!)
+        .join("; ");
+    const as = (cookie: string) => ({ cookie, "content-type": "application/json", origin });
+    const post = (path: string, body: unknown, headers: Record<string, string>) => app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+    const signIn = (password: string) => post("/api/auth/sign-in/email", { email: "user@example.com", password }, as(""));
+    const status = async (path: string, headers: Record<string, string> = {}) => (await app.request(path, { headers })).status;
+    const oldPassword = "another-secure-password";
+
+    const admin = as(cookiesOf(await signUp(app, "admin@example.com")));
+    const created = await post("/api/auth/admin/create-user", { email: "user@example.com", password: oldPassword, name: "User" }, admin);
+    const userId = ((await created.json()) as { user: { id: string } }).user.id;
+    const adminId = db.select().from(user).all().find((u) => u.id !== userId)!.id;
+    const member = as(cookiesOf(await signIn(oldPassword)));
+
+    // Both accounts have every kind of access
+    db.insert(oauthClient).values({ id: "client", name: "Example app", redirectUris: "[]", authMethod: "none" }).run();
+    const feeds: string[] = [];
+    for (const [id, headers] of [[adminId, admin], [userId, member]] as const) {
+      expect((await post("/api/tokens", { name: "Laptop", scope: "read" }, headers)).status).toBe(201);
+      feeds.push(new URL(((await (await post("/api/calendar/feed", {}, headers)).json()) as { url: string }).url).pathname);
+      db.insert(apiToken).values({ userId: id, name: "Example app", tokenHash: `access-${id}`, hint: "", scope: "read", clientId: "client" }).run();
+      db.insert(oauthCode)
+        .values({ codeHash: `code-${id}`, clientId: "client", userId: id, redirectUri: "https://app.example.com/cb", codeChallenge: "x", scope: "read", expiresAt: new Date(Date.now() + 60_000) })
+        .run();
+      db.insert(passkey).values({ id: `passkey-${id}`, userId: id, publicKey: "x", credentialID: `credential-${id}`, counter: 0, deviceType: "singleDevice", backedUp: false }).run();
+    }
+    expect(await Promise.all(feeds.map((f) => status(f)))).toEqual([200, 200]);
+    // A sign-in with the old password that still waits for its second factor
+    const enabled = (await (await post("/api/auth/two-factor/enable", { password: oldPassword }, member)).json()) as { totpURI: string };
+    const secret = new URL(enabled.totpURI).searchParams.get("secret")!;
+    expect((await post("/api/auth/two-factor/verify-totp", { code: totp(secret) }, member)).status).toBe(200);
+    const pending = as(cookiesOf(await signIn(oldPassword)));
+    expect(db.select().from(verification).all().some((v) => v.value === userId)).toBe(true);
+
+    // As the web client does it: the password first, then the rest; a session opened in between ends too
+    expect((await post("/api/auth/admin/set-user-password", { userId, newPassword: "a-brand-new-password" }, admin)).status).toBe(200);
+    db.insert(session).values({ id: "between", token: "between", userId, expiresAt: new Date(Date.now() + 3_600_000) }).run();
+    expect((await app.request(`/api/users/${userId}/tokens`, { method: "DELETE", headers: admin })).status).toBe(204);
+
+    for (const table of [apiToken, oauthCode, passkey, session]) {
+      expect(new Set(db.select({ userId: table.userId }).from(table).all().map((r) => r.userId))).toEqual(new Set([adminId]));
+    }
+    expect(await Promise.all(feeds.map((f) => status(f)))).toEqual([200, 404]);
+    expect((await post("/api/auth/two-factor/verify-totp", { code: totp(secret) }, pending)).status).toBe(401);
+    expect(await status("/api/measurements", member)).toBe(401);
+    // The admin's own access goes on, and the new password works (with the second factor)
+    expect(await status("/api/measurements", admin)).toBe(200);
+    expect(await (await signIn("a-brand-new-password")).json()).toMatchObject({ twoFactorRedirect: true });
   });
 
   it("keeps the password minimum for created accounts and at least one admin", async () => {
@@ -528,18 +587,21 @@ describe("api", () => {
       400,
       "PASSWORD_TOO_SHORT",
     ]);
-    // The only admin cannot demote, disable or delete themselves
+    // The only admin cannot demote or disable themselves
     for (const [path, body] of [
       ["/api/auth/admin/set-role", { userId: adminId, role: "user" }],
       ["/api/auth/admin/update-user", { userId: adminId, data: { role: "user" } }],
       ["/api/auth/admin/ban-user", { userId: adminId }],
-      ["/api/auth/admin/remove-user", { userId: adminId }],
     ] as const) {
       expect(await answer(await post(path, body)), path).toEqual([400, "LAST_ADMIN"]);
     }
     // With a second admin the first one may step down
     const created = await post("/api/auth/admin/create-user", { email: "second@example.com", password: "another-secure-password", name: "Second", role: "admin" });
     expect(created.status).toBe(200);
+    // Accounts are disabled, not deleted: other accounts' stock and prices hang on their foods
+    const secondId = ((await created.json()) as { user: { id: string } }).user.id;
+    expect((await post("/api/auth/admin/remove-user", { userId: secondId })).status).toBe(404);
+    expect(((await (await app.request("/api/users", { headers: admin })).json()) as UserAdminDto[]).map((u) => u.id)).toContain(secondId);
     expect((await post("/api/auth/admin/set-role", { userId: adminId, role: "user" })).status).toBe(200);
   });
 
