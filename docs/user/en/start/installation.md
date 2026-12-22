@@ -36,14 +36,14 @@ docker compose up -d
 Then open the address from `PUBLIC_URL` and create your account with the setup code from the log
 (`docker compose logs trackalizer`, see [First steps](./first-steps)).
 
-`TRACKALIZER_VERSION` in the `.env` picks the version: the default `0.2` gets every update of the
-0.2 line. A fixed version such as `0.2.0` stays until you change it. We recommend that: you then
+`TRACKALIZER_VERSION` in the `.env` picks the version: the default `0.3` gets every update of the
+0.3 line. A fixed version such as `0.3.0` stays until you change it. We recommend that: you then
 update deliberately and can first check that the image was really built from this repository.
 Every image carries a signed provenance attestation that the [GitHub CLI](https://cli.github.com/)
 verifies:
 
 ```bash
-gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.2.0 -R trackalizer/trackalizer
+gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.3.0 -R trackalizer/trackalizer
 ```
 
 ::: details Building the image yourself
@@ -77,7 +77,7 @@ stack's variables if you use Portainer or a similar manager.
 | `SETUP_TOKEN` | | Optional – your own setup code for the first account (at least 12 characters); otherwise one is generated and printed to the log |
 | `TRUSTED_PROXIES` | `203.0.113.10` | Optional – the reverse proxies whose `X-Forwarded-For` counts (IPs or CIDR networks, comma separated); without it every local address counts as a proxy |
 | `AUTH_SECRET` | | Optional. Otherwise generated on the first start and stored in the database. |
-| `TRACKALIZER_VERSION` | `0.2.0` | Image version (default `0.2`) |
+| `TRACKALIZER_VERSION` | `0.3.0` | Image version (default `0.3`) |
 | `TZ` | `Europe/Berlin` | Time zone, for example for the backup time |
 
 ::: warning Sign in at PUBLIC_URL only

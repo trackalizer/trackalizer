@@ -28,7 +28,7 @@ this repository instead: [deploy/README.md](deploy/README.md). Releases and vers
 
 ## Development
 
-Requirements: Node.js ≥ 22.18 (24 recommended), pnpm 10.
+Requirements: Node.js ≥ 22.19 (24 recommended), pnpm 12.
 
 ```bash
 pnpm install

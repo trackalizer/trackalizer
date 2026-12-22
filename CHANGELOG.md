@@ -10,6 +10,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - **Pensions:** a new tab under finances for pension entitlements (statutory, occupational,
@@ -58,6 +60,14 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   hand). A planned price that is debited a few days later moves to that debit; confirming a debit
   at another amount replaces the planned price instead of keeping both.
 
+### Changed
+
+- **Docker image:** about a fifth smaller (323 instead of 397 MB unpacked): type definitions,
+  source maps and sources of the packages, which the server never loads, are left out.
+- **Dependencies:** new major versions of the web framework (Hono 5) and the HTTP client
+  (undici 8), and newer base images. Running the server without Docker now needs Node 22.19 or
+  later (the image brings Node 24).
+
 ### Fixed
 
 - **Contracts:** a contract kept by hand with a minimum term and a renewal (e.g. a domain paid
@@ -70,6 +80,16 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
   (a shop subscription on the shopping mandate, a bank's card fee) and the bank's own fees
   without a payee (grouped by the start of the purpose). Savings plan orders with a transfer part
   are no longer taken for contracts.
+
+### Upgrade notes
+
+- The release line moves to 0.3: with `TRACKALIZER_VERSION=0.2` (the old default) you stay on
+  0.2.x. Set `TRACKALIZER_VERSION=0.3.0` in your `.env`, or take over the new default `0.3` from
+  `deploy/docker-compose.image.yml`.
+- The database is updated on the first start (new tables for pensions, one new column for
+  contracts). Make a backup before the update if you want to be able to go back to 0.2.0.
+- Android app: no new APK needed, the app version stays 0.7.0; installed apps load the new
+  screens from your server.
 
 ## [0.2.0] - 2026-12-17
 
@@ -256,6 +276,7 @@ for others to try.
 - **Android app 0.6.0:** built per instance and offered for download by the own server; code
   updates come from the own server.
 
-[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.2.0...dev
+[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.3.0...dev
+[0.3.0]: https://github.com/trackalizer/trackalizer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/trackalizer/trackalizer/releases/tag/v0.1.0

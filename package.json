@@ -1,13 +1,13 @@
 {
   "name": "trackalizer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Self-hosted personal tracker for nutrition, body metrics, activity and finances.",
   "license": "AGPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.19"
   },
   "scripts": {
     "dev": "turbo run dev",
