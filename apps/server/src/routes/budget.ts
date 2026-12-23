@@ -372,6 +372,87 @@ type ParsedFile =
   | { status: "ok"; format: string; mapping: CsvMapping; bookings: ParsedBooking[]; skipped: number; unreadable: number; openingBalance: number | null }
   | { status: "unknown"; rows: string[][]; headerRow: number };
 
+/** Format of the imports of the external booking source (`bookingSource.ts`). */
+export const SOURCE_FORMAT = "source";
+
+/** Whether the account has bookings from the external booking source. */
+const hasSourceBookings = (db: Db, accountId: string) =>
+  !!db.select({ id: budgetImport.id }).from(budgetImport).where(and(eq(budgetImport.accountId, accountId), eq(budgetImport.format, SOURCE_FORMAT))).limit(1).get();
+
+/**
+ * The bookings the account does not have yet: by import key and, when `counted` (accounts fed from
+ * two places whose texts may differ), then by day and amount, each booking of the account usable
+ * once – two of −4.20 € on a day where the account has one leave one.
+ */
+export function freshBookings(db: Db, accountId: string, bookings: ParsedBooking[], counted: boolean): ParsedBooking[] {
+  const existing = db.select({ key: budgetBooking.importKey, date: budgetBooking.date, amount: budgetBooking.amount }).from(budgetBooking).where(eq(budgetBooking.accountId, accountId)).all();
+  const keys = new Set(existing.map((b) => b.key));
+  const fresh = bookings.filter((b) => !keys.has(b.key));
+  if (!counted) return fresh;
+  const same = new Set(bookings.map((b) => b.key));
+  const left = new Map<string, number>();
+  for (const b of existing) {
+    if (b.key !== null && same.has(b.key)) continue;
+    left.set(`${b.date}|${b.amount}`, (left.get(`${b.date}|${b.amount}`) ?? 0) + 1);
+  }
+  return fresh.filter((b) => {
+    const n = left.get(`${b.date}|${b.amount}`) ?? 0;
+    if (n) left.set(`${b.date}|${b.amount}`, n - 1);
+    return !n;
+  });
+}
+
+/** Whether a booking moves money between the user's own accounts (marked so in the file, or by the IBAN). */
+function transferCheck(db: Db, me: string, accountId: string): (b: ParsedBooking) => boolean {
+  const ownIbans = new Set(ownAccounts(db, me).filter((a) => a.id !== accountId && a.iban).map((a) => a.iban!));
+  return (b) => b.transfer || (!!b.counterpartyIban && ownIbans.has(b.counterpartyIban));
+}
+
+/** Adds new bookings as one import (removable as a whole), then runs rules, contracts and receipt matching. */
+export function addBookings(
+  db: Db,
+  me: string,
+  accountId: string,
+  fresh: ParsedBooking[],
+  imported: { fileName: string; format: string; skipped: number; account?: Partial<Pick<AccountRow, "csvFormat" | "csvMapping" | "openingBalance">> },
+): string {
+  const isTransfer = transferCheck(db, me, accountId);
+  const importId = db.transaction((tx) => {
+    const imp = tx
+      .insert(budgetImport)
+      .values({ accountId, fileName: imported.fileName, format: imported.format, added: fresh.length, skipped: imported.skipped })
+      .returning({ id: budgetImport.id })
+      .get();
+    for (let i = 0; i < fresh.length; i += 200) {
+      tx.insert(budgetBooking)
+        .values(
+          fresh.slice(i, i + 200).map((b) => ({
+            accountId,
+            date: b.date,
+            amount: b.amount,
+            counterparty: b.counterparty,
+            counterpartyIban: b.counterpartyIban,
+            purpose: b.purpose,
+            transfer: isTransfer(b),
+            // A transfer read from the file is a fact, not a rule's guess
+            categorySource: isTransfer(b) ? "manual" : null,
+            importId: imp.id,
+            importKey: b.key,
+          })),
+        )
+        .onConflictDoNothing()
+        .run();
+    }
+    if (imported.account && Object.keys(imported.account).length) tx.update(budgetAccount).set(imported.account).where(eq(budgetAccount.id, accountId)).run();
+    return imp.id;
+  });
+  const added = db.select({ id: budgetBooking.id }).from(budgetBooking).where(eq(budgetBooking.importId, importId)).all().map((b) => b.id);
+  applyRules(db, me, added);
+  matchContracts(db, me, added);
+  matchBookings(db, me);
+  return importId;
+}
+
 function parseFile(text: string, account: AccountRow, mapping?: CsvMapping): ParsedFile | { error: string } {
   const rows = parseCsv(text);
   if (!rows.length) return { error: "csv_empty" };
@@ -522,17 +603,8 @@ export const budgetRoutes = new Hono<AppEnv>()
     if ("error" in parsed) return c.json({ error: parsed.error }, 400);
     if (parsed.status === "unknown") return c.json(parsed);
 
-    const existing = new Set(
-      db
-        .select({ key: budgetBooking.importKey })
-        .from(budgetBooking)
-        .where(eq(budgetBooking.accountId, account.id))
-        .all()
-        .map((b) => b.key),
-    );
-    const fresh = parsed.bookings.filter((b) => !existing.has(b.key));
-    const ownIbans = new Set(ownAccounts(db, me).filter((a) => a.id !== account.id && a.iban).map((a) => a.iban!));
-    const isTransfer = (b: ParsedBooking) => b.transfer || (!!b.counterpartyIban && ownIbans.has(b.counterpartyIban));
+    const fresh = freshBookings(db, account.id, parsed.bookings, hasSourceBookings(db, account.id));
+    const isTransfer = transferCheck(db, me, account.id);
     const rules = userRules(db, me);
     const dates = parsed.bookings.map((b) => b.date).sort();
     // The first import of an account without an opening balance sets it from the file's balances
@@ -557,46 +629,16 @@ export const budgetRoutes = new Hono<AppEnv>()
     };
     if (input.dryRun || !fresh.length) return c.json(summary);
 
-    const importId = db.transaction((tx) => {
-      const imp = tx
-        .insert(budgetImport)
-        .values({ accountId: account.id, fileName: input.fileName, format: parsed.format, added: fresh.length, skipped: parsed.bookings.length - fresh.length })
-        .returning({ id: budgetImport.id })
-        .get();
-      for (let i = 0; i < fresh.length; i += 200) {
-        tx.insert(budgetBooking)
-          .values(
-            fresh.slice(i, i + 200).map((b) => ({
-              accountId: account.id,
-              date: b.date,
-              amount: b.amount,
-              counterparty: b.counterparty,
-              counterpartyIban: b.counterpartyIban,
-              purpose: b.purpose,
-              transfer: isTransfer(b),
-              // A transfer read from the file is a fact, not a rule's guess
-              categorySource: isTransfer(b) ? "manual" : null,
-              importId: imp.id,
-              importKey: b.key,
-            })),
-          )
-          .onConflictDoNothing()
-          .run();
-      }
-      tx.update(budgetAccount)
-        .set({
-          csvFormat: parsed.format,
-          csvMapping: parsed.format === "custom" ? (parsed.mapping as unknown as Record<string, unknown>) : account.csvMapping,
-          ...(openingBalance !== null ? { openingBalance } : {}),
-        })
-        .where(eq(budgetAccount.id, account.id))
-        .run();
-      return imp.id;
+    const importId = addBookings(db, me, account.id, fresh, {
+      fileName: input.fileName,
+      format: parsed.format,
+      skipped: parsed.bookings.length - fresh.length,
+      account: {
+        csvFormat: parsed.format,
+        csvMapping: parsed.format === "custom" ? (parsed.mapping as unknown as Record<string, unknown>) : account.csvMapping,
+        ...(openingBalance !== null ? { openingBalance } : {}),
+      },
     });
-    const added = db.select({ id: budgetBooking.id }).from(budgetBooking).where(eq(budgetBooking.importId, importId)).all();
-    applyRules(db, me, added.map((b) => b.id));
-    matchContracts(db, me, added.map((b) => b.id));
-    matchBookings(db, me);
     return c.json({ ...summary, importId }, 201);
   })
   .get("/accounts/:id/imports", (c) => {

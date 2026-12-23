@@ -35,6 +35,7 @@ export * from "./budgetFlow.ts";
 export * from "./bookingMatch.ts";
 export * from "./portfolio.ts";
 export * from "./paperless.ts";
+export * from "./bookingSource.ts";
 export * from "./jobs.ts";
 export * from "./insights.ts";
 export * from "./contracts.ts";

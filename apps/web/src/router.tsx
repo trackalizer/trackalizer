@@ -42,6 +42,7 @@ import {
   ProfileTokensPage,
   ProfilePolarPage,
   ProfilePaperlessPage,
+  ProfileBookingSourcePage,
   ProfileOffPage,
   ProfileConnectionsPage, ProfileImportPage,
   ProfileAiPage,
@@ -200,6 +201,7 @@ const profileAiVehicleRoute = createRoute({ getParentRoute: () => profileRoute, 
 const profileAiStatementRoute = createRoute({ getParentRoute: () => profileRoute, path: "/ai/statement", component: ProfileAiStatementPage });
 const profileConnectionsRoute = createRoute({ getParentRoute: () => profileRoute, path: "/connections", component: ProfileConnectionsPage });
 const profilePaperlessRoute = createRoute({ getParentRoute: () => profileRoute, path: "/connections/paperless", component: ProfilePaperlessPage });
+const profileBookingSourceRoute = createRoute({ getParentRoute: () => profileRoute, path: "/connections/booking-source", component: ProfileBookingSourcePage });
 const profileOffRoute = createRoute({ getParentRoute: () => profileRoute, path: "/connections/openfoodfacts", component: ProfileOffPage });
 const profileImportRoute = createRoute({ getParentRoute: () => profileRoute, path: "/connections/myfitnesspal", component: ProfileImportPage });
 /** A page that moved: the old address (bookmarks, links in older app versions) goes to the new one, query kept. */
@@ -260,7 +262,7 @@ const routeTree = rootRoute.addChildren([
       profileSessionsRoute,
     profileAppRoute,
       profileAiRoute, profileAiEstimateRoute, profileAiLabelRoute, profileAiBodyRoute, profileAiDatesRoute, profileAiReceiptRoute, profileAiVehicleRoute, profileAiStatementRoute,
-      profileTokensRoute, profileConnectionsRoute, profilePolarRoute, profilePaperlessRoute, profileOffRoute, profileImportRoute, ...movedRoutes,
+      profileTokensRoute, profileConnectionsRoute, profilePolarRoute, profilePaperlessRoute, profileBookingSourceRoute, profileOffRoute, profileImportRoute, ...movedRoutes,
     ]),
     systemRoute.addChildren([systemIndexRoute, systemBackupRoute, systemAppRoute, systemConnectionsRoute, systemMcpRoute, systemPolarRoute, systemSecuritiesRoute, systemUsersRoute, systemLogRoute, ...movedSystemRoutes]),
   ]),

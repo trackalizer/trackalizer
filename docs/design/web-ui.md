@@ -277,6 +277,8 @@ redirect, the query kept.
 - **Open Food Facts** (`/profile/connections/openfoodfacts`): OFF user name, password (write-only), server
   (production or the staging server), "test sign-in", "remove account" – for reporting products
   (see `nutrition.md`).
+- **Booking source** (`/profile/connections/booking-source`): address, token (write-only), test listing which of its
+  accounts match one of the user's by IBAN; the fetch button sits on the account (Finances → Accounts).
 - **Paperless** (`/profile/connections/paperless`): address, API token (write-only, "stored (…1234)") and
   release tag (only documents with it are read), save, "Test connection" (shows how many
   documents are released), remove token.

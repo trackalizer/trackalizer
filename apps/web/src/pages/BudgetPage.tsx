@@ -28,6 +28,7 @@ import {
   type BudgetBookingDto,
   type BudgetCategoryDto,
   type BudgetDirection,
+  type BookingSourceBankDto,
   type BudgetImportResultDto,
   type BudgetPeriodDto,
   type BudgetSpan,
@@ -39,6 +40,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
 import { BankStatementsDialog } from "../components/BankStatementsDialog.tsx";
+import { BookingSourceDialog } from "../components/BookingSourceDialog.tsx";
 import { LimitAlerts } from "./BudgetLimitsPage.tsx";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { Modal } from "../components/Modal.tsx";
@@ -1367,6 +1369,10 @@ export function BudgetAccountsPage() {
   const [importing, setImporting] = useState<BudgetAccountDto | null>(null);
   const [statements, setStatements] = useState<BudgetAccountDto | null>(null);
   const { data: paperless } = useQuery({ queryKey: ["paperless", "settings"], queryFn: api.paperlessSettings });
+  const { data: source } = useQuery({ queryKey: ["booking-source", "settings"], queryFn: api.bookingSourceSettings });
+  const banks = useQuery({ queryKey: ["booking-source", "banks"], queryFn: api.bookingSourceBanks, enabled: !!source?.url && source.hasToken });
+  const [fetching, setFetching] = useState<BookingSourceBankDto | null>(null);
+  const bankOf = (accountId: string) => banks.data?.find((x) => x.accounts.some((a) => a.accountId === accountId));
   const [showArchived, setShowArchived] = useState(false);
   const remove = useMutation({ mutationFn: api.deleteBudgetAccount, onSuccess: () => void queryClient.invalidateQueries({ queryKey: BUDGET }) });
   const visible = data.filter((a) => showArchived || !a.archived);
@@ -1381,6 +1387,7 @@ export function BudgetAccountsPage() {
           {b.addAccount}
         </button>
       </div>
+      {banks.error && <p className="text-sm text-amber-700 dark:text-amber-500">{errorText(t, banks.error)}</p>}
       {isLoading ? (
         <p className="text-sm text-stone-500">{t.common.loading}</p>
       ) : error ? (
@@ -1401,6 +1408,12 @@ export function BudgetAccountsPage() {
               </div>
               <p className="text-sm text-stone-500">{b.bookingsCount(a.bookings, a.lastDate ? dateText(locale, a.lastDate) : null)}</p>
               <div className="flex flex-wrap gap-2">
+                {bankOf(a.id) && (
+                  <button className="btn-primary" onClick={() => setFetching(bankOf(a.id)!)}>
+                    <Icon name="sync" className="size-4" />
+                    {t.bookingSource.button}
+                  </button>
+                )}
                 {a.kind !== "cash" && (
                   <button className="btn-secondary" onClick={() => setImporting(a)}>
                     <Icon name="upload" className="size-4" />
@@ -1441,6 +1454,7 @@ export function BudgetAccountsPage() {
           <AccountForm account={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
         </Modal>
       )}
+      {fetching && <BookingSourceDialog bank={fetching} onClose={() => setFetching(null)} />}
       {statements && (
         <Modal title={b.statements.title(statements.name)} onClose={() => setStatements(null)}>
           <BankStatementsDialog account={statements} />

@@ -27,9 +27,9 @@ Verrechnungskonto für ein Depot, Sonstiges), IBAN und Anfangssaldo.
 
 ## CSV importieren
 
-Bankdaten kommen aus dem **CSV-Export** deiner Bank, etwa einmal im Monat. Einen automatischen
-Abruf gibt es bewusst nicht: Er bräuchte deine Bank-PIN in Trackalizer oder einen Dienstleister
-dazwischen.
+Bankdaten kommen aus dem **CSV-Export** deiner Bank, etwa einmal im Monat. Eine eigene
+Bankverbindung hat Trackalizer bewusst nicht. Wer selbst einen Dienst betreibt, der Buchungen
+abruft, kann ihn als [Buchungsquelle](#buchungsquelle) anbinden.
 
 1. Am Konto **CSV importieren** und die Datei wählen.
 2. Trackalizer erkennt das Format: Sparkasse (CSV-CAMT), Volksbank/Raiffeisenbank, DKB, ING,
@@ -47,6 +47,20 @@ getrennt, Dezimaltrennzeichen, Gegenpartei, Verwendungszweck, optional Saldo, Vo
 
 Importierte Buchungen behalten Datum, Betrag und Texte der Bank. Du änderst nur Kategorie,
 Aufteilung und Notiz.
+
+### Buchungsquelle
+
+Für Fortgeschrittene: Unter **Profil → Anbindungen → Buchungsquelle** trägst du Adresse und Token
+eines eigenen Dienstes ein, der Buchungen bei deiner Bank abruft. Trackalizer liefert keinen solchen
+Dienst mit; die Schnittstelle steht in der
+[Entwicklerdoku](https://github.com/trackalizer/trackalizer/blob/main/docs/design/finances.md).
+Adressen im lokalen Netz darf nur ein Admin eintragen.
+
+Konten mit derselben IBAN bekommen dann den Knopf **Buchungen abrufen**. Du gibst jedes Mal die PIN
+ein; Trackalizer reicht sie nur weiter und speichert sie nicht. Verlangt die Bank eine Freigabe,
+bestätigst du sie in deiner Banking-App. Danach kommen nur neue Buchungen dazu, auch wenn du
+zwischendurch eine CSV-Datei importierst. Trackalizer vergleicht den Kontostand mit dem der Bank und
+zeigt einen Unterschied an. Rückgängig machst du einen Abruf unter **Importe**.
 
 ### Ältere Auszüge aus Paperless
 

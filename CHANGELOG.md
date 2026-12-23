@@ -14,6 +14,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 - **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. Opus 5.6 only
   works with Anthropic accounts that allow 30-day data retention.
+- **Finances:** bookings and balance can be fetched at the push of a button from a service of your own
+  (Profile → Connections → Booking source). The bank PIN is entered for every fetch and never stored,
+  nothing is added twice next to CSV imports, and the balance is compared with the bank's.
 
 ### Changed
 

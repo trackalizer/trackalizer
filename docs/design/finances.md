@@ -121,13 +121,24 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   balances match; the others not yet; any other CSV
   (credit cards such as Amex or Barclays) through a column mapping saved per account.
 
-- **Automatic retrieval: left out.** Bank bookings come from a monthly CSV export (older ones
-  from the statements in Paperless). FinTS/HBCI would need a product registration with the
-  Deutsche Kreditwirtschaft, a Python sidecar and the bank PIN stored in Trackalizer; PSD2
-  aggregators (Enable Banking – free "restricted mode" for one's own accounts, DKB and
-  Volksbanken covered, consent 180 days, about 4 background fetches a day, no depots; finAPI,
-  Tink, GoCardless) put a third party in between. Up-to-date bookings within the month are not
-  worth either.
+- **External booking source** (`apps/server/src/bookingSource.ts`, routes under `/api/booking-source`): fetches
+  bookings and balance at the push of a button from a small HTTP service the user runs themselves
+  (per user: address, encrypted token in `user_setting`; local addresses for admins only, no redirects).
+  Trackalizer talks to no bank itself and brings no such service.
+  - **The PIN is never stored:** entered for every fetch, passed on in one request body, not logged; so there
+    is no unattended fetch. In the web it lives in the dialog's state, not in a mutation (its cache would keep it).
+  - API of the source (`Authorization: Bearer`): `GET /v1/accounts` → banks `{id, name, prompt, locked, lastFetch,
+    accounts: [{id, name, iban}]}`; `POST /v1/fetches {bank, from, secret}` → `{id}`; `GET /v1/fetches/:id` →
+    `{bank, state: running|waiting_approval|done|failed, error, accounts: [{id, balance: {amount, date}|null,
+    bookings: [{date, amount, counterparty, counterpartyIban, purpose}]}]}` (cents); `DELETE /v1/fetches/:id`;
+    errors `{error}`. Answers are checked (`bookingSourceJobSchema`), unknown error codes become `…_failed`.
+  - Accounts are matched by IBAN. A fetch starts 30 days before the last booking (89 days back for an empty account).
+  - **No duplicates** (`freshBookings`): first by import key, then by day and amount, counted, as the texts may
+    differ from the bank's CSV. A CSV import into an account with bookings from a source counts the same way.
+  - The import (format `source`) can be removed like any other. The bank's balance is compared with the
+    account's on that day and a difference is shown.
+- **Not built in:** a bank connection of Trackalizer's own (needs a product registration and a sidecar) and PSD2
+  aggregators (a third party in between).
 - **Older bank statements from Paperless** (`apps/server/src/bankStatements.ts`, Finances → Accounts → "Older
   statements"): fill in an account's time before its first booking not read from a statement.
   Found by the account number of its German IBAN in the released documents' text ("Kontoauszug",

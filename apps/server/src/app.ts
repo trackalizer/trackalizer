@@ -16,10 +16,12 @@ import { OffReportService } from "./offReports.ts";
 import { OffWriter } from "./offWriter.ts";
 import { offRoutes } from "./routes/off.ts";
 import { PaperlessService } from "./paperless.ts";
+import { BookingSourceService } from "./bookingSource.ts";
 import { PolarService } from "./polar.ts";
 import { exerciseRoutes, polarRoutes } from "./routes/polar.ts";
 import { aiRoutes } from "./routes/ai.ts";
 import { paperlessRoutes } from "./routes/paperless.ts";
+import { bookingSourceRoutes } from "./routes/bookingSource.ts";
 import { backupRoutes } from "./routes/backups.ts";
 import { jobRoutes } from "./routes/jobs.ts";
 import { androidRoutes } from "./routes/android.ts";
@@ -69,6 +71,8 @@ export interface AppDeps {
   polarFetch?: typeof fetch;
   /** Replaced in tests to avoid calls to a real Paperless-ngx. */
   paperlessFetch?: typeof fetch;
+  /** Replaced in tests to avoid calls to a real booking source. */
+  bookingSourceFetch?: typeof fetch;
   /** Replaced in tests to avoid fetching subscribed calendars and waste dates. */
   calendarFetch?: typeof fetch;
   /** Replaced in tests to avoid fetching security prices from the exchanges. */
@@ -153,6 +157,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const ai = new AiService(db, secrets, deps.anthropic);
   const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
   const paperless = new PaperlessService(db, secrets, deps.paperlessFetch);
+  const bookingSource = new BookingSourceService(db, secrets, deps.bookingSourceFetch);
   // Snapshots are written next to the database (a local disk with room for it) before they are
   // copied to the backup directory, which may be a network share
   const backups = new BackupService(db, env.BACKUP_PATH, {
@@ -206,6 +211,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     .route("/exercises", exerciseRoutes)
     .route("/ai", aiRoutes(ai))
     .route("/paperless", paperlessRoutes(paperless, ai))
+    .route("/booking-source", bookingSourceRoutes(bookingSource))
     .route("/profile", profileRoutes)
     .route("/backups", backupRoutes(backups))
     .route("/jobs", jobRoutes)

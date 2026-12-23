@@ -16,8 +16,8 @@ one person. What each area does: the files in `docs/design`; history: git.
 | 2d – Open items | running accounts per person, recurring charges, payments and purchases; later: receipt photo for a purchase | built |
 | 2e – Shopping & supplies | shopping list, scanned receipts, products, prices, stock and reorder, cost of the logged food | built |
 | 2f – Inventory | things owned: serial number, purchase, legal warranty and guarantee, Paperless documents, receipt/booking as proof, optional net worth, maintenance tasks and history, calendar reminders, MCP read tool; later: type plate photo, prefill from the invoice | built |
-| 3 – Household budget | accounts, CSV import, categories and rules, money flow, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, contracts found from the bookings, pension entitlements (Digitale Rentenübersicht CSV) | built |
-| 4 – Accounts & portfolios | depots (Scalable, DKB) with dashboard, taxes and exemption orders, automatic prices, net worth; bank retrieval via FinTS/PSD2 left out (monthly CSV export) | built |
+| 3 – Household budget | accounts, CSV import, categories and rules, money flow, monthly budgets, receipts and fuel stops linked to bookings, older statements from Paperless, fetching from an external booking source, contracts found from the bookings, pension entitlements (Digitale Rentenübersicht CSV) | built |
+| 4 – Accounts & portfolios | depots (Scalable, DKB) with dashboard, taxes and exemption orders, automatic prices, net worth; no bank connection of its own | built |
 | 5 – Insights & AI | MCP server with read tools for every area (API tokens, OAuth sign-in for claude.ai/ChatGPT connectors); insights page (intake and weight, maintenance from the data, calculation vs. scale, weekdays, activity, food cost, cash, fuel per km); questions across the data are left to AI clients via MCP, no chat in the app | built |
 
 ## Not tried on the live system or the phone yet

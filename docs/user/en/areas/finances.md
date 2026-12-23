@@ -27,8 +27,9 @@ card, PayPal, cash, settlement account for a portfolio, other), IBAN and opening
 
 ## Importing CSV
 
-Bank data comes from your bank's **CSV export**, about once a month. There is deliberately no
-automatic retrieval: it would need your bank PIN in Trackalizer or a service provider in between.
+Bank data comes from your bank's **CSV export**, about once a month. Trackalizer deliberately has no
+bank connection of its own. If you run a service that fetches bookings yourself, you can connect it
+as a [booking source](#booking-source).
 
 1. On the account, **Import CSV** and choose the file.
 2. Trackalizer recognises the format: Sparkasse (CSV-CAMT), Volksbank/Raiffeisenbank, DKB, ING,
@@ -45,6 +46,19 @@ counterparty, purpose, optionally balance, invert the sign). **Check** shows the
 is saved for the account.
 
 Imported bookings keep the bank's date, amount and texts. You only change category, split and note.
+
+### Booking source
+
+For advanced users: under **Profile → Connections → Booking source** you enter the address and token
+of a service of your own that fetches bookings from your bank. Trackalizer does not come with such a
+service; the interface is described in the
+[developer docs](https://github.com/trackalizer/trackalizer/blob/main/docs/design/finances.md). Only an
+admin may enter addresses in the local network.
+
+Accounts with the same IBAN then get the button **Fetch bookings**. You enter the PIN each time;
+Trackalizer only passes it on and does not store it. If the bank wants an approval, you confirm it in
+your banking app. Only new bookings are added, even if you import a CSV file in between. Trackalizer
+compares the balance with the bank's and shows a difference. Undo a fetch under **Imports**.
 
 ### Older statements from Paperless
 

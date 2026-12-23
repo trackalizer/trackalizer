@@ -3,6 +3,7 @@ import { OwnMcpLogCard } from "../components/McpLog.tsx";
 import { AndroidAppCard } from "../components/AndroidAppCard.tsx";
 import { PolarConnectionCard } from "../components/PolarCards.tsx";
 import { PaperlessCard } from "../components/PaperlessCard.tsx";
+import { BookingSourceCard } from "../components/BookingSourceCard.tsx";
 import { OffAccountCard } from "../components/OffAccountCard.tsx";
 import { ImportCard } from "../components/ImportCard.tsx";
 import { useMutation } from "@tanstack/react-query";
@@ -92,6 +93,7 @@ export const ProfileTokensPage = () => (
 );
 export const ProfilePolarPage = PolarConnectionCard;
 export const ProfilePaperlessPage = PaperlessCard;
+export const ProfileBookingSourcePage = BookingSourceCard;
 export const ProfileOffPage = OffAccountCard;
 export const ProfileImportPage = ImportCard;
 
@@ -99,6 +101,7 @@ type T = ReturnType<typeof useI18n>["t"];
 const profileConnections = (t: T): ConnectionItem[] => [
   { to: "/profile/connections/polar", label: t.profile.sections.polar, icon: "watch", hint: t.connections.hints.polar },
   { to: "/profile/connections/paperless", label: t.profile.sections.paperless, icon: "description", hint: t.connections.hints.paperless },
+  { to: "/profile/connections/booking-source", label: t.profile.sections.bookingSource, icon: "account_balance", hint: t.connections.hints.bookingSource },
   { to: "/profile/connections/openfoodfacts", label: t.profile.sections.openFoodFacts, icon: "grocery", hint: t.connections.hints.openFoodFacts },
   { to: "/profile/connections/myfitnesspal", label: t.profile.sections.myFitnessPal, icon: "upload_file", hint: t.connections.hints.myFitnessPal },
 ];

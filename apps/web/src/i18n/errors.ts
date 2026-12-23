@@ -91,6 +91,7 @@ export function errorText(t: Messages, err: unknown, fallback = t.errors.generic
         return t.errors.ai[err.code];
     }
     if (err.code.startsWith("polar_")) return t.polar.errors[err.code] ?? fallback;
+    if (err.code in t.bookingSource.errors) return t.bookingSource.errors[err.code as keyof typeof t.bookingSource.errors];
     if (err.code in t.paperless.errors) return t.paperless.errors[err.code as keyof typeof t.paperless.errors];
     if (err.code in t.off.errors) return t.off.errors[err.code as keyof typeof t.off.errors];
     if (err.code in t.calendar.errors) return t.calendar.errors[err.code as keyof typeof t.calendar.errors];
