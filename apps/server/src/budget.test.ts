@@ -337,6 +337,24 @@ describe("budget", () => {
     expect(await period()).toMatchObject({ expenses: -2000, invested: 10000 });
   });
 
+  it("lists what was invested without transfers between everyday accounts", async () => {
+    const giro = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro" }));
+    const second = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro 2" }));
+    const add = (accountId: string, date: string, amount: number, counterparty: string) => send("POST", "/api/budget/bookings", { accountId, date, amount, counterparty, transfer: true });
+    await add(giro.id, "2026-11-09", -50000, "to Giro 2");
+    await add(second.id, "2026-11-10", 50000, "from Giro");
+    await add(second.id, "2026-11-10", -50000, "Depot");
+    await add(giro.id, "2026-11-30", -20000, "to Giro 2, arrives later");
+    await add(second.id, "2026-12-01", 20000, "from Giro, sent earlier");
+    const list = async (query: string) => (await get<BudgetBookingDto[]>(`/api/budget/bookings?categoryId=invested&${query}`)).map((b) => b.counterparty);
+    const sum = async (query: string) => (await get<{ invested: number }>(`/api/budget/period?${query}`)).invested;
+    // The side without its other half in the month counts there, so it is listed
+    expect(await list("month=2026-11")).toEqual(["to Giro 2, arrives later", "Depot"]);
+    expect(await sum("month=2026-11")).toBe(70000);
+    expect(await list("quarter=2026-Q4")).toEqual(["Depot"]);
+    expect(await sum("quarter=2026-Q4")).toBe(50000);
+  });
+
   it("takes the opening balance from the file on an account's first import", async () => {
     const vb = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "VR Giro" }));
     const header =

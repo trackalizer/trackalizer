@@ -965,7 +965,6 @@ export const en: Messages = {
     savingsRate: "Savings rate",
     flowQuarter: "Quarter",
     flowInvested: "Invested",
-    flowInvestedMore: (amount: string) => `Invested in total: ${amount}. The diagram only shows the part covered by the period's surplus.`,
     invested: "Invested",
     quarterLabel: (q: number, year: string) => `Q${q} ${year}`,
     flowMiddle: "Budget",

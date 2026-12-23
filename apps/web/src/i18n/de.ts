@@ -1823,8 +1823,6 @@ export const de = {
     quarterLabel: (q: number, year: string) => `${q}. Quartal ${year}`,
     flowQuarter: "Quartal",
     flowInvested: "Angelegt",
-    flowInvestedTotal: (amount: string) => `Insgesamt angelegt: ${amount}.`,
-    flowInvestedMore: "Das Diagramm zeigt davon nur, was der Überschuss des Zeitraums deckt.",
     investedFilter: "Angelegt (Umbuchungen)",
     invested: "Angelegt",
     investedRate: (rate: string) => `Anlagequote ${rate}`,

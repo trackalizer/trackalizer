@@ -132,7 +132,7 @@ describe("budgetFlow", () => {
       texts,
       15000,
     );
-    expect(f).toMatchObject({ income: 301000, expenses: 86000, total: 301000, rows: 7, investedMore: null });
+    expect(f).toMatchObject({ income: 301000, expenses: 86000, total: 301000, rows: 7 });
     expect(f.nodes.map((n) => [n.key, n.column, n.label, n.value])).toEqual([
       ["in:salary", 0, "salary", 300000],
       ["in:interest", 0, "interest", 1000],
@@ -170,12 +170,17 @@ describe("budgetFlow", () => {
     expect(f.rows).toBe(1);
   });
 
-  it("tells when more was invested than the surplus it shows", () => {
-    const flow = (rent: number, invested: number) => budgetFlow([{ categoryId: "salary", amount: 1000 }, { categoryId: "rent", amount: rent }], categories, (c) => c.name!, texts, invested);
-    expect(flow(-600, 400).investedMore).toBeNull();
-    expect(flow(-600, 500)).toMatchObject({ investedMore: 500 });
-    expect(flow(-600, 500).nodes.find((n) => n.key === "invested")!.value).toBe(400);
-    expect(flow(-1200, 500)).toMatchObject({ investedMore: 500 });
-    expect(flow(-1200, -100).investedMore).toBeNull();
+  it("shows all that was invested, the part beyond the surplus from savings", () => {
+    const flow = (rent: number, invested: number) => {
+      const f = budgetFlow([{ categoryId: "salary", amount: 1000 }, { categoryId: "rent", amount: rent }], categories, (c) => c.name!, texts, invested);
+      const value = (key: string) => f.nodes.find((n) => n.key === key)?.value ?? 0;
+      return [f.total, value("invested"), value("surplus"), value("deficit")];
+    };
+    expect(flow(-600, 300)).toEqual([1000, 300, 100, 0]);
+    expect(flow(-600, 400)).toEqual([1000, 400, 0, 0]);
+    expect(flow(-600, 500)).toEqual([1100, 500, 0, 100]);
+    expect(flow(-1200, 500)).toEqual([1700, 500, 0, 700]);
+    // More taken out than put in: nothing invested
+    expect(flow(-1200, -100)).toEqual([1200, 0, 0, 200]);
   });
 });

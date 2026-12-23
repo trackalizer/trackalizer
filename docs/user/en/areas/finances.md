@@ -135,9 +135,8 @@ jumps to any period):
   instant access or savings accounts, less withdrawals, with the investment rate) and the
   **savings rate** (balance ÷ income). Plus how many bookings are still without a category.
 - **Money flow:** a diagram from income through the budget to expenses by category and
-  subcategory, plus the surplus (invested and the rest) or what came from savings. Hovering lights
-  up a path, a click opens the period's bookings, for "Invested" the transfers behind it. If more was
-  invested than was left over, the full amount is given below the diagram.
+  subcategory, plus what was invested and the surplus or what came from savings. Hovering lights
+  up a path, a click opens the period's bookings, for "Invested" the transfers behind it.
 - **Categories:** expenses or income, in € or %, with a ring.
 - **Accounts:** grouped by kind with balances, total and, where there are any, assets and net worth.
 - **Monthly history:** income and expenses of the last 12 or 24 months as bars.

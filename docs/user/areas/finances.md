@@ -139,9 +139,9 @@ ein Klick auf den Namen springt zu einem beliebigen Zeitraum):
   Tagesgeld oder aufs Sparkonto gegangen ist, abzüglich Entnahmen, mit Anlagequote) und die
   **Sparquote** (Saldo ÷ Einnahmen). Dazu, wie viele Buchungen noch ohne Kategorie sind.
 - **Geldfluss:** ein Diagramm von den Einnahmen über das Budget zu den Ausgaben nach Kategorie und
-  Unterkategorie, dazu der Überschuss (angelegt und Rest) oder was aus Rücklagen kam. Zeigen hebt
+  Unterkategorie, dazu, was angelegt wurde, und der Überschuss oder was aus Rücklagen kam. Zeigen hebt
   einen Weg hervor, ein Klick öffnet die Buchungen des Zeitraums, bei „Angelegt“ die Umbuchungen
-  dahinter. War mehr angelegt als übrig, steht der volle Betrag unter dem Diagramm.
+  dahinter.
 - **Kategorien:** Ausgaben oder Einnahmen, in € oder %, mit einem Ring.
 - **Konten:** nach Art gruppiert mit Salden, Summe und, wenn vorhanden, Vermögen und Nettovermögen.
 - **Monatsverlauf:** Einnahmen und Ausgaben der letzten 12 oder 24 Monate als Balken.

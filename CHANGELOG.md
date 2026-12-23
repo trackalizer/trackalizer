@@ -36,8 +36,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 ### Fixed
 
 - **Finances:** in the money flow, subcategories stand beside their category; before, a small one could
-  end up next to "Invested". A click on "Invested" opens the transfers behind it, and a note gives the
-  whole amount when more was invested than the surplus shown.
+  end up next to "Invested". "Invested" shows the same amount as the tile above it (what exceeds the
+  surplus comes from savings), and a click opens the transfers behind it,
+  without those between your own current accounts.
 - **Finances:** a click in a quarter's or year's money flow or categories opens the bookings of that
   period, not only of one month.
 - **Finances:** cash paid out at the till with a purchase no longer counts as invested.

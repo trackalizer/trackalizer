@@ -150,6 +150,27 @@ function evaluate(b: BudgetBookingDto, neutral: Set<string>, everyday: Set<strin
 }
 
 const everydayAccounts = (accounts: { id: string; kind: string }[]) => new Set(accounts.filter((a) => EVERYDAY_ACCOUNT_KINDS.includes(a.kind as BudgetAccountKind)).map((a) => a.id));
+/** Days between the two sides of a transfer between own accounts at different banks. */
+const TRANSFER_DAYS = 5;
+
+/**
+ * The bookings behind `invested`, without transfers between two everyday accounts: both sides
+ * (opposite amounts on different accounts, a few days apart) cancel out and invest nothing. A side
+ * whose other one is missing (e.g. in the next month) stays, as it counts in the sum too.
+ */
+function investedBookings(bookings: BudgetBookingDto[], everyday: Set<string>, cashAccount: boolean): BudgetBookingDto[] {
+  const items = bookings.map((b) => ({ b, amount: evaluate(b, new Set(), everyday, cashAccount).invested, day: Date.parse(b.date) / 86_400_000 })).filter((x) => x.amount !== 0);
+  const paired = new Set<(typeof items)[number]>();
+  for (const x of items) {
+    if (x.amount < 0 || paired.has(x)) continue;
+    const other = items
+      .filter((y) => y.amount === -x.amount && y.b.accountId !== x.b.accountId && !paired.has(y) && Math.abs(y.day - x.day) <= TRANSFER_DAYS)
+      .sort((a, b) => Math.abs(a.day - x.day) - Math.abs(b.day - x.day))[0];
+    if (other) paired.add(x).add(other);
+  }
+  return items.filter((x) => !paired.has(x)).map((x) => x.b);
+}
+
 const hasCashAccount = (accounts: { kind: string }[]) => accounts.some((a) => a.kind === "cash");
 
 /** Income, expenses (negative), money moved into investments and the sums per category of a period (transfers and neutral categories left out). */
@@ -885,8 +906,7 @@ export const budgetRoutes = new Hono<AppEnv>()
       .all();
     const bookings = bookingDtos(db, rows);
     if (q.categoryId !== "invested") return c.json(bookings);
-    const cashAccount = hasCashAccount(own);
-    return c.json(bookings.filter((b) => evaluate(b, new Set(), everyday, cashAccount).invested !== 0));
+    return c.json(investedBookings(bookings, everyday, hasCashAccount(own)));
   })
   .post("/bookings", zodValidator("json", budgetBookingInputSchema), (c) => {
     const db = c.get("db");

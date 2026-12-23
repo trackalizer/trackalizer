@@ -442,14 +442,6 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
           )
         )}
       </div>
-      {flow.investedMore !== null && !!flow.total && (
-        <p className="text-xs text-stone-500">
-          <button type="button" className="font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={() => onPick(INVESTED)}>
-            {b.flowInvestedTotal(money(locale, flow.investedMore))}
-          </button>{" "}
-          {b.flowInvestedMore}
-        </p>
-      )}
     </section>
   );
 }

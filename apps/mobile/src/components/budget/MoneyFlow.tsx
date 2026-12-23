@@ -99,7 +99,6 @@ export function MoneyFlow({ flow, colors }: { flow: BudgetFlow; colors: Map<stri
       ) : (
         <Text style={{ color: c.muted, fontSize: 12 }}>{b.flowHint}</Text>
       )}
-      {flow.investedMore !== null && !!flow.total && <Text style={{ color: c.muted, fontSize: 12 }}>{b.flowInvestedMore(money(locale, flow.investedMore))}</Text>}
     </View>
   );
 }

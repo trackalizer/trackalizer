@@ -50,7 +50,7 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   month, quarter or calendar year, plus `invested` (transfer parts on everyday accounts – giro,
   credit, PayPal, cash, other; not instant, savings or broker – negated: money moved into depots and savings, net; transfers between
   two everyday accounts cancel out; cash-back at a till, `cardPayment`, is left out unless there is a cash account) (money flow; MCP `get_budget_period`). Categories marked
-  `neutral` (and their subcategories) count neither as income nor expense in all sums (e.g. loans). `GET /api/budget/bookings` filters by month, quarter or year, account, category (with subcategories; `none`; `invested` = the bookings behind that sum)
+  `neutral` (and their subcategories) count neither as income nor expense in all sums (e.g. loans). `GET /api/budget/bookings` filters by month, quarter or year, account, category (with subcategories; `none`; `invested` = the bookings behind that sum, without pairs between two everyday accounts: opposite amounts at most 5 days apart)
   and text. `GET /api/budget/rules/suggestions` groups the uncategorised bookings by
   `suggestRuleText` (the first telling word of the counterparty, more words when it is generic
   such as "Deutsche" or "Apotheke") with count, sum, direction, up to three counterparties and a
@@ -179,8 +179,8 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   "n without a category" (always the month; opens those). **Money flow** (Sankey, own SVG from
   `budgetFlow` + `sankeyLayout` in shared): income by subcategory → budget → expenses by top
   category → their subcategories (a top split only when all parts go its way; the part booked on
-  the top itself is "(general)"), plus the surplus split into invested and the rest, or "from
-  savings"; each top category its own colour (`flowColors`, shared with the app) down to its
+  the top itself is "(general)"), plus invested (in full, equal to the tile) and the surplus, or "from
+  savings" for what income does not cover of expenses and investments; each top category its own colour (`flowColors`, shared with the app) down to its
   subcategories; subcategories beside their top category (`tree` in `sankeyLayout`: at least
   24 px per row, nothing beside a node without parts), ~46 px per row, columns with room spread their nodes (gap
   8–30 px); labels with amount and share of the budget, first column left of its nodes, the others
@@ -188,7 +188,7 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   screens no longer flatten the bands (narrower: scrolls sideways);
   hovering a node or band lights up its path (`pathLinks`, not on through the budget node) and
   fades the rest; click opens the category's bookings of the period (invested: its transfers; budget,
-  surplus and savings open nothing); a note below names the whole sum when more was invested than the surplus. **Categories**: expenses or income, € or %,
+  surplus and savings open nothing). **Categories**: expenses or income, € or %,
   top categories with colour dot, count and sum (click: subcategories with links), ring chart in
   the flow's colours; hovering a category (list or ring) shows it in the ring's centre. From lg the
   categories sit beside the accounts (70/30; accounts grouped by kind with subtotals and a total);

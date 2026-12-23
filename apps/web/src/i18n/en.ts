@@ -1821,8 +1821,6 @@ export const en: Messages = {
     quarterLabel: (q: number, year: string) => `Q${q} ${year}`,
     flowQuarter: "Quarter",
     flowInvested: "Invested",
-    flowInvestedTotal: (amount: string) => `Invested in total: ${amount}.`,
-    flowInvestedMore: "The diagram only shows the part covered by the period's surplus.",
     investedFilter: "Invested (transfers)",
     invested: "Invested",
     investedRate: (rate: string) => `Investment rate ${rate}`,
