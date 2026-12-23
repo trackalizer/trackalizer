@@ -223,10 +223,33 @@ const lastOfMonth = (day: string) => new Date(Date.UTC(+day.slice(0, 4), +day.sl
 
 // ---------- Matching ----------
 
-/** SEPA direct debit fields in a purpose: mandate reference (MREF) and creditor id (CRED). */
+const compact = (s: string) => s.replace(/\s+/g, "");
+
+// Banks send the purpose in lines of fixed length; joined with spaces, a space may tear any value or label
+const label = (names: string[]) => new RegExp(`(?:^|\\s)(?:${names.map((n) => [...n].join("\\s?")).join("|")})\\s?:`);
+const MANDATE = label(["MREF"]);
+const CREDITOR = label(["CRED"]);
+const ANY_LABEL = label(["EREF", "KREF", "MREF", "CRED", "DEBT", "SVWZ", "ABWA", "ABWE", "IBAN", "BIC"]);
+
+/** A labelled value in a purpose: `value` up to the next label without spaces (without a next label: the first word), and its first word. */
+function sepaField(purpose: string, name: RegExp): { value: string; first: string } {
+  const at = name.exec(purpose);
+  if (!at) return { value: "", first: "" };
+  const rest = purpose.slice(at.index + at[0].length);
+  const end = ANY_LABEL.exec(rest);
+  const first = /\S+/.exec(end ? rest.slice(0, end.index) : rest)?.[0] ?? "";
+  return { value: end ? compact(rest.slice(0, end.index)) : first, first };
+}
+
+/** SEPA direct debit fields in a purpose, without spaces: mandate reference (MREF) and creditor id (CRED). */
 export function sepaRefs(purpose: string): { mandate: string; creditor: string } {
-  const field = (name: string) => new RegExp(`(?:^|\\s)${name}:\\s*(\\S+)`).exec(purpose)?.[1] ?? "";
-  return { mandate: field("MREF"), creditor: field("CRED") };
+  return { mandate: sepaField(purpose, MANDATE).value, creditor: sepaField(purpose, CREDITOR).value };
+}
+
+/** The first word alone counts too: contracts may hold only that of a mandate reference with spaces. */
+function hasRef(purpose: string, name: RegExp, wanted: string): boolean {
+  const { value, first } = sepaField(purpose, name);
+  return value === compact(wanted) || first === wanted;
 }
 
 export const hasConditions = (m: ContractMatch) => !!(m.mandateRef || m.creditorId || m.counterpartyIban || m.counterpartyText || m.purposeText);
@@ -242,11 +265,8 @@ export function contractMatches(
 ): boolean {
   if (!hasConditions(m) || b.amount >= 0 || b.transfer) return false;
   if (m.accountId && m.accountId !== b.accountId) return false;
-  if (m.mandateRef || m.creditorId) {
-    const refs = sepaRefs(b.purpose);
-    if (m.mandateRef && refs.mandate !== m.mandateRef) return false;
-    if (m.creditorId && refs.creditor !== m.creditorId) return false;
-  }
+  if (m.mandateRef && !hasRef(b.purpose, MANDATE, m.mandateRef)) return false;
+  if (m.creditorId && !hasRef(b.purpose, CREDITOR, m.creditorId)) return false;
   if (m.counterpartyIban && (b.counterpartyIban ?? "").replace(/\s+/g, "").toUpperCase() !== m.counterpartyIban) return false;
   if (m.counterpartyText && !b.counterparty.toLowerCase().includes(m.counterpartyText)) return false;
   if (m.purposeText && !norm(text).includes(norm(m.purposeText))) return false;

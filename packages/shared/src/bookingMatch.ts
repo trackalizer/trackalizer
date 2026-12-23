@@ -5,12 +5,14 @@ import { z } from "zod";
 /**
  * What a card payment's purpose tells: the day and time it was paid at the till ("… 07.11.2026 um
  * 09:05:38 Uhr …", the bank books it days later), and a cash-back at the till ("Zahlung 34,03 EUR
- * Auszahlung 60,00 EUR": the booking is both, only the first part is the purchase).
+ * Auszahlung 60,00 EUR": the booking is both, only the first part is the purchase). Spaces do not
+ * count: a line break of the bank may tear a value ("60,0 0 EUR").
  */
 export function cardPayment(purpose: string): { date: string | null; time: string | null; paid: number | null; cash: number | null } {
-  const at = /(\d{2})\.(\d{2})\.(\d{4})\s+um\s+(\d{2}):(\d{2})/.exec(purpose) ?? /(\d{2})\.(\d{2})\.(\d{4})/.exec(purpose);
+  const text = purpose.replace(/\s+/g, "");
+  const at = /(\d{2})\.(\d{2})\.(\d{4})um(\d{2}):(\d{2})/.exec(text) ?? /(\d{2})\.(\d{2})\.(\d{4})/.exec(purpose);
   const cents = (raw: string) => Math.round(Number(raw.replace(/\./g, "").replace(",", ".")) * 100);
-  const back = /Zahlung\s+([\d.]+,\d{2})\s*EUR\s+Auszahlung\s+([\d.]+,\d{2})\s*EUR/i.exec(purpose);
+  const back = /Zahlung([\d.]+,\d{2})EURAuszahlung([\d.]+,\d{2})EUR/i.exec(text);
   return {
     date: at ? `${at[3]}-${at[2]}-${at[1]}` : null,
     time: at?.[4] ? `${at[4]}:${at[5]}` : null,

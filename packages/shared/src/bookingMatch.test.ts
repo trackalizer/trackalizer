@@ -8,6 +8,8 @@ describe("booking match", () => {
   it("reads the payment day, time and a cash-back from a card purpose", () => {
     expect(cardPayment(REWE)).toEqual({ date: "2026-11-07", time: "09:05", paid: null, cash: null });
     expect(cardPayment(CASHBACK)).toEqual({ date: "2026-10-24", time: "09:06", paid: 3403, cash: 6000 });
+    // Values torn by a space of the bank's line breaks
+    expect(cardPayment(CASHBACK.replace("60,00", "60,0 0").replace("09:06", "09: 06"))).toEqual({ date: "2026-10-24", time: "09:06", paid: 3403, cash: 6000 });
     expect(cardPayment("Miete November")).toEqual({ date: null, time: null, paid: null, cash: null });
   });
 

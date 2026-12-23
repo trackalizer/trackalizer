@@ -33,6 +33,24 @@ describe("matching", () => {
     expect(sepaRefs("Kartenzahlung")).toEqual({ mandate: "", creditor: "" });
   });
 
+  it("reads values and labels torn by a space of the bank's line breaks", () => {
+    const refs = { mandate: "M-42", creditor: "DE00ZZZ00000000001" };
+    expect(sepaRefs("Beitrag MREF: M-42 CRED: DE00ZZZ0000 0000001 IBAN: DE00")).toEqual(refs);
+    expect(sepaRefs("Beitrag MREF: M-4 2 CR ED: DE00ZZZ00000000001 B IC: TESTDEFF")).toEqual(refs);
+    // Text behind the last value is not part of it
+    expect(sepaRefs("MREF: M-42 CRED: DE00ZZZ00000000001 Vielen Dank")).toEqual(refs);
+    expect(sepaRefs("MREF: CRED: DE00ZZZ00000000001")).toEqual({ ...refs, mandate: "" });
+
+    const m = { ...none, mandateRef: "M-42", creditorId: "DE00ZZZ00000000001" };
+    const match = (mandate: string, creditor: string, on = m) => contractMatches(on, booking("2026-01-01", -4000, "Muster Netz", `Rechnung MREF: ${mandate} CRED: ${creditor} IBAN: DE00`));
+    expect(match("M-42", "DE00ZZZ0000 0000001")).toBe(true);
+    expect(match("M-4 2", "DE00ZZZ00000000001")).toBe(true);
+    expect(match("M-42", "DE00ZZZ0000 0000002")).toBe(false);
+    // A reference with a space of its own: whole, or its first word as saved earlier
+    expect(match("KD 77", "DE00ZZZ00000000001", { ...m, mandateRef: "KD 77" })).toBe(true);
+    expect(match("KD 77", "DE00ZZZ00000000001", { ...m, mandateRef: "KD" })).toBe(true);
+  });
+
   it("needs all set conditions, outgoing money and at least one condition", () => {
     const m = { ...none, mandateRef: "M-42", amountMax: 5000 };
     expect(contractMatches(m, booking("2026-01-01", -4000, "Muster Versicherung", debit("M-42")))).toBe(true);

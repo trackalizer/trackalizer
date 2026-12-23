@@ -254,7 +254,7 @@ under `/api/budget/contracts`, web `/finance/contracts`.
 
 - SEPA direct debits (Volksbank/Atruvia CSV, and other banks that keep the SEPA fields in the
   purpose) end in `EREF:`, `MREF:` (mandate reference) and `CRED:` (creditor id), read by
-  `sepaRefs`. A mandate usually stands for one contract (an insurer debits each contract under its
+  `sepaRefs` without spaces, as the bank's line breaks may tear a value. A mandate usually stands for one contract (an insurer debits each contract under its
   own); payment services and shops (PayPal, Amazon) reuse one mandate for every purchase.
 - PayPal debits name the merchant in the purpose ("Ihr Einkauf bei …", `payee`).
 - Card payments carry the merchant as counterparty and the issuer's IBAN, the same for every card

@@ -32,6 +32,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Finances:** a space the bank puts into the middle of a value (mandate, creditor id, time or
+  cash-back in a booking text) no longer keeps a booking from its contract or receipt. Bookings
+  already there are matched again by themselves.
 - **Contracts:** a contract that starts later and can be cancelled at any time no longer shows an end
   before its start.
 - **Users:** when an admin sets a new password with the box ticked, passkeys, the calendar address,
