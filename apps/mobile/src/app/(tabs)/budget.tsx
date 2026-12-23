@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { accountsByKind, budgetFlow, budgetPeriod, flowColors, periodQuery, shiftMonth, type BudgetBookingDto, type BudgetSpan } from "@trackalizer/shared";
+import { accountsByKind, budgetFlow, budgetPeriod, endingSoon, flowColors, periodQuery, shiftMonth, type BudgetBookingDto, type BudgetSpan } from "@trackalizer/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -8,6 +8,7 @@ import { BUDGET_QUERY, money, monthLabel, thisMonth, useCategories } from "../..
 import { dayText, nextDeadline, useContracts } from "../../components/budget/contracts.tsx";
 import { Button, Card, ErrorText, Icon, Muted, Segmented } from "../../components/ui.tsx";
 import { errorText, useI18n } from "../../i18n/index.ts";
+import { today } from "../../lib/format.ts";
 import { useSession } from "../../lib/session.tsx";
 import { usePensions } from "../../components/budget/pensions.ts";
 import { useTheme } from "../../lib/theme.ts";
@@ -41,6 +42,7 @@ export default function BudgetScreen() {
   const contractsQuery = useContracts();
   const contracts = contractsQuery.data;
   const deadline = contracts ? nextDeadline(contracts.contracts) : undefined;
+  const ending = endingSoon(contracts?.contracts ?? [], today());
   const pensionsQuery = usePensions();
   const pensions = pensionsQuery.data;
   const pensionCount = pensions?.claims.filter((x) => !x.archived).length ?? 0;
@@ -296,6 +298,12 @@ export default function BudgetScreen() {
                             {deadline ? `${dayText(locale, deadline.status.cancellation!.cancelBy)} · ${deadline.name}` : b.contracts.noDeadline}
                           </Text>
                         </View>
+                        {ending.map((x) => (
+                          <View key={x.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                            <Text style={{ color: c.text }}>{b.contracts.endingSoon}</Text>
+                            <Text style={{ color: c.text, flexShrink: 1, textAlign: "right" }} numberOfLines={1}>{`${dayText(locale, x.endDate)} · ${x.name}`}</Text>
+                          </View>
+                        ))}
                       </>
                     ) : (
                       <Muted>{b.contracts.none}</Muted>

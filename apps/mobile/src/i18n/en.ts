@@ -1130,6 +1130,7 @@ export const en: Messages = {
       missing: (date: string) => `Payment missing – was due ${date}`,
       priceChange: (from: string, to: string, date: string) => `Price changed: ${from} → ${to} (since ${date})`,
       upcomingPrice: (date: string, to: string, from: string) => `from ${date}: ${to} instead of ${from}`,
+      endingSoon: "Ending soon",
       endsOn: (date: string) => `ends on ${date}, does not renew`,
       cancelBy: (date: string, end: string) => `cancel by ${date} to end ${end}`,
       cancelAnytime: (end: string) => `can end ${end}`,

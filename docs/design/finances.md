@@ -316,7 +316,7 @@ yearly fee among many other payments of the group (a shop's subscription on its 
 card fee next to other debits of the bank). Of those debits only the longest run whose steps each
 fit the interval counts (`rhythmRun`), so a purchase of the same amount does not break the rhythm.
 Groups with a booking linked to a contract (or unlinked by hand)
-and dismissed keys (`<group>|<interval>`) are left out. A group with other amounts as well (a
+are left out; suggestions with a dismissed key (`<group>|<interval>`) come apart as `dismissed`. A group with other amounts as well (a
 subscription among purchases at the same merchant), and every group without a mandate (a
 counterparty or merchant text alone would also catch older payments outside the 24 months), gets an
 amount range of −20 %/+20 %. The
@@ -355,13 +355,17 @@ dismisses the key.
   any day – "now", ending after the notice, not before the start or the minimum term. `soon` within 60 days of a
   real deadline. None when the contract ends by then anyway (`endDate` in the future = cancelled or
   fixed term): the card then shows the end instead, and no next payment from that day on.
+- **Ending soon** (`endingSoon`): running contracts whose end is within 60 days – a card in the overview
+  under the accounts (`/finance/contracts?contract=<id>` scrolls to the contract), in the app lines in
+  the finance tab's contracts card.
 
 ### UI and MCP
 
 - Tab "Contracts": tiles fixed costs per month and year, running contracts, next cancellation
   deadline; the fixed cost tiles open a breakdown dialog (`Donut` by the page's grouping, list with the contracts,
   month/year, share of the average monthly income of the last four whole quarters, via
-  `/budget/period`); suggestions with "take over" (opens the form filled in) and "hide"; contracts grouped
+  `/budget/period`); suggestions with "take over" (opens the form filled in) and "hide" (hidden ones folded below, "show again" =
+  `POST …/restore`); contracts grouped
   by kind or by top category (switch "By kind / By category", kept in `localStorage`; contracts
   without a category last) with amount, interval, last/next payment, warnings (missing, price change with "take
   over", planned price, cancellation deadline, amber within 60 days), bookings and price history

@@ -9,6 +9,7 @@ import {
   moneyInputValue,
   budgetFlow,
   budgetPeriod,
+  endingSoon,
   FLOW_COLORS,
   FLOW_PALETTE,
   flowColors,
@@ -717,6 +718,7 @@ export function BudgetPage() {
               </Link>
             )}
           </section>
+          <EndingContracts />
         </div>
       </div>
       <section className="card space-y-3">
@@ -752,6 +754,33 @@ export function BudgetPage() {
         {data.transfers > 0 && <p className="text-xs text-stone-500">{b.transfers(data.transfers)}</p>}
       </section>
     </Frame>
+  );
+}
+
+/** Contracts that end within the next 60 days, whatever period is chosen; nothing without any. */
+function EndingContracts() {
+  const { t, locale } = useI18n();
+  const k = t.budget.contracts;
+  const { data } = useQuery({ queryKey: [...BUDGET, "contracts"], queryFn: api.contracts });
+  const ending = endingSoon(data?.contracts ?? [], today());
+  if (!ending.length) return null;
+  return (
+    <section className="card space-y-2">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <Icon name="event_busy" className="size-5 text-stone-500" />
+        {k.endingSoon}
+      </h2>
+      <ul className="space-y-1 text-sm">
+        {ending.map((c) => (
+          <li key={c.id}>
+            <Link to="/finance/contracts" search={{ contract: c.id } as never} className="flex gap-2 hover:underline">
+              <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              <span className="tabular-nums text-stone-500">{dateText(locale, c.endDate)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, priceSource, replacedByDebit, settledPrices, upcomingPrice, widenRange, detectContracts, priceSteps, rhythm, rhythmRun, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
+import { cancellation, contractGroup, contractInputSchema, contractMatches, contractStatus, matchBooking, priceOn, priceSource, replacedByDebit, settledPrices, upcomingPrice, widenRange, detectContracts, endingSoon, priceSteps, rhythm, rhythmRun, sepaRefs, suggestionFromBooking, type ContractBooking, type ContractMatch } from "./contracts.ts";
 import { addMonths } from "./vehicles.ts";
 
 const none: ContractMatch = { mandateRef: "", creditorId: "", counterpartyIban: "", counterpartyText: "", purposeText: "", amountMin: null, amountMax: null };
@@ -96,24 +96,23 @@ describe("detection", () => {
       // Ended a year ago
       ...["2025-01-01", "2025-02-01", "2025-03-01"].map((d) => booking(d, -500, "Alter Dienst")),
     ];
-    const found = detectContracts(rows, today, new Set());
+    const found = detectContracts(rows, today);
     expect(found.map((s) => [s.provider, s.interval, s.amount, s.count])).toEqual([
       ["Muster Telefon GmbH", 1, 1999, 6],
       ["Muster Haftpflicht", 12, 12500, 2],
     ]);
     expect(found[0]).toMatchObject({ mandateRef: "TEL-1", categoryId: "phone", accountId: "acc", first: "2026-01-02", last: "2026-06-02", yearly: 23988, amountMin: null });
-    expect(detectContracts(rows, today, new Set([found[0]!.key])).map((s) => s.provider)).toEqual(["Muster Haftpflicht"]);
     const linked = rows.map((b) => (b.counterparty === "Muster Haftpflicht" ? { ...b, contractId: "c1" } : b));
-    expect(detectContracts(linked, today, new Set()).map((s) => s.provider)).toEqual(["Muster Telefon GmbH"]);
+    expect(detectContracts(linked, today).map((s) => s.provider)).toEqual(["Muster Telefon GmbH"]);
   });
 
   it("keeps the debits of one mandate together when the premium rises by more than 20 %", () => {
     const rows = [booking("2025-05-02", -48000, "Muster Tierversicherung", debit("TIER-1")), booking("2026-05-04", -72500, "Muster Tierversicherung", debit("TIER-1"))];
-    const [s] = detectContracts(rows, "2026-12-18", new Set());
+    const [s] = detectContracts(rows, "2026-12-18");
     expect(s).toMatchObject({ provider: "Muster Tierversicherung", interval: 12, amount: 72500, count: 2, mandateRef: "TIER-1", amountMin: null, amountMax: null });
     // Without a mandate the 20 % band still decides
     const plain = rows.map((b) => ({ ...b, purpose: "Beitrag" }));
-    expect(detectContracts(plain, "2026-12-18", new Set())).toEqual([]);
+    expect(detectContracts(plain, "2026-12-18")).toEqual([]);
   });
 
   it("finds a yearly fee among many other debits of the same mandate by its exact amount", () => {
@@ -126,9 +125,8 @@ describe("detection", () => {
       ...["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"].map((d, i) => shop(d, -(500 + i * 333))),
       ...["2026-02-11", "2026-05-20", "2026-08-02"].map((d, i) => shop(d, -(4100 + i * 450))),
     ];
-    const found = detectContracts(rows, "2026-12-18", new Set());
+    const found = detectContracts(rows, "2026-12-18");
     expect(found.map((s) => [s.provider, s.interval, s.amount, s.count, s.amountMin, s.amountMax, s.last])).toEqual([["Muster Versand", 12, 4990, 2, 4990, 4990, "2026-03-11"]]);
-    expect(detectContracts(rows, "2026-12-18", new Set([found[0]!.key]))).toEqual([]);
   });
 
   it("keeps the yearly run of dates among extra ones", () => {
@@ -139,7 +137,7 @@ describe("detection", () => {
 
   it("groups a bank's own fee without counterparty by the start of its purpose", () => {
     const rows = ["2026-08-31", "2026-09-30", "2026-10-30", "2026-11-30"].map((d, i) => booking(d, -(900 + i * 40), "", `Abschluss per ${d.split("-").reverse().join(".")}`));
-    const [s] = detectContracts(rows, "2026-12-18", new Set());
+    const [s] = detectContracts(rows, "2026-12-18");
     expect(s).toMatchObject({ provider: "Abschluss per", interval: 1, amount: 1020, count: 4, purposeText: "abschluss per", counterpartyText: "", amountMin: 720, amountMax: 1224 });
     expect(contractMatches(s!, rows[0]!)).toBe(true);
     // Without words to go by, no group
@@ -149,13 +147,13 @@ describe("detection", () => {
   it("leaves out orders that are partly a transfer between own accounts", () => {
     const part = (id: string, amount: number, transfer: boolean) => ({ id, amount, note: "", transfer, categoryId: null, contractId: null });
     const rows = ["2026-09-05", "2026-10-05", "2026-11-05", "2026-12-05"].map((d, i) => booking(d, -10150, "Muster Bank", "Sparplan", { parts: [part(`t${i}`, -10000, true), part(`f${i}`, -150, false)] }));
-    expect(detectContracts(rows, "2026-12-18", new Set())).toEqual([]);
+    expect(detectContracts(rows, "2026-12-18")).toEqual([]);
   });
 
   it("separates a subscription from other purchases at the same merchant by its amount", () => {
     const pp = (d: string, amount: number) => booking(d, amount, "PayPal Europe", `1/. Muster Apps, Ihr Einkauf bei Muster Apps EREF: 1 MREF: PP1`);
     const rows = [pp("2026-03-24", -799), pp("2026-04-24", -799), pp("2026-04-28", -299), pp("2026-05-24", -799), pp("2026-06-01", -4999)];
-    const [s] = detectContracts(rows, "2026-06-05", new Set());
+    const [s] = detectContracts(rows, "2026-06-05");
     expect(s).toMatchObject({ provider: "Muster Apps", amount: 799, count: 3, amountMin: 639, amountMax: 959 });
   });
 });
@@ -266,6 +264,14 @@ describe("matchBooking", () => {
   });
   it("links the whole booking when no part matches (no purpose text)", () => {
     expect(matchBooking([{ id: "all", ...sammel({}) }], b)).toEqual({ contractId: "all", parts: new Map([["p1", null], ["p2", null]]) });
+  });
+});
+
+describe("ending soon", () => {
+  it("lists the running contracts that end within 60 days, the earliest first", () => {
+    const c = (name: string, endDate: string | null, archived = false) => ({ name, endDate, archived });
+    const list = [c("open", null), c("late", "2026-08-04"), c("edge", "2026-08-03"), c("next", "2026-06-05"), c("today", "2026-06-04"), c("archived", "2026-06-10", true)];
+    expect(endingSoon(list, "2026-06-04").map((x) => x.name)).toEqual(["next", "edge"]);
   });
 });
 

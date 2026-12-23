@@ -139,6 +139,8 @@ jumps to any period):
   up a path, a click opens the period's bookings, for "Invested" the transfers behind it.
 - **Categories:** expenses or income, in € or %, with a ring.
 - **Accounts:** grouped by kind with balances, total and, where there are any, assets and net worth.
+- **Ending soon:** contracts whose end is within the next 60 days; a click jumps to the contract.
+  Without any, the card is not shown.
 - **Monthly history:** income and expenses of the last 12 or 24 months as bars.
 
 <Shot name="finance-flow" alt="A month's money flow from income through the budget into the categories" />
@@ -210,7 +212,8 @@ category, e.g. everything under "Housing"); the switch above the list remembers 
   the same amount to the cent among many other payments to the same payee (such as a subscription
   at an online shop) becomes a suggestion of its own with exactly that amount.
   **Show bookings** lists the bookings a suggestion comes from. **Take over** opens the contract
-  already filled in, **Hide** hides the suggestion for good. Taking it over reads the price history
+  already filled in, **Hide** hides the suggestion; under **Hidden**,
+  **Show again** brings it back. Taking it over reads the price history
   from the bookings, earlier raises included.
 - **Add contract** also works by hand, e.g. for a contract without a debit. Without conditions
   under "Linking bookings" it gets no bookings.

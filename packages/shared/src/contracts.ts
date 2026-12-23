@@ -17,7 +17,7 @@ export type ContractInterval = (typeof CONTRACT_INTERVALS)[number];
 export const NOTICE_TO = ["term", "month", "any"] as const;
 export type NoticeTo = (typeof NOTICE_TO)[number];
 
-/** Days before a cancellation deadline from which it is shown as coming up. */
+/** Days before a cancellation deadline or a contract's end from which it is shown as coming up. */
 export const CANCEL_SOON_DAYS = 60;
 
 /** Contract dates: valid days in a plausible range (a typed "0227" for "2027" is refused). */
@@ -188,6 +188,8 @@ export interface ContractSuggestionDto extends ContractMatch {
 export interface ContractsDto {
   contracts: ContractDto[];
   suggestions: ContractSuggestionDto[];
+  /** Suggestions the user hid that would show otherwise; those taken over are linked and not here. */
+  dismissed: ContractSuggestionDto[];
   totals: { monthly: number; yearly: number; count: number };
 }
 
@@ -398,10 +400,10 @@ const mostCommon = <T>(values: T[]): T | null => {
  * of the latest ones (within 20 %), or with exactly an amount that comes more than once, when
  * their dates follow an interval and the latest is not
  * overdue by more than half an interval; a SEPA mandate group also with all its debits, whatever
- * their amounts (a premium that rises faster than 20 %). Groups with a booking already linked to a contract and
- * dismissed keys are left out. Largest yearly sum first.
+ * their amounts (a premium that rises faster than 20 %). Groups with a booking already linked to a contract
+ * are left out. Largest yearly sum first.
  */
-export function detectContracts(bookings: ContractBooking[], today: string, dismissed: Set<string>): ContractSuggestionDto[] {
+export function detectContracts(bookings: ContractBooking[], today: string): ContractSuggestionDto[] {
   type Unit = ContractBooking & { splitId?: string };
   const groups = new Map<string, { provider: string; name: string; match: ContractMatch; rows: Unit[] }>();
   const add = (key: string, provider: string, name: string, match: ContractMatch, u: Unit) => {
@@ -444,7 +446,7 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
     if (g.rows.some((b) => b.contractId)) continue;
     const rows = [...g.rows].sort((a, b) => (a.date < b.date ? 1 : -1));
     const anchors = [...new Set(rows.slice(0, 5).map((b) => b.amount))];
-    // A subset of the group as a suggestion: undefined without a rhythm, null when dismissed or
+    // A subset of the group as a suggestion: undefined without a rhythm, null when
     // overdue (the group's contract has ended), else the suggestion
     const suggest = (subset: Unit[], key: string, exact?: number): ContractSuggestionDto | null | undefined => {
       let asc = subset.map((b) => b.date).reverse();
@@ -460,7 +462,6 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
         }
       }
       if (!interval) return undefined;
-      if (dismissed.has(`${key}|${interval}`)) return null;
       const last = subset[0]!;
       if (dayNumber(today) - dayNumber(last.date) > INTERVAL_GAPS[interval][1] * 1.5) return null;
       const amount = -last.amount;
@@ -708,6 +709,13 @@ export function priceSteps(bookings: { date: string; amount: number }[], interva
   const latest = runs.at(-1);
   if (current !== undefined && latest?.amount === current && steps.at(-1)?.amount !== current) steps.push({ fromDate: latest.fromDate, amount: current });
   return steps;
+}
+
+/** Running contracts whose end date is within the next 60 days (`CANCEL_SOON_DAYS`), the earliest first. */
+export function endingSoon<C extends Pick<ContractDto, "archived" | "endDate">>(contracts: C[], today: string): (C & { endDate: string })[] {
+  return contracts
+    .filter((c): c is C & { endDate: string } => !c.archived && !!c.endDate && c.endDate > today && dayNumber(c.endDate) - dayNumber(today) <= CANCEL_SOON_DAYS)
+    .sort((a, b) => a.endDate.localeCompare(b.endDate));
 }
 
 /** Sums over running contracts (not archived, not ended). */

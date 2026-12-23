@@ -2,7 +2,7 @@ import { budgetAccount, budgetBooking, contract, contractPrice, budgetSplit } fr
 import { contractDismissSchema, contractInputSchema, contractLinkSchema, contractPriceInputSchema, priceOn, replacedByDebit, widenRange } from "@trackalizer/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
-import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices, linkedBookings } from "../contracts.ts";
+import { contractDtos, contractsOverview, dismissSuggestion, matchContracts, ownContract, rebuildPrices, restoreSuggestion, linkedBookings } from "../contracts.ts";
 import { requireUser } from "../middleware.ts";
 import type { AppEnv } from "../types.ts";
 import { zodValidator } from "../validation.ts";
@@ -141,6 +141,11 @@ export const contractRoutes = new Hono<AppEnv>()
   })
   .post("/dismiss", zodValidator("json", contractDismissSchema), (c) => {
     dismissSuggestion(c.get("db"), c.get("user")!.id, c.req.valid("json").key);
+    return c.body(null, 204);
+  })
+  // Shows a hidden suggestion again
+  .post("/restore", zodValidator("json", contractDismissSchema), (c) => {
+    restoreSuggestion(c.get("db"), c.get("user")!.id, c.req.valid("json").key);
     return c.body(null, 204);
   })
   .put("/bookings/:bookingId", zodValidator("json", contractLinkSchema), (c) => {

@@ -106,7 +106,7 @@ export function BudgetContractsPage() {
   };
   // "New contract from this booking" (booking dialog): opens the form filled from that booking
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { fromBooking?: string; month?: string; account?: string };
+  const search = useSearch({ strict: false }) as { fromBooking?: string; month?: string; account?: string; contract?: string };
   useEffect(() => {
     const { fromBooking, month, account } = search;
     if (!fromBooking || !month) return;
@@ -122,6 +122,12 @@ export function BudgetContractsPage() {
       setEditing(draft);
     });
   }, [search.fromBooking]);
+  // Opened for one contract (overview, "ending soon"): scroll to its card once the list is there
+  useEffect(() => {
+    if (!search.contract || !data) return;
+    document.getElementById(`contract-${search.contract}`)?.scrollIntoView({ block: "start" });
+    void navigate({ to: "/finance/contracts", search: {} as never, replace: true, resetScroll: false });
+  }, [search.contract, !data]);
   const [showEnded, setShowEnded] = useState(false);
   const [groupBy, setGroupByState] = useState<GroupBy>(savedGroupBy);
   const setGroupBy = (by: GroupBy) => {
@@ -135,6 +141,7 @@ export function BudgetContractsPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: BUDGET });
   const remove = useMutation({ mutationFn: api.deleteContract, onSuccess: refresh });
   const dismiss = useMutation({ mutationFn: api.dismissContractSuggestion, onSuccess: refresh });
+  const restore = useMutation({ mutationFn: api.restoreContractSuggestion, onSuccess: refresh });
   const confirmPrice = useMutation({ mutationFn: (x: { id: string; date: string; amount: number }) => api.confirmContractPrice(x.id, { date: x.date, amount: x.amount, fromBooking: true }), onSuccess: refresh });
   // What the last "read the price history" click found, shown under its button
   const [rebuilt, setRebuilt] = useState<{ id: string; text: string } | null>(null);
@@ -293,7 +300,7 @@ export function BudgetContractsPage() {
           })}
         </div>
       )}
-      {data && data.suggestions.length > 0 && (
+      {data && (data.suggestions.length > 0 || data.dismissed.length > 0) && (
         <section className="card space-y-2">
           <h2 className="font-semibold">{k.suggestions}</h2>
           <p className="text-sm text-stone-500">{k.suggestionsHint}</p>
@@ -326,6 +333,26 @@ export function BudgetContractsPage() {
               </li>
             ))}
           </ul>
+          {data.dismissed.length > 0 && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-stone-500">{k.dismissed(data.dismissed.length)}</summary>
+              <ul className="mt-1 divide-y divide-stone-100 dark:divide-stone-800">
+                {data.dismissed.map((s) => (
+                  <li key={s.key} className="flex items-center gap-3 py-1.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate">{s.name}</p>
+                      <p className="truncate text-xs text-stone-500">
+                        <span className="tabular-nums">{money(locale, s.amount)}</span> {k.intervals[s.interval]} · {k.suggestionLine(s.count, dateText(locale, s.first))}
+                      </p>
+                    </div>
+                    <button className="btn-secondary shrink-0" disabled={restore.isPending} onClick={() => restore.mutate(s.key)}>
+                      {k.restore}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
       <div className="flex flex-wrap items-center gap-2">

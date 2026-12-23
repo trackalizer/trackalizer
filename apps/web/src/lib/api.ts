@@ -606,6 +606,7 @@ export const api = {
   confirmContractPrice: (id: string, input: { date: string; amount: number; fromBooking?: boolean }) => request<ContractDto>(`/budget/contracts/${id}/price`, { method: "POST", body: JSON.stringify(input) }),
   rebuildContractPrices: (id: string) => request<ContractDto>(`/budget/contracts/${id}/prices/rebuild`, { method: "POST" }),
   deleteContractPrice: (id: string, priceId: string) => request<ContractDto>(`/budget/contracts/${id}/prices/${priceId}`, { method: "DELETE" }),
+  restoreContractSuggestion: (key: string) => request<void>("/budget/contracts/restore", { method: "POST", body: JSON.stringify({ key }) }),
   dismissContractSuggestion: (key: string) => request<void>("/budget/contracts/dismiss", { method: "POST", body: JSON.stringify({ key }) }),
   linkBookingContract: (bookingId: string, input: { contractId: string | null; auto?: boolean }) =>
     request<{ contractId: string | null; contractSource: string | null }>(`/budget/contracts/bookings/${bookingId}`, { method: "PUT", body: JSON.stringify(input) }),

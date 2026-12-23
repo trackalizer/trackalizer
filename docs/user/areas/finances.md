@@ -144,6 +144,8 @@ ein Klick auf den Namen springt zu einem beliebigen Zeitraum):
   dahinter.
 - **Kategorien:** Ausgaben oder Einnahmen, in € oder %, mit einem Ring.
 - **Konten:** nach Art gruppiert mit Salden, Summe und, wenn vorhanden, Vermögen und Nettovermögen.
+- **Endet demnächst:** Verträge, deren Vertragsende in den nächsten 60 Tagen liegt; ein Klick springt
+  zum Vertrag. Ohne solche Verträge fehlt die Karte.
 - **Monatsverlauf:** Einnahmen und Ausgaben der letzten 12 oder 24 Monate als Balken.
 
 <Shot name="finance-flow" alt="Geldfluss eines Monats vom Einkommen über das Budget in die Kategorien" />
@@ -219,8 +221,8 @@ merkt sich deine Wahl.
   zwischen vielen anderen Zahlungen an denselben Empfänger auf den Cent gleich wiederkommt (etwa
   ein Abo beim Versandhändler), schlägt es als eigenen Vertrag mit genau diesem Betrag vor.
   **Buchungen anzeigen** zeigt in einem Fenster, aus welchen Buchungen ein Vorschlag stammt.
-  **Übernehmen** öffnet den Vertrag schon ausgefüllt, **Ausblenden** blendet den Vorschlag dauerhaft
-  aus. Beim Übernehmen liest Trackalizer den Preisverlauf aus den Buchungen, frühere Erhöhungen
+  **Übernehmen** öffnet den Vertrag schon ausgefüllt, **Ausblenden** blendet den Vorschlag aus;
+  unter **Ausgeblendet** holst du ihn mit **Einblenden** zurück. Beim Übernehmen liest Trackalizer den Preisverlauf aus den Buchungen, frühere Erhöhungen
   eingeschlossen.
 - **Vertrag anlegen** geht auch von Hand, etwa für einen Vertrag ohne Abbuchung. Ohne Bedingungen
   unter „Zuordnung der Buchungen“ bekommt er keine Buchungen.

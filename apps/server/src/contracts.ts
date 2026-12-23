@@ -178,7 +178,7 @@ export function linkedBookings(db: Db, contractIds: string[]) {
     .map(({ createdAt: _, ...b }) => b);
 }
 
-/** Contracts, suggestions from the bookings not linked yet, and the monthly/yearly totals. */
+/** Contracts, suggestions from the bookings not linked yet (hidden ones apart), and the monthly/yearly totals. */
 export function contractsOverview(db: Db, me: string, today: string): ContractsDto {
   applyDuePrices(db, me, today);
   matchContracts(db, me);
@@ -199,12 +199,11 @@ export function contractsOverview(db: Db, me: string, today: string): ContractsD
       .map((d) => d.key),
   );
   // A booking unlinked by hand belongs to no suggestion either
-  const suggestions = detectContracts(
+  const found = detectContracts(
     bookings.map((b) => (b.contractSource === "manual" && !b.contractId ? { ...b, contractId: "none" } : b)),
     today,
-    dismissed,
   );
-  return { contracts, suggestions, totals: contractTotals(contracts, today) };
+  return { contracts, suggestions: found.filter((s) => !dismissed.has(s.key)), dismissed: found.filter((s) => dismissed.has(s.key)), totals: contractTotals(contracts, today) };
 }
 
 /**
@@ -261,6 +260,12 @@ export function applyDuePrices(db: Db, me: string, today: string) {
 
 export function dismissSuggestion(db: Db, me: string, key: string) {
   db.insert(contractDismissed).values({ userId: me, key }).onConflictDoNothing().run();
+}
+
+export function restoreSuggestion(db: Db, me: string, key: string) {
+  db.delete(contractDismissed)
+    .where(and(eq(contractDismissed.userId, me), eq(contractDismissed.key, key)))
+    .run();
 }
 
 /**

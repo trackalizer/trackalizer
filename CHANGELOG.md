@@ -23,6 +23,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Depots:** a depot can be marked as a retirement depot (Altersvorsorgedepot, from 2027). It is untaxed while
   saving: left out of the saver's allowance, exemption orders, interest and advance lump sum, and no German tax
   comes off its expected dividends. State allowances are not recognised yet.
+- **Contracts:** the finance overview lists contracts that end within the next 60 days ("Ending soon"); the app
+  shows them in the contracts card of the finance tab.
+- **Contracts:** hidden suggestions are listed under the suggestions and can be shown again.
 
 ### Changed
 

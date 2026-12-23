@@ -68,6 +68,7 @@ describe("contracts", () => {
     await book("2026-06-02", -2299, "Muster Telefon", debit("TEL-1"));
     let list = await json<ContractsDto>(send("GET", "/api/budget/contracts"));
     expect(list.suggestions).toEqual([]);
+    expect(list.dismissed).toEqual([]); // taken over, not hidden
     expect(list.totals).toEqual({ monthly: 1999, yearly: 23988, count: 1 });
     // Two debits at the new price: shown, but the amount waits for confirmation
     expect(list.contracts[0]!.status.priceChange).toEqual({ date: "2026-06-02", from: 1999, to: 2299 });
@@ -100,7 +101,15 @@ describe("contracts", () => {
     // Without a mandate the counterparty alone is too weak: an amount range keeps other payments out
     expect(s).toMatchObject({ counterpartyText: "streamco", amountMin: 799, amountMax: 1199 });
     expect((await send("POST", "/api/budget/contracts/dismiss", { key: s!.key })).status).toBe(204);
-    expect((await json<ContractsDto>(send("GET", "/api/budget/contracts"))).suggestions).toEqual([]);
+    const hidden = await json<ContractsDto>(send("GET", "/api/budget/contracts"));
+    expect(hidden.suggestions).toEqual([]);
+    expect(hidden.dismissed.map((x) => x.key)).toEqual([s!.key]);
+    // Another account restores nothing here
+    await other("POST", "/api/budget/contracts/restore", { key: s!.key });
+    expect((await json<ContractsDto>(send("GET", "/api/budget/contracts"))).dismissed).toHaveLength(1);
+    expect((await send("POST", "/api/budget/contracts/restore", { key: s!.key })).status).toBe(204);
+    const back = await json<ContractsDto>(send("GET", "/api/budget/contracts"));
+    expect([back.suggestions.map((x) => x.key), back.dismissed]).toEqual([[s!.key], []]);
 
     const manual = await json<ContractDto>(send("POST", "/api/budget/contracts", { name: "Verein", kind: "membership", amount: 6000, interval: 12, startDate: "2025-09-01" }));
     expect(manual).toMatchObject({ bookingCount: 0, status: { yearly: 6000, monthly: 500, nextDue: "2026-09-01", missing: false } });
