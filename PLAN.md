@@ -24,8 +24,6 @@ one person. What each area does: the files in `docs/design`; history: git.
 
 - Receipts and fuel stops linked to bookings (3c): tested locally, live since the last deploy.
 - Inventory (2f): tested locally (server tests); web and app not yet on the live system or the phone.
-- Contracts: tested locally (unit and server tests, demo data in the browser); not yet with the
-  real bookings on the live system.
 - CSV presets that were only checked against sample files: need real exports.
 - OAuth for MCP: tested locally (consent, code, tokens, refresh); not yet with the real claude.ai
   or ChatGPT connector (needs MCP reachability "Internet").
