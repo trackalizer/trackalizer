@@ -17,6 +17,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Finances:** bookings and balance can be fetched at the push of a button from a service of your own
   (Profile → Connections → Booking source). The bank PIN is entered for every fetch and never stored,
   nothing is added twice next to CSV imports, and the balance is compared with the bank's.
+- **Depots:** securities orders fetched that way lack price and shares. They wait in the depot overview, count
+  in the net worth with the amount booked, and are completed from DKB's purchase statements in Paperless or from
+  the current account's CSV export.
 
 ### Changed
 

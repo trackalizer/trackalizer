@@ -43,6 +43,7 @@ import type {
   BankStatementReadDto,
   BankStatementImportInput,
   BankStatementImportDto,
+  PendingOrdersSyncDto,
   PortfolioStatementSyncDto,
   PortfolioTaxesDto,
   TaxYearInput,
@@ -403,6 +404,7 @@ export const api = {
   readBankStatement: (accountId: string, documentId: number) => request<BankStatementReadDto>(`/paperless/bank-statements/${accountId}/${documentId}/read`, { method: "POST" }),
   importBankStatement: (accountId: string, input: BankStatementImportInput) =>
     request<BankStatementImportDto>(`/paperless/bank-statements/${accountId}/import`, { method: "POST", body: JSON.stringify(input) }),
+  syncPendingOrders: () => request<PendingOrdersSyncDto>("/paperless/orders/sync", { method: "POST" }),
   syncPortfolioStatements: () => request<PortfolioStatementSyncDto>("/paperless/statements/sync", { method: "POST" }),
   securityDataSettings: () => request<SecurityDataSettings>("/budget/portfolios/price-fetch/settings"),
   saveSecurityDataSettings: (input: SecurityDataSettings) => request<SecurityDataSettings>("/budget/portfolios/price-fetch/settings", { method: "PUT", body: JSON.stringify(input) }),

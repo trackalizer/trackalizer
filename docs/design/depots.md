@@ -197,6 +197,15 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   "WERTPAPIERZAHLUNG FÜR KENN-NR. <WKN> …"): the ISIN is found by its check digit and each WKN
   takes the ISIN most of its bookings name; one-off orders without shares get them from the
   nearest priced order of the security (estimate, fee unknown).
+- **Orders waiting for their statement** (`apps/server/src/depotOrders.ts`): bookings from a booking source
+  (`finances.md`) end after 140 characters, before price and shares. Such an order (`orderPending`; only bookings of
+  a source import, a text ending right at the limit counts as cut off) is no transaction: `PortfolioDto.pending` lists it,
+  the net worth counts the amount booked, value, shares and return leave it out. It is completed by putting
+  "Preis … EUR Stück …" at the end of the booking's purpose, as in the bank's CSV, so fee split and depot follow
+  from the existing code. Sources, matched by order number and amount: DKB's purchase statements in Paperless
+  ("Wertpapier Abrechnung Kauf", `parseDkbPurchase`, refused when shares × price is not the value) – after each fetch,
+  daily, and `POST /api/paperless/orders/sync` – and the giro account's CSV import. Sales have no statement parser yet:
+  they wait for the CSV.
 - **Security prices from exchanges** (built, `apps/server/src/prices.ts`): on weekday evenings
   after 23:15 Berlin time (L&S trades until 23:00; a missed evening is caught up after a restart;
   a run on demand, `POST /api/budget/portfolios/price-fetch`, at most once in 5 minutes per instance,

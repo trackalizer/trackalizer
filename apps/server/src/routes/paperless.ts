@@ -4,6 +4,7 @@ import { importBankStatement, listBankStatements, readBankStatement, StatementEr
 import { aiErrorStatus } from "./ai.ts";
 import { Hono } from "hono";
 import { requireUser } from "../middleware.ts";
+import type { DepotOrderService } from "../depotOrders.ts";
 import { syncStatements } from "../portfolios.ts";
 import { PaperlessError, type PaperlessErrorCode, type PaperlessService } from "../paperless.ts";
 import type { AppEnv } from "../types.ts";
@@ -32,7 +33,7 @@ async function answer<T>(run: () => Promise<T>): Promise<[T | { error: string },
 }
 
 /** The user's Paperless-ngx: settings (token write-only), connection test, documents (read only). */
-export function paperlessRoutes(paperless: PaperlessService, ai: AiService) {
+export function paperlessRoutes(paperless: PaperlessService, ai: AiService, orders: DepotOrderService) {
   return new Hono<AppEnv>()
     .use(requireUser)
     .get("/settings", (c) => c.json(paperless.settings(c.get("user")!.id)))
@@ -51,6 +52,11 @@ export function paperlessRoutes(paperless: PaperlessService, ai: AiService) {
     // DKB income statements → the depots' statements (taxes withheld, advance lump sums, allowance left)
     .post("/statements/sync", async (c) => {
       const [body, status] = await answer(() => syncStatements(c.get("db"), paperless, c.get("user")!.id));
+      return c.json(body, status);
+    })
+    // Purchase statements → price and shares of orders fetched without them
+    .post("/orders/sync", async (c) => {
+      const [body, status] = await answer(() => orders.sync(c.get("user")!.id));
       return c.json(body, status);
     })
     // Bank statements of an account: list (by its account number), read one (AI), import what was read

@@ -15,6 +15,7 @@ import { OpenFoodFacts } from "./openfoodfacts.ts";
 import { OffReportService } from "./offReports.ts";
 import { OffWriter } from "./offWriter.ts";
 import { offRoutes } from "./routes/off.ts";
+import { DepotOrderService } from "./depotOrders.ts";
 import { PaperlessService } from "./paperless.ts";
 import { BookingSourceService } from "./bookingSource.ts";
 import { PolarService } from "./polar.ts";
@@ -157,7 +158,8 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
   const ai = new AiService(db, secrets, deps.anthropic);
   const polar = new PolarService(db, secrets, env.PUBLIC_URL, deps.polarFetch);
   const paperless = new PaperlessService(db, secrets, deps.paperlessFetch);
-  const bookingSource = new BookingSourceService(db, secrets, deps.bookingSourceFetch);
+  const depotOrders = new DepotOrderService(db, paperless);
+  const bookingSource = new BookingSourceService(db, secrets, deps.bookingSourceFetch, (me) => depotOrders.syncQuietly(me));
   // Snapshots are written next to the database (a local disk with room for it) before they are
   // copied to the backup directory, which may be a network share
   const backups = new BackupService(db, env.BACKUP_PATH, {
@@ -210,7 +212,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     .route("/polar", polarRoutes(polar))
     .route("/exercises", exerciseRoutes)
     .route("/ai", aiRoutes(ai))
-    .route("/paperless", paperlessRoutes(paperless, ai))
+    .route("/paperless", paperlessRoutes(paperless, ai, depotOrders))
     .route("/booking-source", bookingSourceRoutes(bookingSource))
     .route("/profile", profileRoutes)
     .route("/backups", backupRoutes(backups))
@@ -279,7 +281,7 @@ export function createApp(db: Db, env: Env, deps: AppDeps = {}) {
     app.get("*", (c) => (c.req.path.startsWith("/api/") ? c.notFound() : c.html(indexHtml)));
   }
 
-  return { app, api, auth, setupCode, backups, ai, polar, calendars, prices, offReports };
+  return { app, api, auth, setupCode, backups, ai, polar, calendars, prices, offReports, depotOrders };
 }
 
 export type ApiType = ReturnType<typeof createApp>["api"];

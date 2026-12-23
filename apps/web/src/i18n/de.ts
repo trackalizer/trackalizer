@@ -1457,6 +1457,14 @@ export const de = {
       bookingManual: "Von Hand zugeordnet",
     },
     portfolios: {
+      pending: {
+        title: (n: number) => (n === 1 ? "1 Order vorgemerkt" : `${n} Orders vorgemerkt`),
+        help: "Der Abruf bei der Bank liefert bei Wertpapierorders weder Kurs noch Stückzahl. Bis die Abrechnung da ist, zählt der gebuchte Betrag nur im Vermögen, nicht in Depotwert, Stückzahl und Rendite. Trackalizer sucht die Kaufabrechnungen der DKB nach jedem Abruf und einmal am Tag in Paperless. Auch ein CSV-Import des Girokontos ergänzt sie.",
+        sync: "In Paperless suchen",
+        completed: (n: number) => (n === 1 ? "1 Order mit ihrer Abrechnung ergänzt." : `${n} Orders mit ihren Abrechnungen ergänzt.`),
+        nothing: "Noch keine passende Abrechnung in Paperless gefunden.",
+        noPaperless: "Verbinde Paperless unter Profil → Anbindungen oder importiere den CSV-Export des Girokontos, um sie zu ergänzen.",
+      },
       hint: "Depots mit ihren Beständen, aus dem Export des Brokers berechnet. Das Geld liegt auf dem verknüpften Verrechnungskonto.",
       add: "Depot anlegen",
       edit: "Depot bearbeiten",

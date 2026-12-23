@@ -1455,6 +1455,14 @@ export const en: Messages = {
       bookingManual: "Linked by hand",
     },
     portfolios: {
+      pending: {
+        title: (n: number) => (n === 1 ? "1 order waiting for its statement" : `${n} orders waiting for their statements`),
+        help: "Fetched from the bank, a securities order has neither price nor shares. Until its statement is there, the amount booked counts in your net worth only, not in the depot's value, shares and return. Trackalizer looks for DKB's purchase statements in Paperless after every fetch and once a day. Importing the current account's CSV completes them, too.",
+        sync: "Look in Paperless",
+        completed: (n: number) => (n === 1 ? "1 order completed from its statement." : `${n} orders completed from their statements.`),
+        nothing: "No matching statement in Paperless yet.",
+        noPaperless: "Connect Paperless under Profile → Connections or import the current account's CSV export to complete them.",
+      },
       hint: "Portfolios with their holdings, computed from the broker's export. The money is on the linked settlement account.",
       add: "Add portfolio",
       edit: "Edit portfolio",

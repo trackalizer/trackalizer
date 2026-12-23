@@ -262,6 +262,26 @@ export interface PortfolioDto {
   transactions: number;
   lastDate: string | null;
   imports: PortfolioImportDto[];
+  /** Orders fetched from the bank whose shares are not known yet; in none of the figures above. */
+  pending: PendingOrderDto[];
+}
+
+/** A securities order on the giro account that waits for its statement (the fetched text is cut off). */
+export interface PendingOrderDto {
+  bookingId: string;
+  /** Day it was booked on the giro account. */
+  date: string;
+  type: "buy" | "sell";
+  isin: string;
+  name: string;
+  /** Cents as booked, fee included (negative: a purchase). */
+  amount: number;
+}
+
+/** Orders completed from their statements in Paperless, and how many still wait. */
+export interface PendingOrdersSyncDto {
+  completed: number;
+  pending: number;
 }
 
 export interface PortfolioTxDto {
@@ -482,9 +502,9 @@ function orderDay(purpose: string, booked: string): string | null {
  * within 45 days, rounded to whole shares as one-off orders are (an estimate, the fee in the price). Bookings of other depots or without ISIN are left out.
  */
 export function giroDepotTransactions(
-  bookings: { id: string; date: string; amount: number; purpose: string }[],
+  bookings: { id: string; date: string; amount: number; purpose: string; fetched?: boolean }[],
   accountNumber: string,
-): (ParsedPortfolioTx & { bookingId: string; reference?: string | null })[] {
+): (ParsedPortfolioTx & { bookingId: string; reference?: string | null; pending?: boolean })[] {
   const own = accountNumber.replace(/^0+/, "");
   const mine = bookings.flatMap((b) => {
     const depot = DEPOT.exec(b.purpose)?.[1]?.replace(/^0+/, "");
@@ -507,7 +527,7 @@ export function giroDepotTransactions(
     return v ? [...v].sort((x, y) => y[1] - x[1])[0]![0] : b.isin;
   };
 
-  const out: (ParsedPortfolioTx & { bookingId: string; reference?: string | null })[] = [];
+  const out: (ParsedPortfolioTx & { bookingId: string; reference?: string | null; pending?: boolean })[] = [];
   const unpriced: { tx: ParsedPortfolioTx & { bookingId: string }; sign: number }[] = [];
   for (const b of mine) {
     const isin = isinOf(b);
@@ -527,6 +547,10 @@ export function giroDepotTransactions(
     const day = orderDay(b.purpose, b.date);
     if (!kind || !day) continue;
     const buy = kind === "KV";
+    if (b.fetched && orderPending(b.purpose)) {
+      out.push({ ...base, date: b.date, type: buy ? "buy" : "sell", name, shares: 0, price: null, amount: b.amount, fee: 0, pending: true });
+      continue;
+    }
     const sharesText = /St(?:ü|ue|u)ck\s+([\d.,]+)/i.exec(b.purpose)?.[1];
     const priceText = /Preis\s+([\d.,]+)\s+EUR/i.exec(b.purpose)?.[1];
     if (!sharesText) {
@@ -555,6 +579,62 @@ export function giroDepotTransactions(
     out.push({ ...tx, shares: sign * shares, price: Math.round((Math.abs(tx.amount) / 100 / (shares / MICRO)) * MICRO) });
   }
   return out;
+}
+
+/** Bookings fetched over the standard bank formats carry at most this much of the purpose. */
+const FETCHED_PURPOSE = 140;
+
+/** The order number in a giro booking's purpose ("Wertp.Abrechn. 05.11.2026 000001711442700"), without leading zeros. */
+export function orderNumber(purpose: string): string | null {
+  return /Wertp\.\s*Abrechn\.\s*\d{2}\.\d{2}\.\d{4}\s*0*(\d{6,16})\b/i.exec(purpose)?.[1] ?? null;
+}
+
+/**
+ * Whether a fetched booking is a securities order cut off before its shares. A text that ends right
+ * at the limit may hold only the first digits of them, so it counts as cut off, too.
+ */
+export function orderPending(purpose: string): boolean {
+  if (!/Wertp\.\s*Abrechn\./i.test(purpose) || !/Gesch\.Art\s*(?:KV|VK)/i.test(purpose)) return false;
+  return !/St(?:ü|ue|u)ck\s+[\d.,]+/i.test(purpose) || (purpose.length >= FETCHED_PURPOSE - 1 && purpose.length <= FETCHED_PURPOSE);
+}
+
+/** Puts price and shares at the end of a cut off order's purpose, worded as in the bank's CSV export. */
+export function completeOrderPurpose(purpose: string, s: Pick<ParsedPurchase, "isin" | "shares" | "gross">): string {
+  const text = purpose.replace(/\s*\bPreis\b.*$/i, "").trimEnd();
+  const number = (n: number, digits: number) => n.toFixed(digits).replace(".", ",");
+  const price = s.gross / 100 / (s.shares / MICRO);
+  const isin = purposeIsin(text) ? "" : ` ISIN ${s.isin}`;
+  return `${text}${isin} Preis ${number(price, 8)} EUR Stück ${number(s.shares / MICRO, 6).replace(/,?0+$/, "")}`;
+}
+
+/** A DKB purchase statement ("Wertpapier Abrechnung Kauf"); money in cents, shares in millionths. */
+export interface ParsedPurchase {
+  accountNumber: string;
+  /** "Auftragsnummer" – also in the giro booking's purpose. */
+  number: string;
+  isin: string;
+  shares: number;
+  /** Value without the fee. */
+  gross: number;
+  /** Amount booked on the giro account (> 0). */
+  net: number;
+}
+
+/** Reads a DKB purchase statement; null for anything else or when its figures do not fit together. */
+export function parseDkbPurchase(text: string): ParsedPurchase | null {
+  if (!/Wertpapier\s+Abrechnung\s+Kauf/.test(text)) return null;
+  const accountNumber = /Depotnummer\s+(\d+)/.exec(text)?.[1];
+  const number = /Auftragsnummer\s+([\d/.]+)/.exec(text)?.[1]?.replace(/\D/g, "").replace(/^0+/, "");
+  const position = /Stück\s+([\d.,]+)\s+[^\n]*?\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(text);
+  const price = germanNumber(/Ausführungskurs\s+([\d.,]+)\s*EUR/.exec(text)?.[1] ?? "");
+  const gross = cents(/Kurswert\s+([\d.,]+)\s*-?\s*EUR/.exec(text)?.[1] ?? "");
+  const net = cents(/Ausmachender Betrag\s+([\d.,]+)\s*-\s*EUR/.exec(text)?.[1] ?? "");
+  if (!accountNumber || !number || !position || !isIsin(position[2]!)) return null;
+  const shares = micro(position[1]!);
+  if (!(shares > 0) || !(gross > 0) || !(net >= gross) || !(price > 0)) return null;
+  // The printed price is rounded: a misread figure is off by more
+  if (Math.abs((shares / MICRO) * price * 100 - gross) > Math.max(2, (shares / MICRO) * 0.6, gross * 0.001)) return null;
+  return { accountNumber, number, isin: position[2]!, shares, gross, net };
 }
 
 /** What a DKB statement is about: income ("Ertragsabrechnung") or a tax-effective fund merger. */

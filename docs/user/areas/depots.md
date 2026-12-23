@@ -107,6 +107,11 @@ Je **Steuerjahr**:
   ein.
 - **Vorabpauschale** für thesaurierende Fonds, für das Vorjahr und geschätzt fürs laufende Jahr.
   Den Basiszins trägt Trackalizer ein, wo er veröffentlicht ist; sonst trägst du ihn ein.
+- **Vorgemerkte Orders:** Holst du die Buchungen über eine
+  [Buchungsquelle](./finances#buchungsquelle), fehlen bei Wertpapierorders Kurs und Stückzahl. Sie stehen dann
+  oben in der **Übersicht** und zählen nur im Vermögen mit. Liegt die Kaufabrechnung der DKB in Paperless,
+  ergänzt Trackalizer sie nach dem Abruf, einmal am Tag oder mit **In Paperless suchen**. Auch ein CSV-Import
+  des Girokontos ergänzt sie; Verkäufe nur dieser.
 - **Ertragsabrechnungen der DKB aus Paperless:** **Aus Paperless holen** liest Ausschüttungen,
   Vorabpauschalen und Fondsverschmelzungen mit Steuern und genutztem Freibetrag. Die Gutschriften
   auf dem Girokonto bekommen so ihre Steuer.

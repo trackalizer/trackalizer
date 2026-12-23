@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { accountInterest, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
+import { securitiesFee } from "./budget.ts";
+import { accountInterest, completeOrderPurpose, orderNumber, orderPending, parseDkbPurchase, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
 
 const HEADER = "date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency";
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -482,3 +483,46 @@ describe("dividend forecast", () => {
   });
 });
 
+
+describe("orders fetched without price and shares", () => {
+  const FULL = "Depot 0512345678 Wertp.Abrechn. 05.11.2026 000001711442700 WKN A12CX1 Gesch.Art KV VANG.FTSE DEV.W.U.ETF DLD ISIN IE00BKX55T58 Ihr Fondssparplan Preis 125,12500000 EUR Stück 3,9960";
+  const CUT = FULL.slice(0, 140).trim();
+  const statement = (over: Record<string, string> = {}) => {
+    const v = { shares: "3,996", price: "125,13", gross: "500,00-", net: "501,50-", ...over };
+    return `Depotnummer 512345678\nKundennummer 1234567890\nAuftragsnummer 171144/27.00\nWertpapier Abrechnung Kauf\nNominale Wertpapierbezeichnung ISIN (WKN)\nStück ${v.shares} VANGUARD FTSE DEV.WORLD IE00BKX55T58 (A12CX1)\nSchlusstag/-Zeit 05.11.2026 09:04:00\nAusführungskurs ${v.price} EUR Auftragserteilung/ -ort sonstige\nKurswert ${v.gross} EUR\nProvision 1,50- EUR\nAusmachender Betrag ${v.net} EUR\nDen Gegenwert buchen wir mit Valuta 09.11.2026 zu Lasten des Kontos 1234567890\nIhr ETF-Sparplan Nr. 1`;
+  };
+
+  it("waits instead of guessing the shares, but only for fetched bookings", () => {
+    const priced = { id: "a", date: "2026-10-07", amount: -50150, purpose: FULL.replace("05.11.2026", "05.10.2026") };
+    const cut = { id: "b", date: "2026-11-09", amount: -50150, purpose: CUT };
+    expect(orderPending(CUT)).toBe(true);
+    expect(orderPending(FULL)).toBe(false);
+    expect(giroDepotTransactions([priced, { ...cut, fetched: true }], "512345678").find((t) => t.bookingId === "b")).toMatchObject({ pending: true, shares: 0, amount: -50150, isin: "IE00BKX55T58", date: "2026-11-09" });
+    // Old statements' orders without shares are still estimated
+    expect(giroDepotTransactions([priced, cut], "512345678").find((t) => t.bookingId === "b")).toMatchObject({ shares: 4_000_000 });
+  });
+
+  it("does not trust shares that end where the text is cut off", () => {
+    const text = "Depot 0512345678 Wertp.Abrechn. 05.11.2026 000001711442700 WKN A12CX1 Gesch.Art KV VANG. ISIN IE00BKX55T58 Preis 125,12500000 EUR Stück 13,9960";
+    expect(orderPending(text.slice(0, 140))).toBe(true);
+  });
+
+  it("completes the text from the statement, so that fee and shares come out as from the CSV", () => {
+    const s = parseDkbPurchase(statement())!;
+    expect(s).toEqual({ accountNumber: "512345678", number: "1711442700", isin: "IE00BKX55T58", shares: 3_996_000, gross: 50000, net: 50150 });
+    expect(orderNumber(CUT)).toBe(s.number);
+    const purpose = completeOrderPurpose(CUT, s);
+    expect(purpose).toMatch(/ISIN IE00BKX55T58.* Preis 125,12512513 EUR Stück 3,996$/);
+    expect(securitiesFee({ amount: -50150, purpose })).toBe(150);
+    expect(giroDepotTransactions([{ id: "b", date: "2026-11-09", amount: -50150, purpose, fetched: true }], "512345678")).toMatchObject([{ type: "buy", date: "2026-11-05", shares: 3_996_000, amount: -50000, fee: 150 }]);
+    // Whole shares, a text cut inside the ISIN
+    const whole = completeOrderPurpose("Depot 0512345678 Wertp.Abrechn. 05.11.2026 000001711442700 WKN A12CX1 Gesch.Art KV VANG ISIN IE00BKX", { isin: s.isin, shares: 10_000_000, gross: 100_000 });
+    expect(whole).toMatch(/ISIN IE00BKX55T58 Preis 100,00000000 EUR Stück 10$/);
+  });
+
+  it("refuses statements that do not add up or are none of a purchase", () => {
+    expect(parseDkbPurchase(statement({ shares: "39,96" }))).toBeNull();
+    expect(parseDkbPurchase(statement({ net: "50,15-" }))).toBeNull();
+    expect(parseDkbPurchase(statement().replace("Abrechnung Kauf", "Abrechnung Verkauf"))).toBeNull();
+  });
+});

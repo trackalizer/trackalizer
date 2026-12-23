@@ -103,6 +103,11 @@ The German taxes on investment income, per **tax year**:
 - **Advance lump sum** (Vorabpauschale) for accumulating funds, for the year before and estimated
   for the running year. Trackalizer fills in the base rate where it is published; otherwise you
   enter it.
+- **Orders waiting for their statement:** if you fetch bookings through a
+  [booking source](./finances#booking-source), securities orders lack price and shares. They are listed at the top
+  of the **Overview** and count in your net worth only. Once DKB's purchase statement is in Paperless, Trackalizer
+  completes them after the fetch, once a day or with **Look in Paperless**. Importing the current account's CSV
+  completes them, too; sales only that way.
 - **DKB income statements from Paperless:** **Get from Paperless** reads distributions, advance
   lump sums and fund mergers with taxes and allowance used. The credits on the current account get
   their tax this way.

@@ -7,6 +7,9 @@ import {
   bookingParts,
   FEE_CATEGORY_ID,
   securitiesFee,
+  SOURCE_FORMAT,
+  orderNumber,
+  orderPending,
   budgetAccountInputSchema,
   budgetBookingInputSchema,
   budgetBookingQuerySchema,
@@ -53,6 +56,7 @@ import {
 import { and, asc, between, count, desc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { completeOrders } from "../portfolios.ts";
 import { assetDtos, netWorth, ownAsset } from "../assets.ts";
 import { matchContracts } from "../contracts.ts";
 import { bookingFuelCandidates, categoriseByLinks, matchBookings, receiptCandidates } from "../bookingMatch.ts";
@@ -372,9 +376,6 @@ type ParsedFile =
   | { status: "ok"; format: string; mapping: CsvMapping; bookings: ParsedBooking[]; skipped: number; unreadable: number; openingBalance: number | null }
   | { status: "unknown"; rows: string[][]; headerRow: number };
 
-/** Format of the imports of the external booking source (`bookingSource.ts`). */
-export const SOURCE_FORMAT = "source";
-
 /** Whether the account has bookings from the external booking source. */
 const hasSourceBookings = (db: Db, accountId: string) =>
   !!db.select({ id: budgetImport.id }).from(budgetImport).where(and(eq(budgetImport.accountId, accountId), eq(budgetImport.format, SOURCE_FORMAT))).limit(1).get();
@@ -627,7 +628,14 @@ export const budgetRoutes = new Hono<AppEnv>()
       openingBalance,
       importId: null as string | null,
     };
-    if (input.dryRun || !fresh.length) return c.json(summary);
+    if (input.dryRun) return c.json(summary);
+    // The file has the whole texts: orders fetched without their shares get them from it
+    const orders = parsed.bookings.flatMap((b) => {
+      const number = orderPending(b.purpose) ? null : orderNumber(b.purpose);
+      return number ? [{ number, amount: b.amount, purpose: () => b.purpose }] : [];
+    });
+    applyRules(db, me, completeOrders(db, me, orders));
+    if (!fresh.length) return c.json(summary);
 
     const importId = addBookings(db, me, account.id, fresh, {
       fileName: input.fileName,

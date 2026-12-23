@@ -9,11 +9,12 @@ import {
   type BookingSourceImportDto,
   type BookingSourceSettingsDto,
   type bookingSourceSettingsInputSchema,
+  SOURCE_FORMAT,
 } from "@trackalizer/shared";
 import { and, eq, inArray, lte, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { OutboundError, safeFetch } from "./network.ts";
-import { addBookings, freshBookings, SOURCE_FORMAT } from "./routes/budget.ts";
+import { addBookings, freshBookings } from "./routes/budget.ts";
 import { serverToday } from "./routes/goals.ts";
 import type { SecretBox } from "./secrets.ts";
 
@@ -57,8 +58,11 @@ export class BookingSourceService {
   #db: Db;
   #secrets: SecretBox;
   #fetch: typeof fetch | undefined;
+  #afterImport: ((me: string) => Promise<void>) | undefined;
 
-  constructor(db: Db, secrets: SecretBox, fetchImpl?: typeof fetch) {
+  /** `afterImport` runs once new bookings are in. */
+  constructor(db: Db, secrets: SecretBox, fetchImpl?: typeof fetch, afterImport?: (me: string) => Promise<void>) {
+    this.#afterImport = afterImport;
     this.#db = db;
     this.#secrets = secrets;
     this.#fetch = fetchImpl;
@@ -192,6 +196,7 @@ export class BookingSourceService {
     }
     // The source forgets it by itself soon; this only speeds that up
     await this.cancel(me, id).catch(() => undefined);
+    if (accounts.some((a) => a.added)) await this.#afterImport?.(me);
     return { accounts };
   }
 

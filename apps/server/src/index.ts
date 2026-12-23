@@ -10,7 +10,7 @@ const env = loadEnv();
 const db = createDb(env.DATABASE_PATH);
 runMigrations(db);
 
-const { app, backups, polar, calendars, prices, offReports, setupCode } = createApp(db, env);
+const { app, backups, polar, calendars, prices, offReports, depotOrders, setupCode } = createApp(db, env);
 // No account yet: the first one (the admin) needs this code, so only whoever sees the log can create it
 if (setupCode) {
   console.log(
@@ -24,6 +24,7 @@ polar.start();
 calendars.start();
 prices.start();
 offReports.start();
+depotOrders.start();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`Trackalizer listening on port ${info.port}, public URL ${env.PUBLIC_URL}`);
@@ -35,6 +36,7 @@ function shutdown() {
   calendars.stop();
   prices.stop();
   offReports.stop();
+  depotOrders.stop();
   server.close(() => {
     db.sqlite.close();
     process.exit(0);

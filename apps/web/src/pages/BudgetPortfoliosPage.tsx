@@ -4,6 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
 import { Icon } from "../components/Icon.tsx";
+import { PendingOrders } from "../components/PendingOrders.tsx";
 import { PriceMeta } from "../components/PriceMeta.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { errorText } from "../i18n/errors.ts";
@@ -54,6 +55,7 @@ export function BudgetPortfoliosPage() {
           </select>
         )}
       </div>
+      {(view === "overview" || view === "transactions") && <PendingOrders depots={active.filter((x) => portfolio === "all" || x.id === portfolio)} />}
       {view === "overview" && <DepotOverview portfolio={portfolio} />}
       {view === "positions" && <DepotPositions portfolio={portfolio} />}
       {view === "analysis" && <DepotAnalysis portfolio={portfolio} />}

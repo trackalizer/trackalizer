@@ -1,10 +1,14 @@
-import { budgetAccount, budgetBooking, portfolio, portfolioExemption, portfolioImport, portfolioStatement, portfolioTaxYear, portfolioTx, securityCategory, securityDividend, securityPrice, type Db } from "@trackalizer/db";
+import { budgetAccount, budgetBooking, budgetImport, portfolio, portfolioExemption, portfolioImport, portfolioStatement, portfolioTaxYear, portfolioTx, securityCategory, securityDividend, securityPrice, type Db } from "@trackalizer/db";
 import {
   advanceLumpSum,
   dividendForecast,
   parseDkbStatement,
   sameAccountNumber,
   type PortfolioStatementKind,
+  orderNumber,
+  orderPending,
+  SOURCE_FORMAT,
+  type PendingOrderDto,
   type PortfolioStatementSyncDto,
   BASE_RATES,
   defaultAllowance,
@@ -119,7 +123,15 @@ export const txDto = (t: TxRow): PortfolioTxDto => ({
  * dividends on the giro account – read on each call, never copied).
  */
 export function depotTransactions(db: Db, rows: PortfolioRow[]): PortfolioTxDto[] {
-  if (!rows.length) return [];
+  return depotActivity(db, rows).transactions;
+}
+
+type PendingOrder = PendingOrderDto & { portfolioId: string };
+
+/** The depots' transactions and, apart from them, the orders whose shares are not known yet. */
+function depotActivity(db: Db, rows: PortfolioRow[]): { transactions: PortfolioTxDto[]; pending: PendingOrder[] } {
+  if (!rows.length) return { transactions: [], pending: [] };
+  const pending: PendingOrder[] = [];
   const stored = db
     .select()
     .from(portfolioTx)
@@ -132,10 +144,12 @@ export function depotTransactions(db: Db, rows: PortfolioRow[]): PortfolioTxDto[
     const accounts = db.select({ id: budgetAccount.id }).from(budgetAccount).where(eq(budgetAccount.userId, userId)).all().map((a) => a.id);
     if (!accounts.length) continue;
     const bookings = db
-      .select({ id: budgetBooking.id, date: budgetBooking.date, amount: budgetBooking.amount, purpose: budgetBooking.purpose })
+      .select({ id: budgetBooking.id, date: budgetBooking.date, amount: budgetBooking.amount, purpose: budgetBooking.purpose, format: budgetImport.format })
       .from(budgetBooking)
+      .leftJoin(budgetImport, eq(budgetImport.id, budgetBooking.importId))
       .where(and(inArray(budgetBooking.accountId, accounts), like(budgetBooking.purpose, "%Depot%")))
-      .all();
+      .all()
+      .map(({ format, ...b }) => ({ ...b, fetched: format === SOURCE_FORMAT }));
     for (const r of numbered.filter((x) => x.userId === userId)) {
       // The bank's statements give the tax the giro booking leaves out (it has only the net credit)
       const taxes = new Map(
@@ -147,6 +161,10 @@ export function depotTransactions(db: Db, rows: PortfolioRow[]): PortfolioTxDto[
           .map((x) => [x.number, x.tax]),
       );
       for (const t of giroDepotTransactions(bookings, r.accountNumber!)) {
+        if (t.pending) {
+          pending.push({ portfolioId: r.id, bookingId: t.bookingId, date: t.date, type: t.type === "sell" ? "sell" : "buy", isin: t.isin!, name: t.name, amount: t.amount });
+          continue;
+        }
         const tax = t.type === "dividend" && t.reference ? (taxes.get(t.reference) ?? t.tax) : t.tax;
         derived.push({ id: t.importKey, portfolioId: r.id, date: t.date, type: t.type, isin: t.isin, name: t.name, shares: t.shares, price: t.price, amount: t.amount, fee: t.fee, tax, currency: t.currency, bookingId: t.bookingId });
       }
@@ -166,9 +184,37 @@ export function depotTransactions(db: Db, rows: PortfolioRow[]): PortfolioTxDto[
       // The merger names neither fund: the names the depot's other transactions give
       const named = new Map([...stored, ...derived].flatMap((t) => (t.isin && t.name ? [[t.isin, t.name] as const] : [])));
       for (const t of derived) if (!t.name && t.isin) t.name = named.get(t.isin) ?? t.isin;
+      for (const t of pending) if (!t.name) t.name = named.get(t.isin) ?? t.isin;
     }
   }
-  return [...stored, ...derived].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const byDate = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  return { transactions: [...stored, ...derived].sort(byDate), pending: pending.sort(byDate) };
+}
+
+/** The user's fetched giro bookings that are securities orders without their shares. */
+export function pendingBookings(db: Db, me: string): { id: string; accountId: string; date: string; amount: number; purpose: string }[] {
+  return db
+    .select({ id: budgetBooking.id, accountId: budgetBooking.accountId, date: budgetBooking.date, amount: budgetBooking.amount, purpose: budgetBooking.purpose })
+    .from(budgetBooking)
+    .innerJoin(budgetAccount, eq(budgetAccount.id, budgetBooking.accountId))
+    .innerJoin(budgetImport, eq(budgetImport.id, budgetBooking.importId))
+    .where(and(eq(budgetAccount.userId, me), eq(budgetImport.format, SOURCE_FORMAT), like(budgetBooking.purpose, "%Abrechn.%")))
+    .all()
+    .filter((b) => orderPending(b.purpose));
+}
+
+/** Gives waiting orders their full text, matched by order number and amount; returns the bookings completed. */
+export function completeOrders(db: Db, me: string, known: { number: string; amount: number; purpose: (cut: string) => string }[]): string[] {
+  if (!known.length) return [];
+  const byNumber = new Map(known.map((k) => [`${k.number}|${k.amount}`, k]));
+  const done: string[] = [];
+  for (const b of pendingBookings(db, me)) {
+    const k = byNumber.get(`${orderNumber(b.purpose)}|${b.amount}`);
+    if (!k) continue;
+    db.update(budgetBooking).set({ purpose: k.purpose(b.purpose) }).where(eq(budgetBooking.id, b.id)).run();
+    done.push(b.id);
+  }
+  return done;
 }
 
 /** A position's value for sums: its market value, or its cost basis while no price is known. */
@@ -176,7 +222,7 @@ export const valueOrCost = (h: PortfolioHoldingDto) => h.value ?? h.cost;
 
 export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
   if (!rows.length) return [];
-  const txs = depotTransactions(db, rows);
+  const { transactions: txs, pending } = depotActivity(db, rows);
   const isins = [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))];
   // All rows are depots of one account (the caller's)
   const owner = rows[0]!.userId;
@@ -226,6 +272,7 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
       imports: imports
         .filter((i) => i.portfolioId === r.id)
         .map((i) => ({ id: i.id, fileName: i.fileName, format: i.format, added: i.added, skipped: i.skipped, createdAt: i.createdAt.toISOString() })),
+      pending: pending.filter((p) => p.portfolioId === r.id).map(({ portfolioId: _, ...p }) => p),
     };
   });
 }
@@ -233,17 +280,18 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
 /**
  * The value of all the user's depots (securities only – the cash is on their settlement accounts)
  * on each of the given days: market value with the latest price on or before the day, cost basis
- * for positions without one.
+ * for positions without one. An order still waiting for its statement counts with the amount booked,
+ * so the money does not go missing meanwhile.
  */
 export function portfolioValues(db: Db, me: string, days: string[]): Map<string, number> {
-  const txs = depotTransactions(db, ownPortfolios(db, me));
+  const { transactions: txs, pending } = depotActivity(db, ownPortfolios(db, me));
   const out = new Map(days.map((d) => [d, 0]));
-  if (!txs.length) return out;
+  if (!txs.length && !pending.length) return out;
   const prices = priceLists(db, me, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
   const byPortfolio = new Map<string, typeof txs>();
   for (const t of txs) byPortfolio.set(t.portfolioId, [...(byPortfolio.get(t.portfolioId) ?? []), t]);
   for (const day of days) {
-    let sum = 0;
+    let sum = pending.reduce((s, p) => (p.date <= day ? s - p.amount : s), 0);
     for (const own of byPortfolio.values()) sum += holdings(own, prices, day).open.reduce((s, h) => s + valueOrCost(h), 0);
     out.set(day, sum);
   }

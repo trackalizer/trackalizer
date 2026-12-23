@@ -97,3 +97,6 @@ export const bookingSourceJobSchema = z.object({
     .nullable()
     .default(null),
 });
+
+/** `format` of the imports made from a booking source. */
+export const SOURCE_FORMAT = "source";
