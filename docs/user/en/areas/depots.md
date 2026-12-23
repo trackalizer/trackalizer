@@ -103,6 +103,9 @@ The German taxes on investment income, per **tax year**:
 - **Advance lump sum** (Vorabpauschale) for accumulating funds, for the year before and estimated
   for the running year. Trackalizer fills in the base rate where it is published; otherwise you
   enter it.
+- **Retirement portfolio** (Altersvorsorgedepot): choose this **portfolio type** in the portfolio.
+  There is no tax while you save, so it does not count here, and no German tax comes off its expected
+  dividends. Trackalizer does not recognise the state allowances yet; they count like your own deposits.
 - **Orders waiting for their statement:** if you fetch bookings through a
   [booking source](./finances#booking-source), securities orders lack price and shares. They are listed at the top
   of the **Overview** and count in your net worth only. Once DKB's purchase statement is in Paperless, Trackalizer

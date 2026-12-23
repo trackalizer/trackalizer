@@ -321,6 +321,8 @@ export const portfolio = sqliteTable(
     name: text().notNull(),
     /** "scalable" | "dkb" | "other" */
     broker: text().notNull().default("other"),
+    /** "standard" | "retirement" (Altersvorsorgedepot: income untaxed while saving, no exemption order) */
+    kind: text().notNull().default("standard"),
     /** The broker's depot number: finds the depot's bookings on a giro account (DKB: "Depot 0506…"). */
     accountNumber: text(),
     cashAccountId: text().references(() => budgetAccount.id, { onDelete: "set null" }),

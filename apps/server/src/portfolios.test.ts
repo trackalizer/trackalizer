@@ -287,4 +287,31 @@ describe("portfolios", () => {
     const last = await json<PortfolioTaxesDto>(send("GET", `/api/budget/portfolios/taxes?year=2025&portfolio=${depot.id}`));
     expect(last.depots[0]!.interest).toEqual({ gross: 7536, tax: 0, accounts: ["DKB Tagesgeld"] });
   });
+  it("leaves a retirement depot out of the taxes and its interest to no other depot", async () => {
+    const own = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "AVD Verrechnung", kind: "broker", iban: "DE50120300009876543210" }));
+    const giro = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro", iban: "DE45120300001234567890" }));
+    // First in the list: it must not claim the bank's accounts either
+    const retirement = await json<PortfolioDto>(send("POST", "/api/budget/portfolios", { name: "AVD", broker: "scalable", kind: "retirement", cashAccountId: own.id }));
+    expect(retirement.kind).toBe("retirement");
+    const depot = await json<PortfolioDto>(send("POST", "/api/budget/portfolios", { name: "Normal", cashAccountId: giro.id }));
+    expect(depot.kind).toBe("standard");
+    await send("POST", `/api/budget/portfolios/${retirement.id}/import`, { data: file(DEPOSIT, BUY, DIVIDEND, FEE), dryRun: false });
+    const interest = (accountId: string, gross: string) => send("POST", "/api/budget/bookings", { accountId, date: "2026-04-01", amount: 1000, counterparty: "Bank", purpose: `Abrechnung 31.03.2026 siehe Anlage Zinsen für Guthaben ${gross}+ 1,0000 v.H. Haben-Zins Abrechnung 31.03.2026` });
+    await interest(own.id, "10,00");
+    await interest(giro.id, "20,00");
+
+    let t = await json<PortfolioTaxesDto>(send("GET", "/api/budget/portfolios/taxes?year=2026"));
+    expect(t.untaxed).toEqual([{ id: retirement.id, name: "AVD" }]);
+    expect(t.depots).toHaveLength(1);
+    expect(t.depots[0]).toMatchObject({ id: depot.id, dividends: 0, interest: { gross: 2000, accounts: ["Giro"] }, income: 2000 });
+    expect(await json<PortfolioTaxesDto>(send("GET", `/api/budget/portfolios/taxes?year=2026&portfolio=${retirement.id}`))).toMatchObject({ depots: [], untaxed: [{ name: "AVD" }] });
+    // The value counts as with any depot
+    expect((await json<PortfolioDashboardDto>(send("GET", `/api/budget/portfolios/dashboard?portfolio=${retirement.id}`))).cost).toBe(460099);
+
+    // Back to a regular one: taxed again
+    await send("PUT", `/api/budget/portfolios/${retirement.id}`, { name: "AVD", broker: "scalable", cashAccountId: own.id });
+    t = await json<PortfolioTaxesDto>(send("GET", "/api/budget/portfolios/taxes?year=2026"));
+    expect(t.untaxed).toEqual([]);
+    expect(t.depots.find((d) => d.id === retirement.id)).toMatchObject({ dividends: 1166 });
+  });
 });

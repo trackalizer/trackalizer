@@ -75,6 +75,11 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   exemption 30 % for equity funds); base rates built in where published, else entered. ○ Mixed
   and bond funds (other partial exemptions), loss pots (stock losses only against stock gains),
   church tax.
+- ✓ Retirement depot (Altersvorsorgedepot, from 2027; `portfolio.kind` = `retirement`): untaxed while
+  saving, so left out of the taxes. ○ State allowances (Zulagen) as their own transaction type, so
+  they do not count as money paid in, with a yearly overview (own contribution, allowance, what is
+  left up to the subsidised maximum) – once real exports show how they are booked; check the
+  amounts against the law then. ○ Net worth after the tax on the payouts.
 - ○ Tax report per year (capital gains, withheld taxes, foreign withholding tax).
 - ✓ DKB income statements ("Ertragsabrechnung": distributions and advance lump sums) read from
   Paperless-ngx: gross, taxable, allowance used, capital gains tax + soli + church tax, credit,
@@ -104,7 +109,7 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
 ## Data model
 
 - **Depots** (`apps/server/src/portfolios.ts`, routes under `/api/budget/portfolios`; shared
-  `portfolio.ts`): `portfolio` (per user: name, broker scalable/dkb/other, optional depot number
+  `portfolio.ts`): `portfolio` (per user: name, broker scalable/dkb/other, `kind` standard/retirement, optional depot number
   `accountNumber`, optional `cashAccountId` = the settlement account, account kind `broker`),
   `portfolio_tx` (date, type buy/sell/dividend/fee/deposit/withdrawal/corporate/transfer/snapshot, ISIN, name, shares and price in
   millionths, amount as the broker states it, fee, tax, `importKey` unique per depot, `bookingId`),
@@ -171,7 +176,9 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   settlement account's; each account for one depot; `accountInterest` reads the gross interest,
   the taxes withheld and the settlement day – the year it counts for – from the settlement's
   purpose, "Zinsen für Guthaben 75,87+ … Kapitalertragsteuer 18,97-"), at most the order; the
-  interest's tax counts as withheld. Advance lump sum (`advanceLumpSum`, § 18 InvStG) per fund: value at the start × base
+  interest's tax counts as withheld. Retirement depots are only named (`untaxed`); their own
+  settlement account's interest counts for no depot (unless a taxed depot settles there, too), and
+  the dividend forecast takes only the US withholding off them. Advance lump sum (`advanceLumpSum`, § 18 InvStG) per fund: value at the start × base
   rate × 0.7 (shares bought in the year 1/12 less per month before), at most the year's gain plus
   distributions, less distributions; the running year with today's prices.
 
@@ -290,7 +297,7 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   validated categorical slots `--s1…--s8` of `.viz` (index.css, light and dark steps). The depots
   view: a card per depot – value, cost, gain, distributions,
   realised, fees, settlement balance; holdings table (security, shares, cost, price with its date –
-  click to enter a price –, value, gain; narrow screens drop cost and gain), sold positions and
+  click to enter a price –, value, gain; narrow screens drop cost and gain, phones show the shares under the name), sold positions and
   imports (removable) folded; "import export" (Scalable transactions or DKB depot export; dry run,
   then import), edit (name, broker, depot number, settlement account, archived), delete. Net worth tiles and the overview's accounts card show the
   depots' securities; the app's net worth screen too.

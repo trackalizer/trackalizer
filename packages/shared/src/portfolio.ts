@@ -10,6 +10,14 @@ import { parseCsv, securitiesFee } from "./budget.ts";
 export const PORTFOLIO_BROKERS = ["scalable", "dkb", "other"] as const;
 export type PortfolioBroker = (typeof PORTFOLIO_BROKERS)[number];
 
+/**
+ * "retirement" = the subsidised German Altersvorsorgedepot (from 2027): its income is not taxed
+ * while saving, only the payouts later, so it takes no part in the saver's allowance, the exemption
+ * orders and the advance lump sum.
+ */
+export const PORTFOLIO_KINDS = ["standard", "retirement"] as const;
+export type PortfolioKind = (typeof PORTFOLIO_KINDS)[number];
+
 export const PORTFOLIO_TX_TYPES = ["buy", "sell", "dividend", "fee", "deposit", "withdrawal", "corporate", "transfer", "snapshot"] as const;
 export type PortfolioTxType = (typeof PORTFOLIO_TX_TYPES)[number];
 
@@ -22,6 +30,7 @@ const isinSchema = z.string().regex(/^[A-Z]{2}[A-Z0-9]{9}\d$/, { message: "inval
 export const portfolioInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   broker: z.enum(PORTFOLIO_BROKERS).default("other"),
+  kind: z.enum(PORTFOLIO_KINDS).default("standard"),
   /** Digits only; null = none. */
   accountNumber: z
     .string()
@@ -243,6 +252,7 @@ export interface PortfolioDto {
   id: string;
   name: string;
   broker: PortfolioBroker;
+  kind: PortfolioKind;
   accountNumber: string | null;
   cashAccountId: string | null;
   cashAccountName: string | null;
@@ -1334,7 +1344,10 @@ export interface PortfolioTaxesDto {
   /** Base rate of the year and of the year before as entered by the user, else built in (null when neither). */
   baseRate: { value: number | null; source: "user" | "builtin" | null };
   previousBaseRate: { value: number | null; source: "user" | "builtin" | null };
+  /** The taxed depots; retirement depots are in `untaxed`. */
   depots: TaxDepotDto[];
+  /** Retirement depots (Altersvorsorgedepot): no tax while saving, in none of the figures. */
+  untaxed: { id: string; name: string }[];
 }
 
 /**
@@ -1446,13 +1459,15 @@ const US_WITHHOLDING = 0.15;
  * booked between the ex-day and 45 days after the pay day, else expected (`late` once the pay day
  * has passed). Net: per depot, the taxable part (equity funds 70 %) is first covered by
  * `allowanceLeft` (depot → year → cents, used up in date order), the rest taxed at 26.375 %; US
- * stocks at least their 15 % withholding.
+ * stocks at least their 15 % withholding. Depots in `untaxed` (retirement depots) pay no German
+ * tax; the US withholding stays.
  */
 export function dividendForecast(
   txs: ForecastTx[],
   today: string,
   allowanceLeft: Map<string, Map<number, number>> = new Map(),
   announced: Map<string, AnnouncedDividendDto[]> = new Map(),
+  untaxed: ReadonlySet<string> = new Set(),
 ): DividendForecastDto[] {
   const depots = [...new Set(txs.map((t) => t.portfolioId))];
   const byDepot = new Map(depots.map((id) => [id, txs.filter((t) => t.portfolioId === id)]));
@@ -1513,7 +1528,7 @@ export function dividendForecast(
     for (const d of item.perDepot) {
       const years = left.get(d.id) ?? new Map<number, number>();
       left.set(d.id, years);
-      const taxable = taxablePart(item.kind, d.gross);
+      const taxable = untaxed.has(d.id) ? 0 : taxablePart(item.kind, d.gross);
       const covered = Math.min(Math.max(0, years.get(year) ?? 0), taxable);
       years.set(year, (years.get(year) ?? 0) - covered);
       const german = Math.round((taxable - covered) * CAPITAL_GAINS_TAX);

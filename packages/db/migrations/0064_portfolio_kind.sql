@@ -1,0 +1,1 @@
+ALTER TABLE `portfolio` ADD `kind` text DEFAULT 'standard' NOT NULL;

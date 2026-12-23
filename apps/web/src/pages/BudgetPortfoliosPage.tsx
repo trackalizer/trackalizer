@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatMoney, MICRO, PORTFOLIO_BROKERS, type PortfolioBroker, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult } from "@trackalizer/shared";
+import { formatMoney, MICRO, PORTFOLIO_BROKERS, PORTFOLIO_KINDS, type PortfolioBroker, type PortfolioKind, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult } from "@trackalizer/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
@@ -87,10 +87,11 @@ function DepotCards() {
     return (
       <tr key={h.isin} className="border-t border-stone-100 dark:border-stone-800">
         <td className="py-1.5 pr-2">
-          <p className="truncate font-medium">{h.name}</p>
+          <p className="line-clamp-2 font-medium break-words sm:line-clamp-1" title={h.name}>{h.name}</p>
           <p className="text-xs text-stone-500">{h.isin}</p>
+          <p className="text-xs text-stone-500 tabular-nums sm:hidden">{shares(locale, h.shares)} {p.shares}</p>
         </td>
-        <td className="px-2 text-right tabular-nums">{shares(locale, h.shares)}</td>
+        <td className="hidden px-2 text-right tabular-nums sm:table-cell">{shares(locale, h.shares)}</td>
         <td className="hidden px-2 text-right tabular-nums md:table-cell">{money(locale, h.cost)}</td>
         <td className="px-2 text-right">
           <button className="tabular-nums hover:text-brand-700" title={`${p.setPrice}${h.priceDate ? ` – ${p.priceFrom(dateText(locale, h.priceDate))}` : ""}`} onClick={() => setPricing(h)}>
@@ -98,7 +99,7 @@ function DepotCards() {
           </button>
           <PriceMeta date={h.priceDate} source={h.priceSource} check={h.priceCheck} />
         </td>
-        <td className="px-2 text-right font-medium tabular-nums">{h.value === null ? "–" : money(locale, h.value)}</td>
+        <td className="pl-2 text-right font-medium tabular-nums sm:pr-2">{h.value === null ? "–" : money(locale, h.value)}</td>
         <td className={`hidden pl-2 text-right tabular-nums sm:table-cell ${gain === null ? "" : signed(gain)}`}>{gain === null ? "–" : money(locale, gain)}</td>
       </tr>
     );
@@ -120,7 +121,7 @@ function DepotCards() {
           <Icon name="candlestick_chart" className="mt-0.5 size-5 text-brand-700 dark:text-brand-500" />
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-semibold">{x.name}</h3>
-            <p className="text-xs text-stone-500">{[p.brokers[x.broker], x.accountNumber, p.transactions(x.transactions), x.lastDate && dateText(locale, x.lastDate)].filter(Boolean).join(" · ")}</p>
+            <p className="text-xs text-stone-500">{[p.brokers[x.broker], x.kind === "retirement" && p.kinds.retirement, x.accountNumber, p.transactions(x.transactions), x.lastDate && dateText(locale, x.lastDate)].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="text-right">
             <p className="text-xl font-semibold tabular-nums">{money(locale, x.value)}</p>
@@ -140,19 +141,19 @@ function DepotCards() {
             <table className="w-full table-fixed text-sm">
               <colgroup>
                 <col />
-                <col className="w-20" />
+                <col className="hidden w-20 sm:table-column" />
                 <col className="hidden w-28 md:table-column" />
-                <col className="w-28" />
-                <col className="w-28" />
+                <col className="w-22 sm:w-28" />
+                <col className="w-22 sm:w-28" />
                 <col className="hidden w-28 sm:table-column" />
               </colgroup>
               <thead className="text-xs text-stone-500">
                 <tr>
                   <th className="pb-1 text-left font-normal">{p.security}</th>
-                  <th className="px-2 pb-1 text-right font-normal">{p.shares}</th>
+                  <th className="hidden px-2 pb-1 text-right font-normal sm:table-cell">{p.shares}</th>
                   <th className="hidden px-2 pb-1 text-right font-normal md:table-cell">{p.cost}</th>
                   <th className="px-2 pb-1 text-right font-normal">{p.price}</th>
-                  <th className="px-2 pb-1 text-right font-normal">{p.value}</th>
+                  <th className="pb-1 pl-2 text-right font-normal sm:pr-2">{p.value}</th>
                   <th className="hidden pb-1 pl-2 text-right font-normal sm:table-cell">{p.gain}</th>
                 </tr>
               </thead>
@@ -259,6 +260,7 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
   const [form, setForm] = useState({
     name: portfolio?.name ?? "",
     broker: portfolio?.broker ?? ("scalable" as PortfolioBroker),
+    kind: portfolio?.kind ?? ("standard" as PortfolioKind),
     accountNumber: portfolio?.accountNumber ?? "",
     cashAccountId: portfolio?.cashAccountId ?? "",
     archived: portfolio?.archived ?? false,
@@ -291,6 +293,15 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
             ))}
           </select>
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="pf-kind">{p.kind}</label>
+        <select id="pf-kind" className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as PortfolioKind })}>
+          {PORTFOLIO_KINDS.map((k) => (
+            <option key={k} value={k}>{p.kinds[k]}</option>
+          ))}
+        </select>
+        {form.kind === "retirement" && <p className="mt-1 text-xs text-stone-500">{p.retirementHint}</p>}
       </div>
       <div>
         <label className="label" htmlFor="pf-number">{p.accountNumber}</label>

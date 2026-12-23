@@ -1,6 +1,6 @@
 import { holidayName, type HolidayKey } from "@trackalizer/shared";
 import type { OffField, OffPhotoKind, OffPhotoNeed } from "@trackalizer/shared";
-import type { Area, ContractInterval, ContractKind, NoticeTo, InventoryDocumentRole, InventoryStatus, BudgetAccountKind, BudgetAssetKind, PensionFlag, PensionKind, PensionLevel, PensionPillar, PortfolioBroker, BudgetDirection, BudgetPreset, DateFormat, JobName, JobOutcome, McpLogOutcome, MetricKey } from "@trackalizer/shared";
+import type { Area, ContractInterval, ContractKind, NoticeTo, InventoryDocumentRole, InventoryStatus, BudgetAccountKind, BudgetAssetKind, PensionFlag, PensionKind, PensionLevel, PensionPillar, PortfolioBroker, PortfolioKind, BudgetDirection, BudgetPreset, DateFormat, JobName, JobOutcome, McpLogOutcome, MetricKey } from "@trackalizer/shared";
 
 /** German UI texts. The English texts in en.ts must have the same shape (checked by TypeScript). */
 export const de = {
@@ -1471,6 +1471,9 @@ export const de = {
       none: "Noch kein Depot angelegt.",
       brokers: { scalable: "Scalable Capital", dkb: "DKB", other: "Sonstiger Broker" } satisfies Record<PortfolioBroker, string>,
       broker: "Broker",
+      kind: "Depotart",
+      kinds: { standard: "Normales Depot", retirement: "Altersvorsorgedepot" } satisfies Record<PortfolioKind, string>,
+      retirementHint: "Staatlich gefördert (ab 2027): In der Ansparphase fällt keine Steuer an, erst auf die Auszahlung. Das Depot zählt deshalb nicht bei Pauschbetrag, Freistellungsaufträgen und Vorabpauschale. Zulagen erkennt Trackalizer noch nicht.",
       accountNumber: "Depotnummer",
       accountNumberHint: "Damit liest Trackalizer Sparpläne, Käufe und Erträge aus Girobuchungen, die das Depot nennen (DKB: „Depot 0506…“). Der DKB-Depotexport trägt sie selbst ein.",
       cashAccount: "Verrechnungskonto",
@@ -1682,6 +1685,7 @@ export const de = {
         taxes: {
           year: "Steuerjahr",
           estimateNote: "Schätzung aus deinen Transaktionen – maßgeblich sind die Steuerbescheinigungen der Banken.",
+          untaxed: (names: string) => `Altersvorsorgedepot, in der Ansparphase steuerfrei und hier nicht mitgerechnet: ${names}.`,
           allowance: (year: number) => `Sparer-Pauschbetrag ${year}`,
           allowanceAmount: "Pauschbetrag",
           allocated: "Verteilt",

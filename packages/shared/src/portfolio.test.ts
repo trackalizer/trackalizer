@@ -459,6 +459,21 @@ describe("dividend forecast", () => {
     // US stock within the allowance: still the 15 % withheld
     expect(ko).toMatchObject({ date: "2027-04-01", gross: 500, net: 425 });
   });
+  it("takes no German tax off a retirement depot, but the US withholding", () => {
+    const txs = [
+      tx("a", "2025-01-10", "buy", EM, 100, -100_000),
+      tx("b", "2025-01-10", "buy", EM, 100, -100_000),
+      tx("b", "2025-01-10", "buy", KO, 10, -50_000),
+      tx("a", "2025-12-01", "dividend", EM, 0, 10_000),
+      tx("b", "2025-12-01", "dividend", EM, 0, 10_000),
+      tx("b", "2026-04-01", "dividend", KO, 0, 425, 75),
+    ];
+    const [em, ko] = dividendForecast(txs, "2026-11-22", new Map(), new Map(), new Set(["b"]));
+    // Only depot a's half is taxed
+    expect(em).toMatchObject({ gross: 20_000, net: 20_000 - Math.round(7000 * CAPITAL_GAINS_TAX) });
+    expect(ko).toMatchObject({ gross: 500, net: 425 });
+  });
+
   it("uses announced dividends: exact day and amount, also without history", () => {
     const txs = [
       tx("a", "2025-01-10", "buy", KO, 25, -150_000),

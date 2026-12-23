@@ -1469,6 +1469,9 @@ export const en: Messages = {
       none: "No portfolio yet.",
       brokers: { scalable: "Scalable Capital", dkb: "DKB", other: "Other broker" },
       broker: "Broker",
+      kind: "Portfolio type",
+      kinds: { standard: "Regular portfolio", retirement: "Retirement portfolio (Altersvorsorgedepot)" },
+      retirementHint: "Subsidised by the German state (from 2027): no tax while you save, only on the payouts. The portfolio therefore does not count in the allowance, exemption orders and advance lump sum. Trackalizer does not recognise the state allowances yet.",
       accountNumber: "Depot number",
       accountNumberHint: "Lets Trackalizer read savings plans, orders and dividends from giro bookings that name the depot (DKB: \"Depot 0506…\"). The DKB depot export fills it in.",
       cashAccount: "Settlement account",
@@ -1680,6 +1683,7 @@ export const en: Messages = {
         taxes: {
           year: "Tax year",
           estimateNote: "Estimated from your transactions – the banks' tax certificates are what counts.",
+          untaxed: (names: string) => `Retirement portfolio, untaxed while saving and not counted here: ${names}.`,
           allowance: (year: number) => `Saver's allowance ${year}`,
           allowanceAmount: "Allowance",
           allocated: "Allocated",

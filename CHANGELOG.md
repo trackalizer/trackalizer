@@ -20,6 +20,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 - **Depots:** securities orders fetched that way lack price and shares. They wait in the depot overview, count
   in the net worth with the amount booked, and are completed from DKB's purchase statements in Paperless or from
   the current account's CSV export.
+- **Depots:** a depot can be marked as a retirement depot (Altersvorsorgedepot, from 2027). It is untaxed while
+  saving: left out of the saver's allowance, exemption orders, interest and advance lump sum, and no German tax
+  comes off its expected dividends. State allowances are not recognised yet.
 
 ### Changed
 
@@ -35,6 +38,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Depots:** on phones the holdings table of a depot shows the security's name again; before, the shares were
+  drawn over it.
 - **Finances:** in the money flow, subcategories stand beside their category; before, a small one could
   end up next to "Invested". "Invested" shows the same amount as the tile above it (what exceeds the
   surplus comes from savings), and a click opens the transfers behind it,

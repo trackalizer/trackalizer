@@ -17,6 +17,7 @@ import {
   positions as positionsOn,
   taxablePart,
   type AdvanceDto,
+  type PortfolioKind,
   type PortfolioTaxesDto,
   holdings,
   investedFlow,
@@ -48,6 +49,8 @@ import type { PaperlessService } from "./paperless.ts";
 import { getSetting } from "./settings.ts";
 
 type PortfolioRow = typeof portfolio.$inferSelect;
+
+const isRetirement = (r: PortfolioRow) => r.kind === "retirement";
 type TxRow = typeof portfolioTx.$inferSelect;
 
 export const ownPortfolios = (db: Db, me: string) => db.select().from(portfolio).where(eq(portfolio.userId, me)).orderBy(asc(portfolio.position), asc(portfolio.createdAt)).all();
@@ -255,6 +258,7 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
       id: r.id,
       name: r.name,
       broker: r.broker as PortfolioBroker,
+      kind: r.kind as PortfolioKind,
       accountNumber: r.accountNumber,
       cashAccountId: r.cashAccountId,
       cashAccountName: cash?.name ?? null,
@@ -515,7 +519,7 @@ export function portfolioDashboard(db: Db, rows: PortfolioRow[], today: string):
     closed: closed.map((p) => ({ ...p, category: categories.get(p.isin) ?? null })),
     dividendsByYear: [...dividendYears].sort(([a], [b]) => a.localeCompare(b)).map(([year, amount]) => ({ year, amount })),
     contributions,
-    dividendForecast: dividendForecast(txs, today, allowanceLeft(db, rows, today), announcedDividends(db, getSetting<{ dividends?: boolean }>(db, "security_data")?.dividends === false ? [] : positions.map((p) => p.isin), new Date(Date.parse(today) - 45 * 86_400_000).toISOString().slice(0, 10))),
+    dividendForecast: dividendForecast(txs, today, allowanceLeft(db, rows, today), announcedDividends(db, getSetting<{ dividends?: boolean }>(db, "security_data")?.dividends === false ? [] : positions.map((p) => p.isin), new Date(Date.parse(today) - 45 * 86_400_000).toISOString().slice(0, 10)), new Set(rows.filter(isRetirement).map((r) => r.id))),
   };
 }
 
@@ -578,9 +582,10 @@ function advanceOf(own: PortfolioTxDto[], prices: Map<string, { date: string; pr
 /**
  * Taxes of the given depots in a year: the saver's allowance, each depot's exemption order and
  * its estimated use (taxable dividends, realised gains and the year before's advance lump sum –
- * equity funds 70 %), and this year's advance lump sum.
+ * equity funds 70 %), and this year's advance lump sum. Retirement depots are only named.
  */
-export function portfolioTaxes(db: Db, me: string, rows: PortfolioRow[], year: number, today: string): PortfolioTaxesDto {
+export function portfolioTaxes(db: Db, me: string, selected: PortfolioRow[], year: number, today: string): PortfolioTaxesDto {
+  const rows = selected.filter((r) => !isRetirement(r));
   const txs = depotTransactions(db, rows);
   const prices = priceLists(db, me, [...new Set(txs.flatMap((t) => (t.isin ? [t.isin] : [])))]);
   const current = Number(today.slice(0, 4));
@@ -615,8 +620,17 @@ export function portfolioTaxes(db: Db, me: string, rows: PortfolioRow[], year: n
         .all()
     : [];
   // Interest on accounts at the depot's bank (same bank code as its settlement account) uses the
-  // same exemption order; each account counts for one depot only
-  const accounts = db.select({ id: budgetAccount.id, name: budgetAccount.name, iban: budgetAccount.iban }).from(budgetAccount).where(eq(budgetAccount.userId, me)).all();
+  // same exemption order; each account counts for one depot only. A retirement depot's own
+  // settlement account is untaxed like the depot, unless a taxed depot settles there, too
+  const all = ownPortfolios(db, me);
+  const settles = (retirement: boolean) => new Set(all.filter((r) => isRetirement(r) === retirement).map((r) => r.cashAccountId));
+  const [untaxedCash, taxedCash] = [settles(true), settles(false)];
+  const accounts = db
+    .select({ id: budgetAccount.id, name: budgetAccount.name, iban: budgetAccount.iban })
+    .from(budgetAccount)
+    .where(eq(budgetAccount.userId, me))
+    .all()
+    .filter((a) => !untaxedCash.has(a.id) || taxedCash.has(a.id));
   const claimed = new Set<string>();
   const interestOf = (r: PortfolioRow): TaxDepotDto["interest"] => {
     const out = { gross: 0, tax: 0, accounts: [] as string[] };
@@ -716,6 +730,7 @@ export function portfolioTaxes(db: Db, me: string, rows: PortfolioRow[], year: n
     baseRate: rate,
     previousBaseRate: previousRate,
     depots,
+    untaxed: selected.filter(isRetirement).map((r) => ({ id: r.id, name: r.name })),
   };
 }
 

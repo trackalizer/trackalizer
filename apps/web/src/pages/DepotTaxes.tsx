@@ -68,6 +68,8 @@ export function DepotTaxes({ portfolio }: { portfolio: string }) {
   if (isLoading) return <p className="text-sm text-stone-500">{t.common.loading}</p>;
   if (error) return <p className="text-sm text-red-600">{errorText(t, error)}</p>;
   if (!data) return null;
+  const untaxed = data.untaxed.length > 0 && <p className="text-sm text-stone-500">{x.untaxed(data.untaxed.map((d) => d.name).join(", "))}</p>;
+  if (untaxed && !data.depots.length) return untaxed;
   return (
     <div className="viz space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -78,6 +80,7 @@ export function DepotTaxes({ portfolio }: { portfolio: string }) {
         </select>
         <p className="flex-1 text-xs text-stone-500">{x.estimateNote}</p>
       </div>
+      {untaxed}
       <Allowance data={data} />
       <Exemptions data={data} />
       <Advance data={data} />

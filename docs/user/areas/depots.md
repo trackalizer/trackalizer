@@ -107,6 +107,9 @@ Je **Steuerjahr**:
   ein.
 - **Vorabpauschale** für thesaurierende Fonds, für das Vorjahr und geschätzt fürs laufende Jahr.
   Den Basiszins trägt Trackalizer ein, wo er veröffentlicht ist; sonst trägst du ihn ein.
+- **Altersvorsorgedepot:** Wähle beim Depot diese **Depotart**. In der Ansparphase fällt keine
+  Steuer an, deshalb zählt es hier nicht mit, und von erwarteten Dividenden geht keine deutsche
+  Steuer ab. Zulagen erkennt Trackalizer noch nicht; sie zählen wie eigene Einzahlungen.
 - **Vorgemerkte Orders:** Holst du die Buchungen über eine
   [Buchungsquelle](./finances#buchungsquelle), fehlen bei Wertpapierorders Kurs und Stückzahl. Sie stehen dann
   oben in der **Übersicht** und zählen nur im Vermögen mit. Liegt die Kaufabrechnung der DKB in Paperless,
