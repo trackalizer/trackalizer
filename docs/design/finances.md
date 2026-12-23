@@ -49,8 +49,8 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   `GET /api/budget/period?month=|quarter=|year=` sums income/expenses and per category over a
   month, quarter or calendar year, plus `invested` (transfer parts on everyday accounts – giro,
   credit, PayPal, cash, other; not instant, savings or broker – negated: money moved into depots and savings, net; transfers between
-  two everyday accounts cancel out) (money flow; MCP `get_budget_period`). Categories marked
-  `neutral` (and their subcategories) count neither as income nor expense in all sums (e.g. loans). `GET /api/budget/bookings` filters by month, account, category (with subcategories; `none`)
+  two everyday accounts cancel out; cash-back at a till, `cardPayment`, is left out unless there is a cash account) (money flow; MCP `get_budget_period`). Categories marked
+  `neutral` (and their subcategories) count neither as income nor expense in all sums (e.g. loans). `GET /api/budget/bookings` filters by month, quarter or year, account, category (with subcategories; `none`; `invested` = the bookings behind that sum)
   and text. `GET /api/budget/rules/suggestions` groups the uncategorised bookings by
   `suggestRuleText` (the first telling word of the counterparty, more words when it is generic
   such as "Deutsche" or "Apotheke") with count, sum, direction, up to three counterparties and a
@@ -181,12 +181,14 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   category → their subcategories (a top split only when all parts go its way; the part booked on
   the top itself is "(general)"), plus the surplus split into invested and the rest, or "from
   savings"; each top category its own colour (`flowColors`, shared with the app) down to its
-  subcategories; ~46 px per row of the fullest column, columns with room spread their nodes (gap
+  subcategories; subcategories beside their top category (`tree` in `sankeyLayout`: at least
+  24 px per row, nothing beside a node without parts), ~46 px per row, columns with room spread their nodes (gap
   8–30 px); labels with amount and share of the budget, first column left of its nodes, the others
   right, moved apart (`spreadLabels`) with a leader line; 820–1000 px wide and centred, at least 42 % of its width high – the app's proportions, wide
   screens no longer flatten the bands (narrower: scrolls sideways);
   hovering a node or band lights up its path (`pathLinks`, not on through the budget node) and
-  fades the rest; click opens the category's bookings. **Categories**: expenses or income, € or %,
+  fades the rest; click opens the category's bookings of the period (invested: its transfers; budget,
+  surplus and savings open nothing); a note below names the whole sum when more was invested than the surplus. **Categories**: expenses or income, € or %,
   top categories with colour dot, count and sum (click: subcategories with links), ring chart in
   the flow's colours; hovering a category (list or ring) shows it in the ring's centre. From lg the
   categories sit beside the accounts (70/30; accounts grouped by kind with subtotals and a total);

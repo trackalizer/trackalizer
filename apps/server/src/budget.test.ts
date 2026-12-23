@@ -289,6 +289,10 @@ describe("budget", () => {
     expect(period.categories).toContainEqual({ categoryId: "preset-fees", amount: -150, count: 1 });
     expect((await send("GET", "/api/budget/period?year=26")).status).toBe(400);
     expect(period).toMatchObject({ invested: 15000 + 641880 });
+    // The bookings behind "invested", also for a quarter or year
+    for (const p of ["month=2026-11", "quarter=2026-Q4", "year=2026"]) expect(await get<BudgetBookingDto[]>(`/api/budget/bookings?categoryId=invested&${p}`)).toHaveLength(2);
+    expect(await get<BudgetBookingDto[]>("/api/budget/bookings?categoryId=invested&quarter=2026-Q3")).toEqual([]);
+    expect((await send("GET", "/api/budget/bookings?quarter=2026-Q5")).status).toBe(400);
     const quarter = await get<{ from: string; to: string }>("/api/budget/period?quarter=2026-Q4");
     expect(quarter).toMatchObject({ from: "2026-10-01", to: "2026-12-31" });
     // A neutral category (and its subcategories) is neither income nor expense
@@ -308,6 +312,29 @@ describe("budget", () => {
     const rules = await get<BudgetRuleDto[]>("/api/budget/rules");
     await send("DELETE", `/api/budget/rules/${rules[0]!.id}`);
     expect((await get<BudgetBookingDto[]>("/api/budget/bookings?categoryId=none")).length).toBe(3);
+  });
+
+  it("does not count cash paid out at the till as invested", async () => {
+    const giro = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Giro" }));
+    await send("POST", "/api/budget/bookings", {
+      accountId: giro.id,
+      date: "2026-11-09",
+      amount: -7000,
+      counterparty: "REWE Markt GmbH",
+      purpose: "REWE SAGT DANKE. 07.11.2026 um 09:05:38 Uhr Zahlung 20,00 EUR Auszahlung 50,0 0 EUR",
+      splits: [
+        { categoryId: "preset-groceries", transfer: false, amount: -2000, note: "" },
+        { categoryId: null, transfer: true, amount: -5000, note: "" },
+      ],
+    });
+    await send("POST", "/api/budget/bookings", { accountId: giro.id, date: "2026-11-10", amount: -10000, counterparty: "Depot", purpose: "Sparplan", transfer: true });
+    const period = () => get<{ expenses: number; invested: number }>("/api/budget/period?month=2026-11");
+    expect(await period()).toMatchObject({ expenses: -2000, invested: 10000 });
+    expect((await get<BudgetBookingDto[]>("/api/budget/bookings?categoryId=invested&month=2026-11")).map((b) => b.counterparty)).toEqual(["Depot"]);
+    // With a cash account the money arrives there and both sides cancel out
+    const wallet = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "Bargeld", kind: "cash" }));
+    await send("POST", "/api/budget/bookings", { accountId: wallet.id, date: "2026-11-09", amount: 5000, counterparty: "REWE", transfer: true });
+    expect(await period()).toMatchObject({ expenses: -2000, invested: 10000 });
   });
 
   it("takes the opening balance from the file on an account's first import", async () => {

@@ -16,6 +16,7 @@ import {
   parseMoney,
   pathLinks,
   periodQuery,
+  FLOW_TREE_COLUMN,
   sankeyLayout,
   spreadLabels,
   shiftMonth,
@@ -336,6 +337,9 @@ function useWidth<T extends HTMLElement>() {
 
 type Flow = ReturnType<typeof budgetFlow>;
 
+/** Filter value of the bookings behind "invested" (transfers out of the everyday accounts). */
+const INVESTED = "invested";
+
 /** Sankey of the period: income → budget → expenses by top category → subcategories. */
 function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<string, string>; title: string; onPick: (categoryId: string | null) => void }) {
   const { t, locale } = useI18n();
@@ -343,13 +347,13 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
   const [ref, available] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<string | null>(null);
   const columns = Math.max(0, ...flow.nodes.map((n) => n.column + 1));
-  const rows = Math.max(1, ...Array.from({ length: columns }, (_, c) => flow.nodes.filter((n) => n.column === c).length));
+  const rows = Math.max(1, flow.rows, flow.nodes.filter((n) => n.column === 0).length);
   // Proportions like the app's: not wider than ~1000 px (wide screens stretched the bands into flat
   // blocks), and the height grows with the width; centred in the card, scrolls when narrower
   const width = Math.min(Math.max(available, 820), 1000);
   const height = Math.max(380, rows * 46, Math.round(width * 0.42));
   const nodeWidth = 12;
-  const layout = available > 0 ? sankeyLayout(flow.nodes, flow.links, { width, height, nodeWidth, gap: 8, maxGap: 30, marginLeft: 160, marginRight: 210 }) : null;
+  const layout = available > 0 ? sankeyLayout(flow.nodes, flow.links, { width, height, nodeWidth, gap: 8, maxGap: 30, marginLeft: 160, marginRight: 210, tree: { column: FLOW_TREE_COLUMN, slot: 24 } }) : null;
   // On hover the path through the node lights up, the rest fades
   const lit = hover && layout ? pathLinks(layout.links, hover, "middle") : null;
   const litNodes = lit ? new Set([hover, ...[...lit].flatMap((l) => [l.source, l.target])]) : null;
@@ -362,10 +366,13 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
         return nodes.map((n, i) => ({ n, y: ys[i]! }));
       }).flat()
     : [];
+  // What a click opens; the budget itself, the surplus and savings have no bookings of their own
+  const target = (key: string) => (meta.get(key)?.kind === "invested" ? INVESTED : meta.get(key)?.categoryId);
   const pick = (key: string) => {
-    const id = meta.get(key)?.categoryId;
+    const id = target(key);
     if (id !== undefined) onPick(id);
   };
+  const cursor = (key: string) => (target(key) === undefined ? "" : "cursor-pointer");
   const halo = "stroke-white dark:stroke-stone-900 [paint-order:stroke] [stroke-linejoin:round]";
 
   return (
@@ -387,7 +394,7 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
                     d={l.path}
                     fill={linkColor(colors, l)}
                     opacity={lit ? (lit.has(l) ? 0.75 : 0.1) : 0.35}
-                    className="cursor-pointer transition-opacity"
+                    className={`${cursor(key)} transition-opacity`}
                     onMouseEnter={() => setHover(key)}
                     onClick={() => pick(key)}
                   >
@@ -405,7 +412,7 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
                   rx={2}
                   fill={colors.get(n.key)}
                   opacity={litNodes && !litNodes.has(n.key) ? 0.3 : 1}
-                  className="cursor-pointer transition-opacity"
+                  className={`${cursor(n.key)} transition-opacity`}
                   onMouseEnter={() => setHover(n.key)}
                   onClick={() => pick(n.key)}
                 >
@@ -416,7 +423,7 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
                 const left = n.column === 0;
                 const x = left ? n.x - 8 : n.x + nodeWidth + 8;
                 return (
-                  <g key={n.key} className="cursor-pointer transition-opacity" opacity={litNodes && !litNodes.has(n.key) ? 0.35 : 1} onMouseEnter={() => setHover(n.key)} onClick={() => pick(n.key)}>
+                  <g key={n.key} className={`${cursor(n.key)} transition-opacity`} opacity={litNodes && !litNodes.has(n.key) ? 0.35 : 1} onMouseEnter={() => setHover(n.key)} onClick={() => pick(n.key)}>
                     {Math.abs(y - (n.y + n.height / 2)) > 6 && (
                       <line x1={left ? n.x : n.x + nodeWidth} y1={n.y + n.height / 2} x2={left ? x + 4 : x - 4} y2={y} className="stroke-stone-400 dark:stroke-stone-600" strokeWidth={1} />
                     )}
@@ -435,6 +442,14 @@ function MoneyFlow({ flow, colors, title, onPick }: { flow: Flow; colors: Map<st
           )
         )}
       </div>
+      {flow.investedMore !== null && !!flow.total && (
+        <p className="text-xs text-stone-500">
+          <button type="button" className="font-medium text-brand-700 hover:underline dark:text-brand-500" onClick={() => onPick(INVESTED)}>
+            {b.flowInvestedTotal(money(locale, flow.investedMore))}
+          </button>{" "}
+          {b.flowInvestedMore}
+        </p>
+      )}
     </section>
   );
 }
@@ -484,7 +499,7 @@ export function Donut({ slices, center, sub, active, onHover }: { slices: { key:
 }
 
 /** Expenses or income of the period per top category: list (expandable) and ring chart. */
-function CategoryBreakdown({ period, colors, categories, bookingsLink }: { period: BudgetPeriodDto; colors: Map<string, string>; categories: Categories; bookingsLink: (categoryId: string | null) => { to: "/finance/bookings"; search: { month: string; category: string } } }) {
+function CategoryBreakdown({ period, colors, categories, bookingsLink }: { period: BudgetPeriodDto; colors: Map<string, string>; categories: Categories; bookingsLink: (categoryId: string | null) => { to: "/finance/bookings"; search: { month: string; span?: string; category: string } } }) {
   const { t, locale } = useI18n();
   const b = t.budget;
   const [side, setSide] = useState<"out" | "in">("out");
@@ -609,7 +624,7 @@ export function BudgetPage() {
   );
   const colors = flowColors(flow);
   const maxHistory = Math.max(1, ...data.history.flatMap((h) => [h.income, -h.expenses]));
-  const bookingsLink = (categoryId: string | null) => ({ to: "/finance/bookings" as const, search: { month, category: categoryId ?? "none" } });
+  const bookingsLink = (categoryId: string | null) => ({ to: "/finance/bookings" as const, search: { month, ...(span !== "month" ? { span } : {}), category: categoryId ?? "none" } });
   const net = p.income + p.expenses;
 
   return (
@@ -646,7 +661,7 @@ export function BudgetPage() {
         ))}
       </div>
       {data.uncategorised > 0 && (
-        <Link {...bookingsLink(null)} className="card flex items-center gap-2 text-sm font-medium text-amber-700 hover:border-amber-500 dark:text-amber-400">
+        <Link to="/finance/bookings" search={{ month, category: "none" }} className="card flex items-center gap-2 text-sm font-medium text-amber-700 hover:border-amber-500 dark:text-amber-400">
           <Icon name="category" className="size-5" />
           <span className="flex-1">{b.uncategorised(data.uncategorised)}</span>
           <Icon name="chevron_right" className="size-4" />
@@ -756,17 +771,19 @@ const accountIcon = (kind: BudgetAccountKind): IconName =>
 export function BudgetBookingsPage() {
   const { t, locale } = useI18n();
   const b = t.budget;
-  const search = useSearch({ strict: false }) as { month?: string; account?: string; category?: string; q?: string };
+  const search = useSearch({ strict: false }) as { month?: string; span?: string; account?: string; category?: string; q?: string };
   const navigate = useNavigate();
   // "all": every month at once (e.g. all bookings without a category)
   const allMonths = search.month === "all";
   const month = search.month && !allMonths ? search.month : thisMonth();
+  // A quarter or year comes from the overview's links
+  const span: BudgetSpan = search.span === "year" || search.span === "quarter" ? search.span : "month";
   const go = (change: Partial<typeof search>) => {
     const next = { ...search, ...change };
     void navigate({ to: "/finance/bookings", search: Object.fromEntries(Object.entries(next).filter(([k, v]) => v && !(k === "month" && v === thisMonth()))) });
   };
   const [q, setQ] = useState(search.q ?? "");
-  const filter = { month: search.q || allMonths ? undefined : month, accountId: search.account, categoryId: search.category, q: search.q };
+  const filter = { ...(search.q || allMonths ? {} : budgetPeriod(span, month)), accountId: search.account, categoryId: search.category, q: search.q };
   const { data = [], isLoading, error } = useQuery({ queryKey: [...BUDGET, "bookings", filter], queryFn: () => api.budgetBookings(filter) });
   const { data: accounts = [] } = useQuery({ queryKey: [...BUDGET, "accounts"], queryFn: api.budgetAccounts });
   const categories = useCategories();
@@ -779,13 +796,13 @@ export function BudgetBookingsPage() {
         (allMonths ? (
           <div className="flex items-center gap-2">
             <h2 className="flex-1 text-lg font-semibold">{b.allMonths}</h2>
-            <button className="btn-secondary" onClick={() => go({ month: undefined })}>
+            <button className="btn-secondary" onClick={() => go({ month: undefined, span: undefined })}>
               <Icon name="calendar_month" className="size-4" />
               {b.byMonth}
             </button>
           </div>
         ) : (
-          <MonthNav month={month} onChange={(m) => go({ month: m })} />
+          <MonthNav month={month} onChange={(m) => go({ month: m })} span={span} />
         ))}
       <div className="flex flex-wrap gap-2">
         <select className="input w-auto" value={search.account ?? ""} onChange={(e) => go({ account: e.target.value || undefined })} aria-label={b.account}>
@@ -797,6 +814,7 @@ export function BudgetBookingsPage() {
         <select className="input w-auto" value={search.category ?? ""} onChange={(e) => go({ category: e.target.value || undefined })} aria-label={b.category}>
           <option value="">{b.allCategories}</option>
           <option value="none">{b.uncategorisedShort}</option>
+          <option value={INVESTED}>{b.investedFilter}</option>
           {categories.tops.map((top) => (
             <optgroup key={top.id} label={categories.name(top)}>
               <option value={top.id}>{categories.name(top)}</option>
@@ -815,8 +833,14 @@ export function BudgetBookingsPage() {
         >
           <input className="input min-w-32 flex-1" type="search" value={q} placeholder={b.search} onChange={(e) => setQ(e.target.value)} />
         </form>
+        {!search.q && !allMonths && span !== "month" && (
+          <button className="btn-secondary" onClick={() => go({ span: undefined })}>
+            <Icon name="calendar_month" className="size-4" />
+            {b.byMonth}
+          </button>
+        )}
         {!search.q && !allMonths && (
-          <button className="btn-secondary" onClick={() => go({ month: "all" })} title={b.allMonthsHint}>
+          <button className="btn-secondary" onClick={() => go({ month: "all", span: undefined })} title={b.allMonthsHint}>
             <Icon name="date_range" className="size-4" />
             {b.allMonths}
           </button>

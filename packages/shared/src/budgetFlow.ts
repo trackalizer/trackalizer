@@ -34,7 +34,14 @@ export interface BudgetFlow {
   expenses: number;
   /** The middle node: max(income, expenses). */
   total: number;
+  /** Rows of the expense side (a top category's parts, or itself): sets the height of the diagram. */
+  rows: number;
+  /** All that was invested when the diagram shows less of it (it ends at the surplus), else null. */
+  investedMore: number | null;
 }
+
+/** Column of the top categories; their subcategories stand beside them in the next one. */
+export const FLOW_TREE_COLUMN = 2;
 
 /**
  * Builds the graph from sums per category (signed cents; categoryId null = uncategorised). The
@@ -127,7 +134,10 @@ export function budgetFlow(
       }
     }
   }
-  return { nodes, links, income, expenses, total };
+  const parents = new Set(links.filter((l) => l.target.startsWith("sub:")).map((l) => l.source));
+  const rows = nodes.filter((n) => n.column === 3 || (n.column === FLOW_TREE_COLUMN && !parents.has(n.key))).length;
+  const investedMore = invested > Math.max(0, income - expenses) ? invested : null;
+  return { nodes, links, income, expenses, total, rows, investedMore };
 }
 
 /** Colours of the top categories in the money flow, in order of size; readable light and dark. */

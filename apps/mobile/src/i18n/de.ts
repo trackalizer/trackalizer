@@ -966,6 +966,7 @@ export const de = {
     savingsRate: "Sparquote",
     flowQuarter: "Quartal",
     flowInvested: "Angelegt",
+    flowInvestedMore: (amount: string) => `Insgesamt angelegt: ${amount}. Das Diagramm zeigt davon nur, was der Überschuss des Zeitraums deckt.`,
     invested: "Angelegt",
     quarterLabel: (q: number, year: string) => `${q}. Quartal ${year}`,
     flowMiddle: "Budget",

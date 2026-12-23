@@ -138,13 +138,19 @@ function neutralCategories(db: Db): Set<string> {
 /**
  * The parts of a booking that count as income or expense (not transfers, not in neutral
  * categories), their net, and what it moved out of an everyday account by transfer (invested).
+ * Cash paid out at the till with a purchase is not invested; with a cash account of its own
+ * (`cashAccount`) it stays in, as the booking there cancels it out.
  */
-function evaluate(b: BudgetBookingDto, neutral: Set<string>, everyday: Set<string>) {
+function evaluate(b: BudgetBookingDto, neutral: Set<string>, everyday: Set<string>, cashAccount = false) {
   const parts = bookingParts(b);
   const counted = parts.filter((p) => !p.transfer && !(p.categoryId && neutral.has(p.categoryId)));
-  const invested = everyday.has(b.accountId) ? -parts.filter((p) => p.transfer).reduce((a, p) => a + p.amount, 0) : 0;
+  const cash = cashAccount ? null : cardPayment(b.purpose).cash;
+  const invested = everyday.has(b.accountId) ? -parts.filter((p) => p.transfer && !(cash && p.amount === -cash)).reduce((a, p) => a + p.amount, 0) : 0;
   return { counted, net: counted.reduce((a, p) => a + p.amount, 0), invested, transfer: parts.some((p) => p.transfer) };
 }
+
+const everydayAccounts = (accounts: { id: string; kind: string }[]) => new Set(accounts.filter((a) => EVERYDAY_ACCOUNT_KINDS.includes(a.kind as BudgetAccountKind)).map((a) => a.id));
+const hasCashAccount = (accounts: { kind: string }[]) => accounts.some((a) => a.kind === "cash");
 
 /** Income, expenses (negative), money moved into investments and the sums per category of a period (transfers and neutral categories left out). */
 export function periodSummary(db: Db, me: string, from: string, to: string): BudgetPeriodDto {
@@ -158,10 +164,11 @@ export function periodSummary(db: Db, me: string, from: string, to: string): Bud
     .where(and(inArray(budgetBooking.accountId, ids), between(budgetBooking.date, from, to)))
     .all();
   const neutral = neutralCategories(db);
-  const everyday = new Set(accounts.filter((a) => EVERYDAY_ACCOUNT_KINDS.includes(a.kind as BudgetAccountKind)).map((a) => a.id));
+  const everyday = everydayAccounts(accounts);
+  const cashAccount = hasCashAccount(accounts);
   const sums = new Map<string | null, { amount: number; count: number }>();
   for (const b of bookingDtos(db, rows)) {
-    const e = evaluate(b, neutral, everyday);
+    const e = evaluate(b, neutral, everyday, cashAccount);
     if (e.net > 0) out.income += e.net;
     else out.expenses += e.net;
     out.invested += e.invested;
@@ -840,12 +847,18 @@ export const budgetRoutes = new Hono<AppEnv>()
     const db = c.get("db");
     const me = c.get("user")!.id;
     const q = c.req.valid("query");
-    const accounts = ownAccounts(db, me)
-      .map((a) => a.id)
-      .filter((id) => !q.accountId || id === q.accountId);
+    const own = ownAccounts(db, me);
+    const accounts = own.map((a) => a.id).filter((id) => !q.accountId || id === q.accountId);
     if (!accounts.length) return c.json([]);
+    const days = q.month ? periodDays({ month: q.month }) : q.quarter ? periodDays({ quarter: q.quarter }) : q.year ? periodDays({ year: q.year }) : null;
+    const everyday = everydayAccounts(own);
     let categoryFilter;
-    if (q.categoryId === "none") {
+    if (q.categoryId === "invested") {
+      categoryFilter = and(
+        inArray(budgetBooking.accountId, [...everyday]),
+        or(eq(budgetBooking.transfer, true), sql`exists (select 1 from budget_split s where s.booking_id = ${budgetBooking.id} and s.transfer = 1)`),
+      );
+    } else if (q.categoryId === "none") {
       categoryFilter = and(isNull(budgetBooking.categoryId), eq(budgetBooking.transfer, false), sql`not exists (select 1 from budget_split s where s.booking_id = ${budgetBooking.id})`);
     } else if (q.categoryId) {
       const ids = [q.categoryId, ...db.select({ id: budgetCategory.id }).from(budgetCategory).where(eq(budgetCategory.parentId, q.categoryId)).all().map((x) => x.id)];
@@ -861,7 +874,7 @@ export const budgetRoutes = new Hono<AppEnv>()
       .where(
         and(
           inArray(budgetBooking.accountId, accounts),
-          q.month ? between(budgetBooking.date, `${q.month}-01`, monthEnd(q.month)) : undefined,
+          days ? between(budgetBooking.date, days[0], days[1]) : undefined,
           categoryFilter,
           q.contractId ? or(eq(budgetBooking.contractId, q.contractId), sql`exists (select 1 from budget_split s where s.booking_id = ${budgetBooking.id} and s.contract_id = ${q.contractId})`) : undefined,
           text ? or(like(budgetBooking.counterparty, text), like(budgetBooking.purpose, text), like(budgetBooking.note, text)) : undefined,
@@ -870,7 +883,10 @@ export const budgetRoutes = new Hono<AppEnv>()
       .orderBy(desc(budgetBooking.date), desc(budgetBooking.createdAt))
       .limit(q.limit)
       .all();
-    return c.json(bookingDtos(db, rows));
+    const bookings = bookingDtos(db, rows);
+    if (q.categoryId !== "invested") return c.json(bookings);
+    const cashAccount = hasCashAccount(own);
+    return c.json(bookings.filter((b) => evaluate(b, new Set(), everyday, cashAccount).invested !== 0));
   })
   .post("/bookings", zodValidator("json", budgetBookingInputSchema), (c) => {
     const db = c.get("db");

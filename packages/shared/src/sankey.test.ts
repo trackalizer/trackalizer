@@ -57,6 +57,39 @@ describe("sankeyLayout", () => {
     ]);
   });
 
+  it("puts nodes beside their targets and leaves room beside those without", () => {
+    const nodes = [
+      { key: "mid", label: "", value: 200, column: 0 },
+      { key: "a", label: "", value: 100, column: 1 },
+      { key: "small", label: "", value: 1, column: 1 },
+      { key: "alone", label: "", value: 99, column: 1 },
+      { key: "a1", label: "", value: 60, column: 2 },
+      { key: "a2", label: "", value: 40, column: 2 },
+      { key: "small1", label: "", value: 1, column: 2 },
+    ];
+    const links = [
+      { source: "mid", target: "a", value: 100 },
+      { source: "mid", target: "small", value: 1 },
+      { source: "mid", target: "alone", value: 99 },
+      { source: "a", target: "a1", value: 60 },
+      { source: "a", target: "a2", value: 40 },
+      { source: "small", target: "small1", value: 1 },
+    ];
+    const l = sankeyLayout(nodes, links, { width: 300, height: 300, gap: 8, maxGap: 30, tree: { column: 1, slot: 24 } });
+    const at = (key: string) => l.nodes.find((n) => n.key === key)!;
+    const center = (key: string) => at(key).y + at(key).height / 2;
+    const end = (key: string) => at(key).y + at(key).height;
+    expect(l.nodes).toHaveLength(nodes.length);
+    expect(center("small")).toBeCloseTo(center("small1"));
+    expect(center("a")).toBeCloseTo((at("a1").y + end("a2")) / 2);
+    expect(end("small1")).toBeLessThan(at("alone").y);
+    expect(end("a2")).toBeLessThan(at("small").y);
+    // The least row height counts, and all of it fits
+    expect(center("small") - end("a2")).toBeGreaterThanOrEqual(12 + 8 - 0.01);
+    expect(at("a1").y).toBeGreaterThanOrEqual(-0.01);
+    expect(end("alone")).toBeLessThanOrEqual(300.01);
+  });
+
   it("finds the path through a node, not on through the hub", () => {
     const links = [
       { source: "salary", target: "mid", value: 3 },
@@ -99,7 +132,7 @@ describe("budgetFlow", () => {
       texts,
       15000,
     );
-    expect(f).toMatchObject({ income: 301000, expenses: 86000, total: 301000 });
+    expect(f).toMatchObject({ income: 301000, expenses: 86000, total: 301000, rows: 7, investedMore: null });
     expect(f.nodes.map((n) => [n.key, n.column, n.label, n.value])).toEqual([
       ["in:salary", 0, "salary", 300000],
       ["in:interest", 0, "interest", 1000],
@@ -134,5 +167,15 @@ describe("budgetFlow", () => {
       ["middle", 2500],
       ["out:housing", 2500],
     ]);
+    expect(f.rows).toBe(1);
+  });
+
+  it("tells when more was invested than the surplus it shows", () => {
+    const flow = (rent: number, invested: number) => budgetFlow([{ categoryId: "salary", amount: 1000 }, { categoryId: "rent", amount: rent }], categories, (c) => c.name!, texts, invested);
+    expect(flow(-600, 400).investedMore).toBeNull();
+    expect(flow(-600, 500)).toMatchObject({ investedMore: 500 });
+    expect(flow(-600, 500).nodes.find((n) => n.key === "invested")!.value).toBe(400);
+    expect(flow(-1200, 500)).toMatchObject({ investedMore: 500 });
+    expect(flow(-1200, -100).investedMore).toBeNull();
   });
 });

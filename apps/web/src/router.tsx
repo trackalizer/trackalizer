@@ -140,7 +140,7 @@ const budgetBookingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/finance/bookings",
   component: BudgetBookingsPage,
-  validateSearch: (s: Record<string, unknown>): { month?: string; account?: string; category?: string; q?: string } => strings(s, ["month", "account", "category", "q"]),
+  validateSearch: (s: Record<string, unknown>): { month?: string; span?: string; account?: string; category?: string; q?: string } => strings(s, ["month", "span", "account", "category", "q"]),
 });
 const budgetLimitsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/limits", component: BudgetLimitsPage, validateSearch: (s: Record<string, unknown>): { month?: string } => strings(s, ["month"]) });
 const budgetAccountsRoute = createRoute({ getParentRoute: () => appRoute, path: "/finance/accounts", component: BudgetAccountsPage });

@@ -53,6 +53,12 @@ export interface SankeyOptions {
   /** Room left of the first and right of the last column (for labels). */
   marginLeft?: number;
   marginRight?: number;
+  /**
+   * Nodes of this column stand beside their targets in the next one, so a subcategory never ends up
+   * next to a stranger; beside a node without targets the next column stays empty. `slot` is the
+   * least height a row gets (room for its label).
+   */
+  tree?: { column: number; slot: number };
 }
 
 const bandPath = (x0: number, y0: number, x1: number, y1: number, w: number) => {
@@ -63,7 +69,8 @@ const bandPath = (x0: number, y0: number, x1: number, y1: number, w: number) => 
 /**
  * Lays out the nodes column by column in the given order, each column centred vertically. The
  * fullest column (with the least gap) sets the scale; the others spread up to `maxGap`. Bands leave a node in the order of their targets and arrive in
- * the order of their sources, so they don't cross needlessly. Nodes with value ≤ 0 and their links
+ * the order of their sources, so they don't cross needlessly. With `tree`, two columns are laid out
+ * together, row by row. Nodes with value ≤ 0 and their links
  * are left out.
  */
 export function sankeyLayout(nodeInputs: SankeyNodeInput[], linkInputs: SankeyLinkInput[], options: SankeyOptions): SankeyLayout {
@@ -75,20 +82,64 @@ export function sankeyLayout(nodeInputs: SankeyNodeInput[], linkInputs: SankeyLi
   const room = (list: SankeyNodeInput[]) => height - Math.max(0, list.length - 1) * gap;
   const totals = columns.map((list) => list.reduce((a, n) => a + n.value, 0));
   const scale = Math.max(0, Math.min(...columns.map((list, c) => (totals[c]! > 0 ? room(list) / totals[c]! : Infinity))));
-  const safeScale = Number.isFinite(scale) ? scale : 0;
+  let safeScale = Number.isFinite(scale) ? scale : 0;
+  // The rows of the tree: a node's targets, or the node itself when it has none
+  const { tree } = options;
+  const branches = (tree ? (columns[tree.column] ?? []) : []).map((node) => {
+    const targets = new Set(linkInputs.filter((l) => l.source === node.key && l.value > 0).map((l) => l.target));
+    const children = (columns[tree!.column + 1] ?? []).filter((n) => targets.has(n.key));
+    return { node, children, rows: children.length ? children : [node] };
+  });
+  const rows = branches.flatMap((b) => b.rows);
+  const slot = tree ? Math.max(0, Math.min(tree.slot, (height - Math.max(0, rows.length - 1) * gap) / Math.max(1, rows.length))) : 0;
+  const rowHeight = (n: SankeyNodeInput) => Math.max(slot, n.value * safeScale);
+  const rowsHeight = () => rows.reduce((a, n) => a + rowHeight(n), 0) + Math.max(0, rows.length - 1) * gap;
+  if (rows.length && rowsHeight() > height) {
+    // Small rows take more than their share: the largest scale at which all fit
+    let low = 0;
+    let high = safeScale;
+    for (let i = 0; i < 40; i++) {
+      safeScale = (low + high) / 2;
+      if (rowsHeight() > height) high = safeScale;
+      else low = safeScale;
+    }
+    safeScale = low;
+  }
   const span = width - marginLeft - marginRight - nodeWidth;
   const columnX = (c: number) => marginLeft + (columnCount > 1 ? (span * c) / (columnCount - 1) : span / 2);
 
   const nodes: SankeyNode[] = [];
   const byKey = new Map<string, SankeyNode>();
+  const place = (n: SankeyNodeInput, y: number) => {
+    const node = { ...n, x: columnX(n.column), y, height: n.value * safeScale };
+    nodes.push(node);
+    byKey.set(n.key, node);
+    return node;
+  };
+  const placeTree = () => {
+    const spare = height - rowsHeight();
+    const extra = rows.length > 1 ? Math.min(maxGap - gap, Math.max(0, spare / (rows.length - 1))) : 0;
+    let y = (spare - Math.max(0, rows.length - 1) * extra) / 2;
+    const placed = branches.map(({ node, children, rows: own }) => {
+      const centers = own.map((n) => {
+        const center = y + rowHeight(n) / 2;
+        y += rowHeight(n) + gap + extra;
+        return center;
+      });
+      const middle = (centers[0]! - (own[0]!.value * safeScale) / 2 + centers.at(-1)! + (own.at(-1)!.value * safeScale) / 2) / 2;
+      return { node, middle, children: children.map((n, i) => ({ n, center: centers[i]! })) };
+    });
+    for (const p of placed) place(p.node, p.middle - (p.node.value * safeScale) / 2);
+    for (const { n, center } of placed.flatMap((p) => p.children)) place(n, center - (n.value * safeScale) / 2);
+  };
   columns.forEach((list, c) => {
+    if (branches.length && c === tree!.column) return placeTree();
+    if (branches.length && c === tree!.column + 1) return;
     const spare = height - totals[c]! * safeScale;
     const columnGap = list.length > 1 ? Math.min(maxGap, Math.max(gap, spare / (list.length - 1))) : 0;
     let y = (spare - Math.max(0, list.length - 1) * columnGap) / 2;
     for (const n of list) {
-      const node = { ...n, x: columnX(c), y, height: n.value * safeScale };
-      nodes.push(node);
-      byKey.set(n.key, node);
+      const node = place(n, y);
       y += node.height + columnGap;
     }
   });

@@ -148,10 +148,16 @@ export const budgetRuleInputSchema = z
   .refine((r) => r.amountMin === null || r.amountMax === null || r.amountMin <= r.amountMax, { message: "invalid_input" });
 export type BudgetRuleInput = z.input<typeof budgetRuleInputSchema>;
 
+const quarterSchema = z.string().regex(/^\d{4}-Q[1-4]$/, { message: "invalid_input" });
+const yearSchema = z.string().regex(/^\d{4}$/, { message: "invalid_input" });
+
 export const budgetBookingQuerySchema = z.object({
+  /** One of month, quarter ("2026-Q4") or year; none = all bookings. */
   month: monthSchema.optional(),
+  quarter: quarterSchema.optional(),
+  year: yearSchema.optional(),
   accountId: z.string().min(1).optional(),
-  /** A category: bookings (or split parts) in it or its subcategories; "none" = not categorised. */
+  /** A category: bookings (or split parts) in it or its subcategories; "none" = not categorised, "invested" = what `BudgetPeriodDto.invested` sums. */
   categoryId: z.string().min(1).optional(),
   q: z.string().trim().max(100).optional(),
   /** A contract: bookings linked to it, also through a split part. */
@@ -164,8 +170,8 @@ export const budgetMonthQuerySchema = z.object({ month: monthSchema, /** Length 
 /** A period for sums: one month, quarter ("2026-Q4") or calendar year. */
 export const budgetPeriodQuerySchema = z.union([
   z.object({ month: monthSchema }),
-  z.object({ quarter: z.string().regex(/^\d{4}-Q[1-4]$/, { message: "invalid_input" }) }),
-  z.object({ year: z.string().regex(/^\d{4}$/, { message: "invalid_input" }) }),
+  z.object({ quarter: quarterSchema }),
+  z.object({ year: yearSchema }),
 ]);
 export type BudgetPeriod = { month: string } | { quarter: string } | { year: string };
 export type BudgetSpan = "month" | "quarter" | "year";
@@ -198,7 +204,7 @@ export interface BudgetPeriodDto {
   expenses: number;
   /**
    * Money moved out of the everyday accounts by transfers (into a depot, savings, …; positive), net:
-   * transfers between two everyday accounts cancel out, money taken back reduces it.
+   * transfers between two everyday accounts cancel out, money taken back reduces it. Cash-back at a till is no investment (left out without a cash account).
    */
   invested: number;
   categories: { categoryId: string | null; amount: number; count: number }[];

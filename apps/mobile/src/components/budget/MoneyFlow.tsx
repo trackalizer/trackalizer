@@ -1,4 +1,4 @@
-import { FLOW_COLORS, FLOW_PALETTE, linkColor, pathLinks, sankeyLayout, spreadLabels, type BudgetFlow, type BudgetPeriodDto } from "@trackalizer/shared";
+import { FLOW_COLORS, FLOW_PALETTE, FLOW_TREE_COLUMN, linkColor, pathLinks, sankeyLayout, spreadLabels, type BudgetFlow, type BudgetPeriodDto } from "@trackalizer/shared";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
@@ -19,11 +19,11 @@ export function MoneyFlow({ flow, colors }: { flow: BudgetFlow; colors: Map<stri
   const [available, setAvailable] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const columns = Math.max(0, ...flow.nodes.map((n) => n.column + 1));
-  const rows = Math.max(1, ...Array.from({ length: columns }, (_, i) => flow.nodes.filter((n) => n.column === i).length));
+  const rows = Math.max(1, flow.rows, flow.nodes.filter((n) => n.column === 0).length);
   const height = Math.max(340, rows * 42);
   const width = Math.max(available, 700);
   const nodeWidth = 10;
-  const layout = available > 0 ? sankeyLayout(flow.nodes, flow.links, { width, height, nodeWidth, gap: 8, maxGap: 28, marginLeft: 125, marginRight: 175 }) : null;
+  const layout = available > 0 ? sankeyLayout(flow.nodes, flow.links, { width, height, nodeWidth, gap: 8, maxGap: 28, marginLeft: 125, marginRight: 175, tree: { column: FLOW_TREE_COLUMN, slot: 22 } }) : null;
   // The tapped node's path lights up, the rest fades
   const lit = picked && layout ? pathLinks(layout.links, picked, "middle") : null;
   const litNodes = lit ? new Set([picked, ...[...lit].flatMap((l) => [l.source, l.target])]) : null;
@@ -99,6 +99,7 @@ export function MoneyFlow({ flow, colors }: { flow: BudgetFlow; colors: Map<stri
       ) : (
         <Text style={{ color: c.muted, fontSize: 12 }}>{b.flowHint}</Text>
       )}
+      {flow.investedMore !== null && !!flow.total && <Text style={{ color: c.muted, fontSize: 12 }}>{b.flowInvestedMore(money(locale, flow.investedMore))}</Text>}
     </View>
   );
 }

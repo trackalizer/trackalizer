@@ -35,6 +35,12 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Finances:** in the money flow, subcategories stand beside their category; before, a small one could
+  end up next to "Invested". A click on "Invested" opens the transfers behind it, and a note gives the
+  whole amount when more was invested than the surplus shown.
+- **Finances:** a click in a quarter's or year's money flow or categories opens the bookings of that
+  period, not only of one month.
+- **Finances:** cash paid out at the till with a purchase no longer counts as invested.
 - **Finances:** a space the bank puts into the middle of a value (mandate, creditor id, time or
   cash-back in a booking text) no longer keeps a booking from its contract or receipt. Bookings
   already there are matched again by themselves.
