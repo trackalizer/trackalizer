@@ -41,13 +41,13 @@ export const DEFAULT_AI_FEATURES: Record<AiFeature, AiFeatureSettings> = {
   label: { model: "claude-haiku-5-5", effort: "low" },
   body: { model: "claude-haiku-5-5", effort: "low" },
   // Calendar grids with colour legends are easy to misread; a mid-size model reads them reliably
-  dates: { model: "claude-sonnet-5-5", effort: "low" },
+  dates: { model: "claude-sonnet-5-6", effort: "low" },
   // Receipts are dense, abbreviated and need discounts and deposit attached to the right line
-  receipt: { model: "claude-sonnet-5-5", effort: "medium" },
+  receipt: { model: "claude-sonnet-5-6", effort: "medium" },
   // A few numbers off a dashboard or a fuel pump: a small model is enough
   vehicle: { model: "claude-haiku-5-5", effort: "low" },
   // Bank statements: long, multi-page, columns often torn apart; every booking and both balances must be right
-  statement: { model: "claude-sonnet-5-5", effort: "medium" },
+  statement: { model: "claude-sonnet-5-6", effort: "medium" },
 };
 
 export const aiSettingsInputSchema = z.object({
@@ -70,7 +70,7 @@ export const DEFAULT_AI_SETTINGS = {
   enabled: false,
   provider: "anthropic",
   // Opus 5.6 is opt-in: the provider keeps its requests for 30 days and rejects accounts without data retention
-  model: "claude-opus-5-5",
+  model: "claude-sonnet-5-6",
   effort: "medium",
   promptCaching: true,
   refusalFallback: true,

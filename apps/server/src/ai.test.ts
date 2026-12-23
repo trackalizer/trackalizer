@@ -88,10 +88,10 @@ describe("ai settings api", () => {
     const initial = (await (await app.request("/api/ai/settings", { headers })).json()) as AiSettingsDto;
     expect(initial).toMatchObject({
       enabled: false,
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-6",
       features: { estimate: { model: null, effort: null }, label: { model: "claude-haiku-5-5", effort: "low" },
         body: { model: "claude-haiku-5-5", effort: "low" },
-        dates: { model: "claude-sonnet-5-5", effort: "low" },
+        dates: { model: "claude-sonnet-5-6", effort: "low" },
       },
       hasKey: false,
     });
@@ -340,7 +340,7 @@ describe("ai settings api", () => {
       note: "Jahr aus dem Brief",
     });
     const sent = requests.at(-1) as { model: string; messages: { content: { type: string }[] }[] };
-    expect(sent.model).toBe("claude-sonnet-5-5");
+    expect(sent.model).toBe("claude-sonnet-5-6");
     expect(sent.messages[0]!.content[0]!.type).toBe("document");
     expect((await post("dates", { file: image, year: 2027 })).status).toBe(200);
     reply = { stop_reason: "end_turn", parsed_output: { readable: false, items: [], note: "" } };

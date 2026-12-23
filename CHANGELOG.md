@@ -12,11 +12,13 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Added
 
-- **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. The defaults stay
-  as they are. Opus 5.6 only works with Anthropic accounts that allow 30-day data retention.
+- **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. Opus 5.6 only
+  works with Anthropic accounts that allow 30-day data retention.
 
 ### Changed
 
+- **AI:** the default model is now Claude Sonnet 5.6 (before: Opus 5.5 in general, Sonnet 5.5 for
+  dates, receipts and statements). Settings you have already saved stay as they are.
 - **Profile:** after a password change the page says what stays valid (API tokens, connected AI
   apps, passkeys, the calendar address) and where to remove it.
 - **Connected AI apps:** the approval page says that the app chose its name itself. For an app on the

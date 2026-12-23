@@ -247,10 +247,10 @@ income statements in `depots.md`. Shared by several areas:
 - **Personal settings** (`user_setting`: user, key → JSON), e.g. `ai`, `areas` (app areas on/off,
   pinned, order; `GET/PUT /api/profile/areas`, completed to all known areas by `completeAreaSettings`).
 - **AI** (`apps/server/src/ai.ts`): per user provider (Anthropic for now), general model (Claude
-  Opus 5.5 default, Opus 5.6, Sonnet 5.6, Sonnet 5.5, Haiku 5.5; Opus 5.6 needs 30-day data retention at the provider, so it is opt-in) and effort (low/medium/high), prompt caching,
+  Sonnet 5.6 default, Opus 5.6, Opus 5.5, Sonnet 5.5, Haiku 5.5; Opus 5.6 needs 30-day data retention at the provider, so it is opt-in) and effort (low/medium/high), prompt caching,
   refusal fallback, own API key. Each function (`AI_FEATURES`: estimate, label, body, dates, receipt, vehicle, statement) can override
   model and effort (`features` in the stored setting, null = general; default: Haiku at low
-  effort for labels and scale images, general for estimates); `PUT /api/ai/features/:feature` saves one function
+  effort for labels, scale images and vehicles, Sonnet 5.6 for dates, receipts and statements, general for estimates); `PUT /api/ai/features/:feature` saves one function
   without touching the rest. New functions are added to `AI_FEATURES` and get their own page. Official SDK `@anthropic-ai/sdk`. "Test connection" looks up the
   model (no tokens). The client factory is injectable for tests. Off unless enabled and a key is
   stored.
