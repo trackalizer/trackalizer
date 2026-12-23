@@ -1390,7 +1390,7 @@ export const de = {
       amount: "Betrag (€)",
       interval: "Rhythmus",
       startDate: "Beginn",
-      endDate: "Beendet am",
+      endDate: "Vertragsende (gekündigt zum)",
       retirementMonthly: "Im Ruhestand pro Monat (€)",
       retirementSame: "wie heute",
       retirementHint:
@@ -1422,6 +1422,7 @@ export const de = {
       missingHint: (date: string) => `Fällig war ${date} – gekündigt, Lastschrift geplatzt oder neues Mandat?`,
       priceChange: (from: string, to: string, date: string) => `Preis geändert: ${from} → ${to} (seit ${date})`,
       confirmPrice: "Übernehmen",
+      endsOn: (date: string) => `endet am ${date}, verlängert sich nicht`,
       cancelBy: (date: string, end: string) => `kündigen bis ${date} zum ${end}`,
       cancelAnytime: (end: string) => `kündbar zum ${end}`,
       cancelSoon: "Kündigungsfrist bald",

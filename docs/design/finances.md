@@ -328,7 +328,7 @@ dismisses the key.
 ### Derived values (`contractStatus`)
 
 - Cost per month from amount and interval; per year the next twelve months, a planned price from
-  its day on; irregular: the bookings of the last 12 months. Totals over running contracts (not
+  its day on, and only up to the contract's end (by days); irregular: the bookings of the last 12 months. Totals over running contracts (not
   archived, not ended).
 - **Planned price** (`upcomingPrice`): a `contract_price` row after today with another amount (a
   cheaper first year, an announced raise). A new contract takes one in its form ("new price from");
@@ -353,7 +353,8 @@ dismisses the key.
 - **Cancellation** (`cancellation`): to the term's end – the first end (minimum term, then steps of
   the renewal, month ends kept) whose deadline (end − notice) is today or later; to a month's end or
   any day – "now", ending after the notice, not before the start or the minimum term. `soon` within 60 days of a
-  real deadline.
+  real deadline. None when the contract ends by then anyway (`endDate` in the future = cancelled or
+  fixed term): the card then shows the end instead, and no next payment from that day on.
 
 ### UI and MCP
 

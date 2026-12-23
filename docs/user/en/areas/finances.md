@@ -231,6 +231,9 @@ category, e.g. everything under "Housing"); the switch above the list remembers 
   stays in the history. **Read the price history from the bookings** (in the "… prices" dialog)
   builds the history again from the bookings; a planned price stays. A line below says what it
   found, such as “No price change found”.
+- **Cancelled:** enter the last day under **End of contract (cancelled to)**. Until then the card
+  shows "ends on …, does not renew" instead of the cancellation deadline, and the yearly costs
+  count it only up to that day. After it the contract counts as ended.
 - **Planned price:** when a contract is cheaper in the first year or a raise is announced, enter
   **New price** and **from** when creating it; for an existing contract use the "… prices" dialog
   (from the edit dialog via **Edit prices and planned prices**). The card shows it, highlighted from 60 days before;

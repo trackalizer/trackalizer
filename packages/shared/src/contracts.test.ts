@@ -176,6 +176,12 @@ describe("status", () => {
     expect(contractStatus({ ...ahead, startDate: null }, [], "2026-12-22").nextDue).toBe("2028-12-21");
     // With conditions the term does not move the payments
     expect(contractStatus({ ...ahead, mandateRef: "M" }, [], "2027-01-05").nextDue).toBe("2027-12-21");
+    // Cancelled: the year's cost only up to the end, the month's as today
+    expect(contractStatus({ ...base, endDate: "2026-07-05" }, [], "2026-06-05")).toMatchObject({ monthly: 1000, yearly: Math.round((12000 * 30) / 365) });
+    expect(contractStatus({ ...base, endDate: "2030-01-01" }, [], "2026-06-05").yearly).toBe(12000);
+    // Cancelled: no payment for the time from the end on
+    expect(contractStatus({ ...ahead, endDate: "2028-12-21" }, [], "2026-12-22").nextDue).toBeNull();
+    expect(contractStatus({ ...ahead, endDate: "2029-01-31" }, [], "2026-12-22").nextDue).toBe("2028-12-21");
     expect(contractStatus({ ...base, interval: 3, amount: 3000 }, [], "2026-06-05")).toMatchObject({ monthly: 1000, yearly: 12000 });
     expect(contractStatus({ ...base, interval: 0 }, [{ date: "2026-05-01", amount: -500 }, { date: "2025-01-01", amount: -900 }], "2026-06-05")).toMatchObject({ yearly: 500, nextDue: null });
   });
@@ -202,6 +208,9 @@ describe("status", () => {
     expect(cancellation({ ...later, noticeTo: "month" }, "2026-06-10")).toMatchObject({ endsAt: "2026-07-31" });
     expect(cancellation(later, "2026-08-01")).toMatchObject({ endsAt: "2026-08-01" });
     expect(cancellation({ ...c, noticeMonths: null }, "2026-06-10")).toBeNull();
+    // Cancelled to the term's end: nothing left to cancel; a later end leaves the earlier one open
+    expect(cancellation({ ...c, endDate: "2026-12-31" }, "2026-08-15")).toBeNull();
+    expect(cancellation({ ...c, endDate: "2040-12-31" }, "2026-08-15")).toMatchObject({ endsAt: "2026-12-31" });
     expect(cancellation({ ...c, minTermUntil: null }, "2026-06-10")).toBeNull();
   });
 });
@@ -270,6 +279,9 @@ describe("planned prices", () => {
     expect(s.monthly).toBe(1999);
     // 174 of 365 days at the old price, the rest at the new one
     expect(s.yearly).toBe(Math.round((1999 * (174 / 365) + 3999 * (191 / 365)) * 12));
+    // Ends 200 days on: 26 of them at the new price; before the new price: none
+    expect(contractStatus({ ...c, endDate: "2026-12-27" }, bookings, "2026-06-10", prices).yearly).toBe(Math.round((1999 * (174 / 365) + 3999 * (26 / 365)) * 12));
+    expect(contractStatus({ ...c, endDate: "2026-09-18" }, bookings, "2026-06-10", prices).yearly).toBe(Math.round(1999 * (100 / 365) * 12));
     expect(contractStatus(c, bookings, "2026-10-15", prices).upcomingPrice?.soon).toBe(true);
   });
   it("takes a debit at the planned price as no surprise", () => {

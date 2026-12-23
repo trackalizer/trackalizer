@@ -139,7 +139,7 @@ export interface ContractDto extends ContractMatch {
 }
 
 export interface ContractStatus {
-  /** Cents per month and per year (irregular: from the bookings of the last 12 months). */
+  /** Cents per month and in the next twelve months, at most to the contract's end (irregular: from the bookings of the last 12 months). */
   monthly: number;
   yearly: number;
   lastDate: string | null;
@@ -528,7 +528,8 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
  * When the contract can be cancelled: with notice to the end of a term, the first term end whose
  * deadline (end − notice) is today or later – terms run from the minimum term on in steps of
  * the renewal (monthly without one); to a month's end or any day it is "now", ending after the
- * notice (not before the start or the minimum term). Null without a notice period or once ended.
+ * notice (not before the start or the minimum term). Null without a notice period, once ended, or
+ * when the contract ends by then anyway (cancelled: its end date is set).
  */
 export function cancellation(
   c: { noticeMonths: number | null; noticeTo: NoticeTo; minTermUntil: string | null; autoRenewMonths: number | null; startDate: string | null; endDate: string | null },
@@ -536,12 +537,10 @@ export function cancellation(
 ): Cancellation | null {
   if (c.noticeMonths === null || (c.endDate && c.endDate <= today)) return null;
   const n = c.noticeMonths;
-  const result = (cancelBy: string, endsAt: string, deadline: boolean): Cancellation => ({
-    cancelBy,
-    endsAt,
-    deadline,
-    soon: deadline && dayNumber(cancelBy) - dayNumber(today) <= CANCEL_SOON_DAYS,
-  });
+  const result = (cancelBy: string, endsAt: string, deadline: boolean): Cancellation | null =>
+    c.endDate && endsAt >= c.endDate
+      ? null
+      : { cancelBy, endsAt, deadline, soon: deadline && dayNumber(cancelBy) - dayNumber(today) <= CANCEL_SOON_DAYS };
   const termEnd = c.minTermUntil;
   if (c.noticeTo === "term" || (termEnd && addMonths(termEnd, -n) >= today)) {
     if (!termEnd) return null;
@@ -587,9 +586,12 @@ export function contractStatus(
   const yearAgo = addMonths(today, -12);
   const lastYear = -bookings.filter((b) => b.date > yearAgo).reduce((s, b) => s + b.amount, 0);
   const planned = ended || c.interval <= 0 ? undefined : upcomingPrice(prices, today, c.amount);
-  // Per month the price of today; per year the next twelve months, a planned price from its day on
-  const share = planned ? Math.min(1, Math.max(0, (dayNumber(planned.fromDate) - dayNumber(today)) / 365)) : 1;
-  const yearly = c.interval > 0 ? Math.round(((c.amount * share + (planned?.amount ?? 0) * (1 - share)) * 12) / c.interval) : lastYear;
+  // Per month the price of today; per year the next twelve months: a planned price from its day on,
+  // and only up to the contract's end
+  const shareUntil = (date: string) => Math.min(1, Math.max(0, (dayNumber(date) - dayNumber(today)) / 365));
+  const total = c.endDate && !ended ? shareUntil(c.endDate) : 1;
+  const share = planned ? Math.min(total, shareUntil(planned.fromDate)) : total;
+  const yearly = c.interval > 0 ? Math.round(((c.amount * share + (planned?.amount ?? 0) * (total - share)) * 12) / c.interval) : lastYear;
   const monthly = c.interval > 0 ? Math.round(c.amount / c.interval) : Math.round(lastYear / 12);
   let nextDue: string | null = null;
   let missing = false;
@@ -606,6 +608,8 @@ export function contractStatus(
       for (let i = 0; i < 2000 && nextDue < today; i++) nextDue = addMonths(nextDue, c.interval);
     }
   }
+  // The period from the end on is not paid for any more
+  if (nextDue && c.endDate && nextDue >= c.endDate) nextDue = null;
   let priceChange: ContractStatus["priceChange"] = null;
   if (!ended && c.interval > 0 && bookings.length) {
     const latest = -bookings[0]!.amount;

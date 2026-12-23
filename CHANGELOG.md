@@ -38,6 +38,9 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Contracts:** a cancelled contract shows when it ends (web and app). Before, nothing on its card said so until
+  the day had passed, and it could still ask to be cancelled or name a payment after its end. The costs per year
+  count it only up to its end. On phones the contract cards no longer run off the screen.
 - **Depots:** on phones the holdings table of a depot shows the security's name again; before, the shares were
   drawn over it.
 - **Finances:** in the money flow, subcategories stand beside their category; before, a small one could

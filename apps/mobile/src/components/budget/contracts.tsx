@@ -65,7 +65,7 @@ export function useGroupContracts() {
     ).filter((g) => g.items.length);
 }
 
-/** Missing payment, price change, planned price and cancellation date of a contract; amber when soon. */
+/** Missing payment, price change, planned price, set end and cancellation date of a contract; amber when soon. */
 export function ContractWarnings({ contract }: { contract: ContractDto }) {
   const { t, locale } = useI18n();
   const k = t.budget.contracts;
@@ -83,6 +83,7 @@ export function ContractWarnings({ contract }: { contract: ContractDto }) {
     s.upcomingPrice
       ? line("schedule", s.upcomingPrice.soon ? c.warn : c.muted, k.upcomingPrice(dayText(locale, s.upcomingPrice.date), money(locale, s.upcomingPrice.to), money(locale, s.upcomingPrice.from)), s.upcomingPrice.soon)
       : null,
+    contract.endDate && !contractEnded(contract) ? line("event-busy", c.text, k.endsOn(dayText(locale, contract.endDate)), true) : null,
     s.cancellation
       ? line(
           s.cancellation.soon ? "warning" : "event",

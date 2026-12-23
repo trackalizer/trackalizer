@@ -214,6 +214,12 @@ export function BudgetContractsPage() {
             {k.upcomingPrice(dateText(locale, s.upcomingPrice.date), money(locale, s.upcomingPrice.to), money(locale, s.upcomingPrice.from))}
           </p>
         )}
+        {!isEnded && c.endDate && (
+          <p className="flex items-center gap-1.5 text-sm font-medium text-stone-700 dark:text-stone-200">
+            <Icon name="event_busy" className="size-4 shrink-0" />
+            {k.endsOn(dateText(locale, c.endDate))}
+          </p>
+        )}
         {s.cancellation && (
           <p className={`flex items-center gap-1.5 text-sm ${s.cancellation.soon ? "font-medium text-amber-700 dark:text-amber-400" : "text-stone-600 dark:text-stone-300"}`}>
             <Icon name={s.cancellation.soon ? "warning" : "schedule"} className="size-4 shrink-0" />
@@ -349,7 +355,7 @@ export function BudgetContractsPage() {
         groups.map((g) => (
           <div key={g.key} className="space-y-2">
             <h2 className="font-semibold">{g.label}</h2>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{g.items.map(card)}</div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{g.items.map(card)}</div>
           </div>
         ))
       )}

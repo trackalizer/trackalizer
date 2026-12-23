@@ -1388,7 +1388,7 @@ export const en: Messages = {
       amount: "Amount (€)",
       interval: "Interval",
       startDate: "Start",
-      endDate: "Ended on",
+      endDate: "End of contract (cancelled to)",
       retirementMonthly: "In retirement per month (€)",
       retirementSame: "as today",
       retirementHint:
@@ -1420,6 +1420,7 @@ export const en: Messages = {
       missingHint: (date: string) => `It was due ${date} – cancelled, debit returned or a new mandate?`,
       priceChange: (from: string, to: string, date: string) => `Price changed: ${from} → ${to} (since ${date})`,
       confirmPrice: "Take over",
+      endsOn: (date: string) => `ends on ${date}, does not renew`,
       cancelBy: (date: string, end: string) => `cancel by ${date} to end ${end}`,
       cancelAnytime: (end: string) => `can end ${end}`,
       cancelSoon: "Cancellation deadline soon",

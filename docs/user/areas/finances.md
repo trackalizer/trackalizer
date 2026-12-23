@@ -242,6 +242,9 @@ merkt sich deine Wahl.
   Preis, der alte bleibt im Verlauf. **Preisverlauf aus den Buchungen lesen** (im Fenster
   „… Preise“) baut den Verlauf neu aus den Buchungen auf; ein geplanter Preis bleibt stehen.
   Darunter steht, was dabei herauskam, etwa „Keine Preisänderung gefunden“.
+- **Gekündigt:** Trage bei **Vertragsende (gekündigt zum)** den letzten Tag ein. Bis dahin zeigt die
+  Kachel „endet am …, verlängert sich nicht“ statt der Kündigungsfrist, und die Jahreskosten
+  rechnen ihn nur noch bis dahin. Danach zählt der Vertrag als beendet.
 - **Geplanter Preis:** Kostet ein Vertrag im ersten Jahr weniger oder ist eine Erhöhung
   angekündigt, trägst du beim Anlegen **Neuer Preis** und **gilt ab** ein, bei einem bestehenden
   Vertrag im Fenster „… Preise“ (aus dem Bearbeiten-Dialog über **Preise und geplante Preise
