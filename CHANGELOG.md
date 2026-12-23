@@ -29,6 +29,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Fixed
 
+- **Contracts:** a contract that starts later and can be cancelled at any time no longer shows an end
+  before its start.
 - **Users:** when an admin sets a new password with the box ticked, passkeys, the calendar address,
   devices trusted for two-factor sign-in and sessions opened in the meantime are removed as well,
   not only API tokens and connected AI apps.

@@ -339,7 +339,7 @@ dismisses the key.
   for this payment, which came at another amount; `replacedByDebit`).
 - **Cancellation** (`cancellation`): to the term's end – the first end (minimum term, then steps of
   the renewal, month ends kept) whose deadline (end − notice) is today or later; to a month's end or
-  any day – "now", ending after the notice, not before the minimum term. `soon` within 60 days of a
+  any day – "now", ending after the notice, not before the start or the minimum term. `soon` within 60 days of a
   real deadline.
 
 ### UI and MCP

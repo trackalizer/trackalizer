@@ -169,7 +169,7 @@ describe("status", () => {
   });
 
   it("finds the cancellation deadline", () => {
-    const c = { noticeMonths: 3, noticeTo: "term" as const, minTermUntil: "2026-12-31", autoRenewMonths: 12, endDate: null };
+    const c = { noticeMonths: 3, noticeTo: "term" as const, minTermUntil: "2026-12-31", autoRenewMonths: 12, startDate: null, endDate: null };
     expect(cancellation(c, "2026-08-15")).toEqual({ cancelBy: "2026-09-30", endsAt: "2026-12-31", deadline: true, soon: true });
     expect(cancellation(c, "2026-06-01")).toMatchObject({ cancelBy: "2026-09-30", soon: false });
     // Deadline missed: renewed by a year
@@ -178,6 +178,11 @@ describe("status", () => {
     expect(cancellation({ ...c, autoRenewMonths: null, noticeMonths: 1 }, "2027-03-10")).toMatchObject({ cancelBy: "2027-03-31", endsAt: "2027-04-30" });
     expect(cancellation({ ...c, noticeTo: "month", minTermUntil: null, noticeMonths: 1 }, "2026-06-10")).toEqual({ cancelBy: "2026-06-10", endsAt: "2026-07-31", deadline: false, soon: false });
     expect(cancellation({ ...c, noticeTo: "any", minTermUntil: null, noticeMonths: 0 }, "2026-06-10")).toMatchObject({ endsAt: "2026-06-10", deadline: false });
+    // Not started yet: never ends before the start
+    const later = { ...c, noticeTo: "any" as const, minTermUntil: null, noticeMonths: 0, startDate: "2026-07-21" };
+    expect(cancellation(later, "2026-06-10")).toEqual({ cancelBy: "2026-06-10", endsAt: "2026-07-21", deadline: false, soon: false });
+    expect(cancellation({ ...later, noticeTo: "month" }, "2026-06-10")).toMatchObject({ endsAt: "2026-07-31" });
+    expect(cancellation(later, "2026-08-01")).toMatchObject({ endsAt: "2026-08-01" });
     expect(cancellation({ ...c, noticeMonths: null }, "2026-06-10")).toBeNull();
     expect(cancellation({ ...c, minTermUntil: null }, "2026-06-10")).toBeNull();
   });

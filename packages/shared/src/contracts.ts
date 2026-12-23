@@ -508,10 +508,10 @@ export function detectContracts(bookings: ContractBooking[], today: string, dism
  * When the contract can be cancelled: with notice to the end of a term, the first term end whose
  * deadline (end − notice) is today or later – terms run from the minimum term on in steps of
  * the renewal (monthly without one); to a month's end or any day it is "now", ending after the
- * notice (not before the minimum term). Null without a notice period or once ended.
+ * notice (not before the start or the minimum term). Null without a notice period or once ended.
  */
 export function cancellation(
-  c: { noticeMonths: number | null; noticeTo: NoticeTo; minTermUntil: string | null; autoRenewMonths: number | null; endDate: string | null },
+  c: { noticeMonths: number | null; noticeTo: NoticeTo; minTermUntil: string | null; autoRenewMonths: number | null; startDate: string | null; endDate: string | null },
   today: string,
 ): Cancellation | null {
   if (c.noticeMonths === null || (c.endDate && c.endDate <= today)) return null;
@@ -534,7 +534,8 @@ export function cancellation(
     return result(at(i * step - n), at(i * step), true);
   }
   const notice = addMonths(today, n);
-  let endsAt = c.noticeTo === "month" ? lastOfMonth(notice) : notice;
+  const earliest = c.startDate && c.startDate > notice ? c.startDate : notice;
+  let endsAt = c.noticeTo === "month" ? lastOfMonth(earliest) : earliest;
   if (termEnd && endsAt < termEnd) endsAt = termEnd;
   return result(today, endsAt, false);
 }
