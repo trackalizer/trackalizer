@@ -165,7 +165,8 @@ export function BudgetContractsPage() {
   const contracts = data?.contracts ?? [];
   const pricingContract = contracts.find((c) => c.id === pricing);
   const running = contracts.filter((c) => !ended(c, day));
-  const endedCount = contracts.length - running.length;
+  // Latest end first; archived ones without an end date last
+  const endedContracts = contracts.filter((c) => ended(c, day)).sort((a, b) => (b.endDate ?? "").localeCompare(a.endDate ?? ""));
   const deadline = running
     .filter((c) => c.status.cancellation?.deadline)
     .sort((a, b) => (a.status.cancellation!.cancelBy < b.status.cancellation!.cancelBy ? -1 : 1))[0];
@@ -268,8 +269,7 @@ export function BudgetContractsPage() {
     );
   };
 
-  const visible = contracts.filter((c) => showEnded || !ended(c, day));
-  const groups = groupContracts(visible, groupBy, categories, k);
+  const groups = groupContracts(running, groupBy, categories, k);
 
   return (
     <Frame>
@@ -386,11 +386,14 @@ export function BudgetContractsPage() {
           </div>
         ))
       )}
-      {endedCount > 0 && (
-        <button className="inline-flex items-center gap-1 text-sm font-medium text-stone-500" onClick={() => setShowEnded(!showEnded)}>
-          <Icon name={showEnded ? "expand_less" : "expand_more"} className="size-4" />
-          {k.showEnded(endedCount)}
-        </button>
+      {endedContracts.length > 0 && (
+        <div className="space-y-2">
+          <button className="inline-flex items-center gap-1 text-sm font-medium text-stone-500" aria-expanded={showEnded} onClick={() => setShowEnded(!showEnded)}>
+            <Icon name={showEnded ? "expand_less" : "expand_more"} className="size-4" />
+            {k.showEnded(endedContracts.length)}
+          </button>
+          {showEnded && <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{endedContracts.map(card)}</div>}
+        </div>
       )}
       {editing && (
         <Modal title={editing !== "new" && "id" in editing ? k.edit : k.add} onClose={() => setEditing(null)}>

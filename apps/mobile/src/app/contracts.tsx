@@ -30,12 +30,13 @@ export default function ContractsScreen() {
   };
   const all = contracts.data?.contracts ?? [];
   const running = all.filter((x) => !contractEnded(x));
-  const visible = showEnded ? all : running;
+  // Latest end first; archived ones without an end date last
+  const endedContracts = all.filter((x) => contractEnded(x)).sort((a, b) => (b.endDate ?? "").localeCompare(a.endDate ?? ""));
   const deadline = nextDeadline(all);
   const totals = contracts.data?.totals;
   const suggestions = contracts.data?.suggestions.length ?? 0;
 
-  const row = (x: ContractDto) => {
+  const row = (x: ContractDto, line = true) => {
     const s = x.status;
     const ended = contractEnded(x);
     return (
@@ -43,7 +44,7 @@ export default function ContractsScreen() {
         key={x.id}
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/contract", params: { id: x.id } })}
-        style={({ pressed }) => [{ gap: 4, paddingVertical: 9, borderTopWidth: 1, borderColor: c.border, opacity: ended ? 0.6 : 1 }, pressed && { opacity: 0.5 }]}
+        style={({ pressed }) => [{ gap: 4, paddingVertical: 9, borderTopWidth: line ? 1 : 0, borderColor: c.border, opacity: ended ? 0.6 : 1 }, pressed && { opacity: 0.5 }]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Icon name={CONTRACT_ICONS[x.kind]} color={c.brand} />
@@ -126,22 +127,23 @@ export default function ContractsScreen() {
                   { value: "category", label: k.groupByCategory },
                 ]}
               />
-              {group(visible, groupBy).map((g) => (
+              {group(running, groupBy).map((g) => (
                 <Card key={g.key} style={{ gap: 0, paddingBottom: 4 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingBottom: 6 }}>
                     <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>{g.label}</Text>
                     <Muted style={{ fontSize: 12 }}>
-                      {money(locale, g.items.filter((x) => !contractEnded(x)).reduce((s, x) => s + x.status.monthly, 0))} {k.perMonth}
+                      {money(locale, g.items.reduce((s, x) => s + x.status.monthly, 0))} {k.perMonth}
                     </Muted>
                   </View>
-                  {g.items.map(row)}
+                  {g.items.map((x) => row(x))}
                 </Card>
               ))}
-              {all.length > running.length && (
-                <Pressable onPress={() => setShowEnded(!showEnded)} style={{ alignSelf: "center", paddingVertical: 6 }}>
-                  <Text style={{ color: c.brand }}>{showEnded ? k.hideEnded : k.showEnded(all.length - running.length)}</Text>
+              {endedContracts.length > 0 && (
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showEnded }} onPress={() => setShowEnded(!showEnded)} style={{ alignSelf: "center", paddingVertical: 6 }}>
+                  <Text style={{ color: c.brand }}>{showEnded ? k.hideEnded : k.showEnded(endedContracts.length)}</Text>
                 </Pressable>
               )}
+              {showEnded && endedContracts.length > 0 && <Card style={{ gap: 0, paddingVertical: 4 }}>{endedContracts.map((x, i) => row(x, i > 0))}</Card>}
             </>
           )}
         </>

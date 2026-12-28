@@ -372,7 +372,8 @@ dismisses the key.
   behind two buttons, each a dialog (the booking list, `GET /budget/bookings?contractId=`, a booking
   opens the booking dialog; the prices with delete and rebuild), edit, delete; a suggestion's
   bookings in a dialog too;
-  ended and archived ones behind a toggle. Bookings show a contract chip; the booking dialog has a
+  ended and archived ones behind a toggle at the bottom, listed below it without groups, latest end first
+  (web and app). Bookings show a contract chip; the booking dialog has a
   "Contract" select (automatic, none, or one by hand) and, for a booking without a contract,
   "new contract from this booking": `/finance/contracts?fromBooking=&month=&account=` opens the form
   filled by `suggestionFromBooking` (its group's conditions, amount monthly, range without mandate).

@@ -29,6 +29,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ### Changed
 
+- **Contracts:** ended and archived contracts open below their button at the bottom of the page, the latest end
+  first (web and app). Before, they were mixed into the groups of the running ones further up.
 - **AI:** the default model is now Claude Sonnet 5.6 (before: Opus 5.5 in general, Sonnet 5.5 for
   dates, receipts and statements). Settings you have already saved stay as they are.
 - **Profile:** after a password change the page says what stays valid (API tokens, connected AI
