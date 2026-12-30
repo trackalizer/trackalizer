@@ -73,14 +73,18 @@ If something did not arrive, such as new waste dates or Polar trainings, look he
 
 ## Updates
 
-An update is a new state of the repository and a new build of the container:
+An update is a new image and a restart of the container:
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-With Portainer or a similar manager: **Pull and redeploy**, or automatically by webhook. Database
+If you build the image yourself from the repository, use `git pull` and
+`docker compose up -d --build` instead.
+
+With Portainer or a similar manager, pull the image again and restart the stack (for a stack built
+from the repository: **Pull and redeploy**, or automatically by webhook). Database
 changes run by themselves on start. **Back up now** beforehand does no harm.
 
 The Android app gets new code after the update by itself. Only when the native part of the app

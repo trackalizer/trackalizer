@@ -32,6 +32,7 @@ packages/shared  Metric catalog, zod schemas, DTO types
 deploy/          Compose file, entrypoint, operations docs
 docs/            Design notes (docs/design), user guide (docs/user, VitePress, own workspace)
 .github/         GitHub Actions: CI (typecheck, test, build, user guide) and the Docker image
+.forgejo/        Forgejo Actions: the same CI, and Renovate
 ```
 
 Workspace packages are consumed as TypeScript source (`exports: ./src/index.ts`) without a
@@ -351,6 +352,9 @@ income statements in `depots.md`. Shared by several areas:
   `get_calendar` (occurrences of a date range plus the calendars), `get_contacts`, `get_ledgers` (accounts, or one with recurring entries and bookings), `get_shopping_list`,
   `get_receipts`, `get_prices`, `get_stock`, `get_vehicles`, `get_inventory`, `get_budget` (month summary, categories, rules), `get_bookings`,
   `get_budget_rule_suggestions`,
+  `get_budget_period`, `get_budget_limits`, `get_booking_matches`, `get_contracts`, `get_assets`,
+  `get_pensions`, `get_portfolios`, `get_portfolio_dashboard`, `get_portfolio_taxes`,
+  `get_price_fetch`, `get_paperless_documents`, `get_insights`, `get_job_log` (admins),
   `get_mcp_log` (own requests; for admins all, with blocked addresses). Write tools only for
   write tokens and only where needed: `add_measurements` (many moments at once, e.g. from a
   spreadsheet; duplicates skipped or replaced, never an error) and `delete_measurements` (only
@@ -358,7 +362,7 @@ income statements in `depots.md`. Shared by several areas:
   `delete_budget_rule`, `move_budget_rule`, `update_bookings` (category, transfer, note, splits;
   up to 500), `save_budget_category`, `delete_budget_category`, `save_budget_account` and
   `apply_budget_rules`; `save_contract` (create, or change only the fields given – the rest is read
-  first and sent along); `set_inventory_budget_category` (items' budget category, up to 200) – they call the regular API routes (`InternalGet` with method and body),
+  first and sent along); `set_inventory_budget_category` (items' budget category, up to 200); `save_security_prices` (own security prices) – they call the regular API routes (`InternalGet` with method and body),
   so the same checks apply. Files (spreadsheets, backups) stay with the client: the AI
   reads them locally and sends the values.
 

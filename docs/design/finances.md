@@ -169,7 +169,7 @@ Accounts and bookings, CSV import, categories and rules, monthly budgets, receip
   overview's accounts card adds assets, liabilities and net worth when there are any; a linked
   vehicle shows its value on its page. App: a card "Vermögen" in the finance tab opens the same list
   (tiles, assets and loans; tap one to enter a value, pencil to edit, add new); deleting stays web-only.
-- Tabs Overview · Bookings · Budgets · Accounts · Net worth · Depots · Categories · Rules; the tabs keep where the user was while
+- Tabs Overview · Bookings · Budgets · Accounts · Net worth · Contracts · Pensions · Depots · Categories · Rules; the tabs keep where the user was while
   the app runs (the month shared by overview, bookings and budgets, the span, the bookings' filters).
   Overview and bookings: the period's name between the arrows opens a picker to jump to any month
   (year arrows or list + 12 months), quarter or year.

@@ -33,7 +33,7 @@ session secret) lives in `/data`, backups in `/backups`.
    | `AUTH_SECRET` | | Optional – generated on first start and stored in the database |
    | `TZ` | `Europe/Berlin` | Time zone |
 
-4. **Deploy the stack.** Portainer builds the image (Node on Alpine, about 370 MB) on the host (takes a few minutes the first
+4. **Deploy the stack.** Portainer builds the image (Node on Alpine, 323 MB when measured on 2026-12-21) on the host (takes a few minutes the first
    time). Open `PUBLIC_URL` and create your account with the setup code the container prints to
    its log on start ("Setup code for the first account"; or the `SETUP_TOKEN` you set).
 

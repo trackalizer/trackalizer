@@ -250,8 +250,8 @@ redirect, the query kept.
   failed attempts.
 - AI (`/profile/ai`): enable, provider, model, API key (write-only field, "stored (…1234)",
   remove), thoroughness (effort), prompt caching, fallback model on refusal, test connection.
-  Below it one sub-page per AI function (`/profile/ai/estimate`, `/profile/ai/label`, `/profile/ai/body`): model and
-  thoroughness, each "same as general" or its own. Sub-pages show in the navigation while the
+  Below it one sub-page per AI function (`/profile/ai/estimate`, `…/label`, `…/body`, `…/dates`, `…/receipt`, `…/vehicle`,
+  `…/statement`): model and thoroughness, each "same as general" or its own. Sub-pages show in the navigation while the
   AI area is open (indented on wide screens, extra tabs on the phone).
 - API tokens (`/profile/tokens`): create (name, "read only" or "read and write measurements"),
   the token is shown once with a copy button and a ready `claude mcp add …` command; list with
@@ -269,8 +269,8 @@ redirect, the query kept.
   app on this device named by its scheme: `redirectTarget` in shared), whether it already has access, the rights (read, or read and write; preset from the
   requested scope) and a warning when MCP is not set to "Internet"; Allow / Deny return to the
   app; an invalid or expired request says so instead of redirecting.
-- **Connections** (`/profile/connections`): overview of Polar, Paperless, Open Food Facts and
-  MyFitnessPal, each a sub-page:
+- **Connections** (`/profile/connections`): overview of Polar, Paperless, booking source,
+  Open Food Facts and MyFitnessPal, each a sub-page:
 - **Polar** (`/profile/connections/polar`): "Connect with Polar" (a plain link to `/api/polar/connect`, Polar
   sends the browser back with `?connected=1` or `?error=<code>`), status, last sync and error,
   "Sync now", disconnect (asks first). Without client: hint and link to System → Connections → Polar.
