@@ -12,5 +12,5 @@ overrides:
   # parent package asks for a fixed version. glob 15 has no globStream() any more: Expo's CLI (58.1.19) only uses it
   # in anyMatchAsync(), which nothing calls. Check that again when Expo is updated.
   "css-select@<7": "7.0.0"
-  "glob@>=13 <14.0.6": "15.0.5"
+  "glob@>=13 <14.0.6": "15.0.14"
   "minimatch@>=10 <12": "11.0.31"
