@@ -10,6 +10,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Added
 
 - **AI:** Claude Opus 5.6 and Sonnet 5.6 can be chosen, in general and per function. Opus 5.6 only
@@ -342,7 +344,8 @@ for others to try.
 - **Android app 0.6.0:** built per instance and offered for download by the own server; code
   updates come from the own server.
 
-[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.3.0...dev
+[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.4.0...dev
+[0.4.0]: https://github.com/trackalizer/trackalizer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/trackalizer/trackalizer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/trackalizer/trackalizer/releases/tag/v0.1.0
