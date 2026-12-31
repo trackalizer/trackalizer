@@ -610,7 +610,7 @@ export function orderPending(purpose: string): boolean {
 
 /** Puts price and shares at the end of a cut off order's purpose, worded as in the bank's CSV export. */
 export function completeOrderPurpose(purpose: string, s: Pick<ParsedPurchase, "isin" | "shares" | "gross">): string {
-  const text = purpose.replace(/\s*\bPreis\b.*$/i, "").trimEnd();
+  const text = purpose.replace(/\bPreis\b.*$/i, "").trimEnd();
   const number = (n: number, digits: number) => n.toFixed(digits).replace(".", ",");
   const price = s.gross / 100 / (s.shares / MICRO);
   const isin = purposeIsin(text) ? "" : ` ISIN ${s.isin}`;
@@ -630,14 +630,17 @@ export interface ParsedPurchase {
   net: number;
 }
 
-/** Reads a DKB purchase statement; null for anything else or when its figures do not fit together. */
+/**
+ * Reads a DKB purchase statement; null for anything else or when its figures do not fit together.
+ * No two neighbouring parts of a pattern take the same spaces, or long runs of them would take seconds.
+ */
 export function parseDkbPurchase(text: string): ParsedPurchase | null {
   if (!/Wertpapier\s+Abrechnung\s+Kauf/.test(text)) return null;
   const accountNumber = /Depotnummer\s+(\d+)/.exec(text)?.[1];
   const number = /Auftragsnummer\s+([\d/.]+)/.exec(text)?.[1]?.replace(/\D/g, "").replace(/^0+/, "");
-  const position = /Stück\s+([\d.,]+)\s+[^\n]*?\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(text);
+  const position = /Stück\s+([\d.,]+)\s+(?:\S[^\n]*?)??\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(text);
   const price = germanNumber(/Ausführungskurs\s+([\d.,]+)\s*EUR/.exec(text)?.[1] ?? "");
-  const gross = cents(/Kurswert\s+([\d.,]+)\s*-?\s*EUR/.exec(text)?.[1] ?? "");
+  const gross = cents(/Kurswert\s+([\d.,]+)\s*(?:-\s*)?EUR/.exec(text)?.[1] ?? "");
   const net = cents(/Ausmachender Betrag\s+([\d.,]+)\s*-\s*EUR/.exec(text)?.[1] ?? "");
   if (!accountNumber || !number || !position || !isIsin(position[2]!)) return null;
   const shares = micro(position[1]!);

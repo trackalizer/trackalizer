@@ -540,4 +540,20 @@ describe("orders fetched without price and shares", () => {
     expect(parseDkbPurchase(statement({ net: "50,15-" }))).toBeNull();
     expect(parseDkbPurchase(statement().replace("Abrechnung Kauf", "Abrechnung Verkauf"))).toBeNull();
   });
+
+  it("takes the first ISIN after the shares, also right behind them or on the next line", () => {
+    const at = (position: string) => parseDkbPurchase(statement().replace(/^Stück.*$/m, position))?.isin;
+    expect(at("Stück 3,996 IE00BKX55T58 IE00B4L5Y983")).toBe("IE00BKX55T58");
+    expect(at("Stück 3,996\n  VANGUARD FTSE IE00BKX55T58 (A12CX1)")).toBe("IE00BKX55T58");
+    expect(parseDkbPurchase(statement({ gross: "500,00 -" }))?.gross).toBe(50000);
+  });
+
+  it("stays fast with long runs of spaces", () => {
+    const spaces = " ".repeat(200_000);
+    const start = Date.now();
+    expect(parseDkbPurchase(`Wertpapier Abrechnung Kauf Stück ,${spaces}x`)).toBeNull();
+    expect(parseDkbPurchase(`Wertpapier Abrechnung Kauf Kurswert ,${spaces}x`)).toBeNull();
+    expect(completeOrderPurpose(`a${spaces}b`, { isin: "IE00BKX55T58", shares: 1_000_000, gross: 10_000 })).toMatch(/^a +b ISIN/);
+    expect(Date.now() - start).toBeLessThan(1000); // 25 seconds and more with overlapping parts
+  });
 });
