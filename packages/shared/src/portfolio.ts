@@ -543,8 +543,9 @@ export function giroDepotTransactions(
     const isin = isinOf(b);
     if (!isin) continue;
     const base = { isin, currency: "EUR", bookingId: b.id, importKey: `giro:${b.id}`, tax: 0 };
+    // The name starts and ends with a non-space: with several parts taking the same spaces, 2,000 of them took a second
     const name = (
-      /(?:WKN\s+\S{6}|KENN-NR\.\s+\S{6})\s+(?:Gesch\.Art\s+(?:KV|VK)\s*)?(?:St(?:ü|ue|u)ck\s+[\d.,]+\s+)?(.*?)\s*(?:ISIN\s+)?[A-Z]{2}[A-Z0-9]{9}\d/i.exec(b.purpose)?.[1] ?? ""
+      /(?:WKN\s+\S{6}|KENN-NR\.\s+\S{6})\s+(?:Gesch\.Art\s+(?:KV|VK)\s*)?(?:St(?:ü|ue|u)ck\s+[\d.,]+\s+)?(?:(\S(?:.*?\S)??)\s*)??(?:ISIN\s+)?[A-Z]{2}[A-Z0-9]{9}\d/i.exec(b.purpose)?.[1] ?? ""
     ).trim();
     const income = /Wertpapierertrag\s+(\d{2}\.\d{2}\.\d{4})(?:\s+0*(\d+))?/.exec(b.purpose);
     const oldIncome = /WERTPAPIERZAHLUNG\s+F(?:Ü|UE)R\s+KENN-NR\./i.test(b.purpose);

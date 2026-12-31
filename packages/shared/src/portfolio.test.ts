@@ -535,6 +535,15 @@ describe("orders fetched without price and shares", () => {
     expect(orderPending(text.slice(0, 140))).toBe(true);
   });
 
+  it("finds the security's name, also with long runs of spaces in the text", () => {
+    const name = (purpose: string) => giroDepotTransactions([{ id: "a", date: "2026-11-09", amount: -50150, purpose }], "512345678")[0]?.name;
+    expect(name(FULL)).toBe("VANG.FTSE DEV.W.U.ETF DLD");
+    expect(name(FULL.replace("VANG.FTSE DEV.W.U.ETF DLD ", ""))).toBe("");
+    const start = Date.now();
+    expect(name(`Depot 0512345678 Wertp.Abrechn. 05.11.2026 000001711442700 ISIN IE00BKX55T58 WKN A12CX1 Gesch.Art KV${" ".repeat(4000)}x Preis 125,12500000 EUR Stück 3,9960`)).toBe("");
+    expect(Date.now() - start).toBeLessThan(1000); // seven seconds with overlapping parts
+  });
+
   it("completes the text from the statement, so that fee and shares come out as from the CSV", () => {
     const s = parseDkbPurchase(statement())!;
     expect(s).toEqual({ accountNumber: "512345678", number: "1711442700", isin: "IE00BKX55T58", shares: 3_996_000, gross: 50000, net: 50150 });
