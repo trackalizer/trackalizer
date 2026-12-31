@@ -583,7 +583,9 @@ export function contractStatus(
   prices: { fromDate: string; amount: number }[] = [],
 ): ContractStatus {
   const ended = c.archived || (!!c.endDate && c.endDate <= today);
-  const lastDate = bookings[0]?.date ?? null;
+  // A credit linked by hand (a refund) is no payment: it only lowers an irregular contract's cost
+  const debits = bookings.filter((b) => b.amount < 0);
+  const lastDate = debits[0]?.date ?? null;
   const yearAgo = addMonths(today, -12);
   const lastYear = -bookings.filter((b) => b.date > yearAgo).reduce((s, b) => s + b.amount, 0);
   const planned = ended || c.interval <= 0 ? undefined : upcomingPrice(prices, today, c.amount);
@@ -612,12 +614,12 @@ export function contractStatus(
   // The period from the end on is not paid for any more
   if (nextDue && c.endDate && nextDue >= c.endDate) nextDue = null;
   let priceChange: ContractStatus["priceChange"] = null;
-  if (!ended && c.interval > 0 && bookings.length) {
-    const latest = -bookings[0]!.amount;
+  if (!ended && c.interval > 0 && debits.length) {
+    const latest = -debits[0]!.amount;
     // Monthly and quarterly debits must agree twice in a row (one-off corrections stay out)
-    const confirmed = c.interval >= 6 || (bookings.length >= 2 && -bookings[1]!.amount === latest);
+    const confirmed = c.interval >= 6 || (debits.length >= 2 && -debits[1]!.amount === latest);
     // A debit at the planned price (a little early) is no surprise
-    if (latest !== c.amount && confirmed && latest !== planned?.amount) priceChange = { date: bookings[0]!.date, from: c.amount, to: latest };
+    if (latest !== c.amount && confirmed && latest !== planned?.amount) priceChange = { date: debits[0]!.date, from: c.amount, to: latest };
   }
   const upcoming = planned ? { date: planned.fromDate, from: c.amount, to: planned.amount, soon: dayNumber(planned.fromDate) - dayNumber(today) <= CANCEL_SOON_DAYS } : null;
   return { monthly, yearly, lastDate, nextDue, missing, priceChange, upcomingPrice: upcoming, cancellation: ended ? null : cancellation(c, today) };
@@ -690,11 +692,11 @@ export function widenRange(m: Pick<ContractMatch, "amountMin" | "amountMax">, am
 /**
  * The price history read from a contract's bookings (any order): runs of the same amount, oldest
  * first; a run counts from two bookings (half-yearly and yearly ones: from one), so a single
- * correction or extra charge does not start a price. Irregular contracts have none.
+ * correction or extra charge does not start a price; credits are left out. Irregular contracts have none.
  */
 export function priceSteps(bookings: { date: string; amount: number }[], interval: number, current?: number): { fromDate: string; amount: number }[] {
   if (interval <= 0) return [];
-  const asc = [...bookings].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const asc = bookings.filter((b) => b.amount < 0).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const runs: { fromDate: string; amount: number; n: number }[] = [];
   for (const b of asc) {
     const last = runs.at(-1);

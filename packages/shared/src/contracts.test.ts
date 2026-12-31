@@ -190,6 +190,17 @@ describe("status", () => {
     expect(contractStatus({ ...base, interval: 12 }, [{ date: "2026-06-01", amount: -1100 }], "2026-06-05").priceChange).toEqual({ date: "2026-06-01", from: 1000, to: 1100 });
   });
 
+  it("leaves a credit linked by hand out of next payment and price change", () => {
+    const refunded = [{ date: "2026-06-08", amount: 1000 }, { date: "2026-06-01", amount: -1000 }];
+    expect(contractStatus(base, refunded, "2026-06-10")).toMatchObject({ lastDate: "2026-06-01", nextDue: "2026-07-01", priceChange: null });
+    expect(contractStatus({ ...base, interval: 12 }, refunded, "2026-06-10")).toMatchObject({ yearly: 1000, nextDue: "2027-06-01", priceChange: null });
+    // A credit between two debits at the new amount does not hide the price change
+    const raised = [{ date: "2026-06-01", amount: -1100 }, { date: "2026-05-08", amount: 1100 }, { date: "2026-05-01", amount: -1100 }];
+    expect(contractStatus(base, raised, "2026-06-10").priceChange).toEqual({ date: "2026-06-01", from: 1000, to: 1100 });
+    // An irregular contract costs what is left after the credit
+    expect(contractStatus({ ...base, interval: 0 }, [{ date: "2026-06-08", amount: 200 }, { date: "2026-06-01", amount: -1000 }], "2026-06-10").yearly).toBe(800);
+  });
+
   it("finds the cancellation deadline", () => {
     const c = { noticeMonths: 3, noticeTo: "term" as const, minTermUntil: "2026-12-31", autoRenewMonths: 12, startDate: null, endDate: null };
     expect(cancellation(c, "2026-08-15")).toEqual({ cancelBy: "2026-09-30", endsAt: "2026-12-31", deadline: true, soon: true });
@@ -227,6 +238,10 @@ describe("priceSteps", () => {
       { fromDate: "2026-02-01", amount: 60 },
     ]);
     expect(priceSteps([b("2026-01-01", 10), b("2026-02-01", 10)], 0)).toEqual([]);
+  });
+  it("leaves credits out", () => {
+    expect(priceSteps([b("2026-02-01", 50), b("2026-02-08", -50)], 12, 50)).toEqual([{ fromDate: "2026-02-01", amount: 50 }]);
+    expect(priceSteps([b("2026-01-01", 10), b("2026-01-08", -10), b("2026-02-01", 10)], 1)).toEqual([{ fromDate: "2026-01-01", amount: 10 }]);
   });
   it("starts the current price at its latest booking, even a single one", () => {
     const rows = [b("2026-02-01", 100), b("2026-05-01", 100), b("2026-08-01", 100), b("2026-11-01", 110)];
