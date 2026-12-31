@@ -37,13 +37,13 @@ docker compose up -d
 (`docker compose logs trackalizer`, siehe [Erste Schritte](./first-steps)).
 
 Mit `TRACKALIZER_VERSION` in der `.env` wählst du die Version: Standard ist `0.4`, damit bekommst
-du alle Updates der Reihe 0.4. Eine feste Version wie `0.4.0` bleibt stehen, bis du sie änderst.
+du alle Updates der Reihe 0.4. Eine feste Version wie `0.4.1` bleibt stehen, bis du sie änderst.
 Das empfehlen wir: Du aktualisierst dann bewusst und kannst vorher prüfen, dass das Image
 wirklich aus diesem Repository gebaut wurde. Jedes Image trägt eine signierte Herkunftsangabe,
 die die [GitHub CLI](https://cli.github.com/) prüft:
 
 ```bash
-gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.4.0 -R trackalizer/trackalizer
+gh attestation verify oci://ghcr.io/trackalizer/trackalizer:0.4.1 -R trackalizer/trackalizer
 ```
 
 ::: details Image selbst bauen
@@ -77,7 +77,7 @@ den Variablen des Stacks, wenn du Portainer oder einen ähnlichen Manager nutzt.
 | `SETUP_TOKEN` | | Optional – eigener Setup-Code für das erste Konto (mindestens 12 Zeichen); sonst wird einer erzeugt und ins Log geschrieben |
 | `TRUSTED_PROXIES` | `203.0.113.10` | Optional – die Reverse Proxys, deren `X-Forwarded-For` zählt (IPs oder CIDR-Netze, durch Kommas getrennt); ohne gilt jede lokale Adresse als Proxy |
 | `AUTH_SECRET` | | Optional. Wird sonst beim ersten Start erzeugt und in der Datenbank gespeichert. |
-| `TRACKALIZER_VERSION` | `0.4.0` | Version des Images (Standard `0.4`) |
+| `TRACKALIZER_VERSION` | `0.4.1` | Version des Images (Standard `0.4`) |
 | `TZ` | `Europe/Berlin` | Zeitzone, etwa für die Uhrzeit der Sicherung |
 
 ::: warning Nur unter PUBLIC_URL anmelden

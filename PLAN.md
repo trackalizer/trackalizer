@@ -34,7 +34,7 @@ None fixed. The meal-prep assistant (below) has lower priority.
 
 ## Open points
 
-- Released: `v0.4.0` (2026-12-31; first public alpha `v0.1.0` on 2026-12-08); GitHub repo and the ghcr.io image are
+- Released: `v0.4.1` (2026-12-31; first public alpha `v0.1.0` on 2026-12-08); GitHub repo and the ghcr.io image are
   public, process in `RELEASING.md`. No code contributions (see the license bullet below);
   issues are open.
 - Idea (lower priority): meal-prep assistant – suggests dishes for the week by preferences and

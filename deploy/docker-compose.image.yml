@@ -4,7 +4,7 @@
 # the repository instead, use docker-compose.yml.
 services:
   trackalizer:
-    # TRACKALIZER_VERSION: a release (0.4.0), a release line that follows its updates (0.4,
+    # TRACKALIZER_VERSION: a release (0.4.1), a release line that follows its updates (0.4,
     # the default) or latest.
     image: ghcr.io/trackalizer/trackalizer:${TRACKALIZER_VERSION:-0.4}
     restart: unless-stopped

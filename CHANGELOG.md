@@ -10,6 +10,13 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
+### Fixed
+
+- **Depots:** a booking text or bank statement with thousands of spaces in a row no longer blocks the
+  server for seconds or longer while it is read. What is read from them stays the same.
+
 ## [0.4.0] - 2026-12-31
 
 ### Added
@@ -344,7 +351,8 @@ for others to try.
 - **Android app 0.6.0:** built per instance and offered for download by the own server; code
   updates come from the own server.
 
-[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.4.0...dev
+[Unreleased]: https://github.com/trackalizer/trackalizer/compare/v0.4.1...dev
+[0.4.1]: https://github.com/trackalizer/trackalizer/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/trackalizer/trackalizer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/trackalizer/trackalizer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/trackalizer/trackalizer/compare/v0.1.0...v0.2.0
