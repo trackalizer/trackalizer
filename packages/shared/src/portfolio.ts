@@ -696,6 +696,7 @@ const statementCents = (s: string | undefined) => (s === undefined ? 0 : cents(s
 /**
  * Reads a DKB "Ausschüttung Investmentfonds", "Vorabpauschale Investmentfonds" or "Steuerwirksame
  * Fondsverschmelzung" statement; null for anything else.
+ * As in parseDkbPurchase, no two neighbouring parts of a pattern take the same spaces.
  */
 export function parseDkbStatement(text: string): ParsedStatement | null {
   if (/Steuerwirksame Fondsverschmelzung/.test(text)) return parseDkbMerger(text);
@@ -704,7 +705,7 @@ export function parseDkbStatement(text: string): ParsedStatement | null {
   const accountNumber = /Depotnummer\s+(\d+)/.exec(text)?.[1];
   const number = /Abrechnungsnr\.\s*(\d+)/.exec(text)?.[1];
   const day = germanDay(/Zahlbarkeitstag\s+(\d{2}\.\d{2}\.\d{4})/.exec(text)?.[1] ?? "") ?? germanDay(/Datum\s+(\d{2}\.\d{2}\.\d{4})/.exec(text)?.[1] ?? "");
-  const position = /Stück\s+([\d.,]+)\s+[^\n]*?\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(text);
+  const position = /Stück\s+([\d.,]+)\s+(?:\S[^\n]*?)??\b([A-Z]{2}[A-Z0-9]{9}\d)\b/.exec(text);
   if (!accountNumber || !number || !day || !position) return null;
   const amount = (re: RegExp) => statementCents(re.exec(text)?.[1]);
   const gross =
@@ -729,7 +730,7 @@ export function parseDkbStatement(text: string): ParsedStatement | null {
     shares: micro(position[1]!),
     gross,
     taxable: Number.isFinite(taxable) ? taxable : 0,
-    allowanceUsed: amount(/Verrechneter Sparer-?pauschbetrag\s+([\d.,]+)\s*-?\s*EUR/i),
+    allowanceUsed: amount(/Verrechneter Sparer-?pauschbetrag\s+([\d.,]+)\s*(?:-\s*)?EUR/i),
     taxBase: amount(/Berechnungsgrundlage für die Kapitalertragsteuer\s+([\d.,]+)\+?\s*EUR/),
     tax,
     net: netMatch ? cents(netMatch[1]!) * (netMatch[2] === "-" ? -1 : 1) : kind === "advance" ? (tax ? -tax : 0) : gross - tax,
@@ -771,7 +772,7 @@ function parseDkbMerger(text: string): ParsedStatement | null {
     shares: micro(out[1]!),
     gross,
     taxable: amount(/Veräußerungsergebnis \(Differenzmethode\)\s+([\d.,]+)\+\s*EUR/),
-    allowanceUsed: amount(/Verrechneter Sparer-?pauschbetrag\s+([\d.,]+)\s*-?\s*EUR/i),
+    allowanceUsed: amount(/Verrechneter Sparer-?pauschbetrag\s+([\d.,]+)\s*(?:-\s*)?EUR/i),
     taxBase: amount(/Berechnungsgrundlage für die Kapitalertragsteuer\s+([\d.,]+)\+?\s*EUR/),
     tax,
     net: netMatch ? cents(netMatch[1]!) * (netMatch[2] === "-" ? -1 : 1) : tax ? -tax : 0,

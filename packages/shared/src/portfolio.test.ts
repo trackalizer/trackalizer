@@ -316,6 +316,19 @@ describe("DKB statements", () => {
     expect(parseDkbStatement(advance)).toMatchObject({ kind: "advance", date: "2026-01-02", gross: 1784, taxable: 1247, allowanceUsed: 1247, tax: 0, net: 0, allowanceLeft: 49910 });
     expect(parseDkbStatement(head + "Wertpapier Abrechnung Kauf\nStück 1 X IE00BKX55T58")).toBeNull();
   });
+
+  it("stays fast with long runs of spaces", () => {
+    const spaces = " ".repeat(200_000);
+    const slow = `Stück ,${spaces}x\nVerrechneter Sparerpauschbetrag ,${spaces}x\n`;
+    const start = Date.now();
+    expect(
+      parseDkbStatement(head + slow + "Ausschüttung Investmentfonds\nStück 10 FUND IE00BKX55T58\nZahlbarkeitstag 18.02.2026\nAusschüttung 5,00+ EUR\nVerrechneter Sparer-Pauschbetrag 5,00 - EUR\n"),
+    ).toMatchObject({ isin: "IE00BKX55T58", shares: 10_000_000, allowanceUsed: 500 });
+    expect(
+      parseDkbStatement(slow + "Steuerwirksame Fondsverschmelzung\nDepotnummer 512345678\nValuta 28.11.2026\nAusbuchung\nStück 10- LU1931974692\nEinbuchung\nStück 10 IE000QIF5N15\nKurswert 50,00 EUR\nVerrechneter Sparerpauschbetrag 5,00- EUR\n"),
+    ).toMatchObject({ isin: "LU1931974692", newIsin: "IE000QIF5N15", allowanceUsed: 500 });
+    expect(Date.now() - start).toBeLessThan(1000); // many seconds with overlapping parts
+  });
 });
 
 describe("prices from several sources", () => {
