@@ -10,6 +10,16 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Depots:** a retirement depot (Altersvorsorgedepot) shows its contribution year: what you paid in, the basic
+  allowance to expect for it and what is left up to the subsidised €1,800; earlier years are folded below.
+
+### Changed
+
+- **Depots:** the Scalable import names transaction types it does not know, with number of rows and sum, instead
+  of only counting them as skipped. The note stays after the import.
+
 ## [0.4.1] - 2026-12-31
 
 ### Fixed

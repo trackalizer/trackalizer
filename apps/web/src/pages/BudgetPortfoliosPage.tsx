@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatMoney, MICRO, PORTFOLIO_BROKERS, PORTFOLIO_KINDS, type PortfolioBroker, type PortfolioKind, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult } from "@trackalizer/shared";
+import { BASIC_ALLOWANCE, formatMoney, MICRO, PORTFOLIO_BROKERS, PORTFOLIO_KINDS, type PortfolioBroker, type PortfolioKind, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult, type RetirementYearDto } from "@trackalizer/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
+import { Help } from "../components/Help.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { PendingOrders } from "../components/PendingOrders.tsx";
 import { PriceMeta } from "../components/PriceMeta.tsx";
@@ -136,6 +137,7 @@ function DepotCards() {
             </div>
           ))}
         </dl>
+        {x.retirement.length > 0 && <RetirementYears years={x.retirement} />}
         {x.holdings.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full table-fixed text-sm">
@@ -251,6 +253,83 @@ function DepotCards() {
   );
 }
 
+/** A retirement depot's running year: paid in, allowance to expect, what is left; earlier years folded. */
+function RetirementYears({ years }: { years: RetirementYearDto[] }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.portfolios;
+  const r = p.retirement;
+  const [now, ...earlier] = years as [RetirementYearDto, ...RetirementYearDto[]];
+  const max = money(locale, BASIC_ALLOWANCE.maximum);
+  const figures = [
+    { label: r.contribution, value: now.contribution },
+    { label: r.allowance, value: now.allowance },
+    { label: r.open(max), value: now.open },
+  ];
+  return (
+    <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-sm dark:bg-stone-800/50">
+      <h4 className="flex items-center gap-1 font-medium">
+        {r.title(now.year)}
+        <Help>{r.help}</Help>
+      </h4>
+      <div className="h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700" role="img" aria-label={`${r.contribution} ${money(locale, now.contribution)} / ${max}`}>
+        <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (now.contribution / BASIC_ALLOWANCE.maximum) * 100)}%` }} />
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+        {figures.map((f) => (
+          <div key={f.label}>
+            <dt className="text-xs text-stone-500">{f.label}</dt>
+            <dd className="font-medium tabular-nums">{money(locale, f.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-stone-500">
+        {now.contribution < BASIC_ALLOWANCE.minimum && `${r.below(money(locale, BASIC_ALLOWANCE.minimum))} `}
+        {now.open > 0 ? r.more(money(locale, now.open), money(locale, now.openAllowance)) : r.full}
+      </p>
+      {earlier.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-stone-500">{r.earlier}</summary>
+          <table className="mt-1 w-full tabular-nums">
+            <thead className="text-xs text-stone-500">
+              <tr>
+                <th className="py-1 text-left font-normal">{r.year}</th>
+                <th className="py-1 text-right font-normal">{r.contribution}</th>
+                <th className="py-1 text-right font-normal">{r.allowance}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {earlier.map((y) => (
+                <tr key={y.year} className="border-t border-stone-200 dark:border-stone-700">
+                  <td className="py-1">{y.year}</td>
+                  <td className="py-1 text-right">{money(locale, y.contribution)}</td>
+                  <td className="py-1 text-right">{money(locale, y.allowance)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** Executed rows the import left out because their type is not known. */
+function UnknownTypes({ result }: { result: PortfolioImportResult }) {
+  const { t, locale } = useI18n();
+  const p = t.budget.portfolios;
+  if (!result.unknown.length) return null;
+  return (
+    <div className="text-sm text-amber-700 dark:text-amber-400">
+      <p>{p.importUnknown}</p>
+      <ul className="list-disc pl-5">
+        {result.unknown.map((u) => (
+          <li key={u.type} className="break-words">{p.importUnknownRow(u.type, u.count, money(locale, u.amount))}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; onDone: () => void }) {
   const { t } = useI18n();
   const b = t.budget;
@@ -348,6 +427,7 @@ function ImportForm({ portfolio, onDone }: { portfolio: PortfolioDto; onDone: ()
     return (
       <div className="space-y-3">
         <p className="text-sm text-brand-700 dark:text-brand-500">{result.added > 0 ? p.importDone(result.added) : p.importBooked(result.bookings)}</p>
+        <UnknownTypes result={result} />
         <button className="btn-secondary" onClick={onDone}>{b.close}</button>
       </div>
     );
@@ -387,6 +467,7 @@ function ImportForm({ portfolio, onDone }: { portfolio: PortfolioDto; onDone: ()
           )}
           {result.duplicates > 0 && <p className="text-stone-500">{p.importDuplicates(result.duplicates)}</p>}
           {result.skipped > 0 && <p className="text-stone-500">{p.importSkipped(result.skipped)}</p>}
+          <UnknownTypes result={result} />
           {result.bookings > 0 && portfolio.cashAccountName && <p className="text-stone-500">{p.importBookings(result.bookings, portfolio.cashAccountName)}</p>}
           {/* Nothing new but bookings to catch up (e.g. a subscription price read later): booked on its own */}
           {(result.added > 0 || (result.bookings > 0 && portfolio.cashAccountName)) && (

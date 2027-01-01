@@ -24,6 +24,7 @@ import {
   irr,
   monthEnd,
   periodReturn,
+  retirementYears,
   securityKind,
   securityPriceAt,
   anchorFetchedPrices,
@@ -46,6 +47,7 @@ import {
 } from "@trackalizer/shared";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import type { PaperlessService } from "./paperless.ts";
+import { serverToday } from "./routes/goals.ts";
 import { getSetting } from "./settings.ts";
 
 type PortfolioRow = typeof portfolio.$inferSelect;
@@ -277,6 +279,7 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
         .filter((i) => i.portfolioId === r.id)
         .map((i) => ({ id: i.id, fileName: i.fileName, format: i.format, added: i.added, skipped: i.skipped, createdAt: i.createdAt.toISOString() })),
       pending: pending.filter((p) => p.portfolioId === r.id).map(({ portfolioId: _, ...p }) => p),
+      retirement: isRetirement(r) ? retirementYears(own, serverToday()) : [],
     };
   });
 }

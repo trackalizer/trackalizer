@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { securitiesFee } from "./budget.ts";
-import { accountInterest, completeOrderPurpose, orderNumber, orderPending, parseDkbPurchase, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
+import { accountInterest, completeOrderPurpose, orderNumber, orderPending, parseDkbPurchase, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, basicAllowance, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, retirementYears, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
 
 const HEADER = "date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency";
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -22,6 +22,26 @@ describe("Scalable export", () => {
     expect(parsed.transactions[2]).toMatchObject({ shares: -35_000_000, fee: 150 });
     expect(new Set(parsed.transactions.map((t) => t.importKey)).size).toBe(3);
     expect(parseScalableCsv("Buchungstag;Betrag\n01.01.2026;1,00")).toBeNull();
+  });
+
+  it("names executed rows of unknown types instead of only counting them", () => {
+    const parsed = parseScalableCsv(
+      csv(
+        '2028-05-10;10:00:00;Executed;"X1";"Zulage";Cash;Bonus;;;;12,00;0,00;;EUR',
+        '2028-05-11;10:00:00;Executed;"X2";"Zulage";Cash;Bonus;;;;3,50;0,00;;EUR',
+        '2028-05-12;10:00:00;Executed;"X3";"?";Cash;Mystery;;;;abc;0,00;;EUR',
+        '2028-05-13;10:00:00;Cancelled;"X4";"Zulage";Cash;Bonus;;;;99,00;0,00;;EUR',
+        '2028-05-14;10:00:00;Executed;"X5";"ohne Art";Cash;;;;;1,00;0,00;;EUR',
+        '2028-05-15;10:00:00;Executed;"D1";"Einzahlung";Cash;Deposit;;;;100,00;0,00;;EUR',
+      ),
+    )!;
+    expect(parsed.transactions).toHaveLength(1);
+    expect(parsed.unknown).toEqual([
+      { type: "Bonus", count: 2, amount: 1550 },
+      { type: "Mystery", count: 1, amount: 0 },
+    ]);
+    // Cancelled and without a type: only counted
+    expect(parsed.skipped).toBe(2);
   });
 
   it("books orders net of fee and tax, dividends as credited", () => {
@@ -577,5 +597,29 @@ describe("orders fetched without price and shares", () => {
     expect(parseDkbPurchase(`Wertpapier Abrechnung Kauf Kurswert ,${spaces}x`)).toBeNull();
     expect(completeOrderPurpose(`a${spaces}b`, { isin: "IE00BKX55T58", shares: 1_000_000, gross: 10_000 })).toMatch(/^a +b ISIN/);
     expect(Date.now() - start).toBeLessThan(1000); // 25 seconds and more with overlapping parts
+  });
+});
+
+describe("retirement depot", () => {
+  it("works out the basic allowance: 50 % up to 360 €, 25 % up to 1,800 €, nothing below 120 €", () => {
+    expect([0, 11_999, 12_000, 36_000, 45_000, 180_000, 684_000].map(basicAllowance)).toEqual([0, 0, 6_000, 18_000, 20_250, 54_000, 54_000]);
+  });
+
+  it("adds up what was paid in per year, newest first", () => {
+    const tx = (date: string, type: "deposit" | "withdrawal" | "buy", amount: number) => ({ date, type, amount });
+    const years = retirementYears(
+      [tx("2027-02-05", "deposit", 100_000), tx("2027-02-06", "buy", -100_000), tx("2027-03-05", "deposit", 20_000), tx("2027-03-09", "withdrawal", -20_000), tx("2028-01-05", "deposit", 10_000)],
+      "2028-02-01",
+    );
+    expect(years).toEqual([
+      { year: 2028, contribution: 10_000, allowance: 0, open: 170_000, openAllowance: 54_000 },
+      { year: 2027, contribution: 100_000, allowance: 34_000, open: 80_000, openAllowance: 20_000 },
+    ]);
+  });
+
+  it("starts with the first subsidised year and stays empty when deposits are not known", () => {
+    expect(retirementYears([], "2026-12-31")).toEqual([]);
+    expect(retirementYears([], "2027-01-01")).toEqual([{ year: 2027, contribution: 0, allowance: 0, open: 180_000, openAllowance: 54_000 }]);
+    expect(retirementYears([{ date: "2027-01-05", type: "buy", amount: -5_000 }], "2027-02-01")).toEqual([]);
   });
 });

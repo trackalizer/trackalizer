@@ -3,9 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations, securityPrice } from "@trackalizer/db";
 import type { BudgetAccountDto, BudgetBookingDto, BudgetNetWorthDto, PortfolioDashboardDto, PortfolioDto, PortfolioImportResult, PortfolioTaxesDto, PortfolioTxDto } from "@trackalizer/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
+
+// A test can set the server's day
+const clock = vi.hoisted(() => ({ today: null as string | null }));
+vi.mock("./routes/goals.ts", async (importOriginal) => {
+  const goals = await importOriginal<typeof import("./routes/goals.ts")>();
+  return { ...goals, serverToday: () => clock.today ?? goals.serverToday() };
+});
 
 const env = loadEnv({
   SETUP_TOKEN: "test-setup-code-0001",
@@ -313,5 +320,30 @@ describe("portfolios", () => {
     t = await json<PortfolioTaxesDto>(send("GET", "/api/budget/portfolios/taxes?year=2026"));
     expect(t.untaxed).toEqual([]);
     expect(t.depots.find((d) => d.id === retirement.id)).toMatchObject({ dividends: 1166 });
+  });
+
+  it("names unknown types of an import and shows a retirement depot's contribution years", async () => {
+    clock.today = "2027-05-20";
+    try {
+      const cash = await json<BudgetAccountDto>(send("POST", "/api/budget/accounts", { name: "AVD Verrechnung", kind: "broker" }));
+      const input = { name: "AVD", broker: "scalable", kind: "retirement", cashAccountId: cash.id };
+      const depot = await json<PortfolioDto>(send("POST", "/api/budget/portfolios", input));
+      expect(depot.retirement).toEqual([{ year: 2027, contribution: 0, allowance: 0, open: 180_000, openAllowance: 54_000 }]);
+      const data = file(
+        '2027-02-05;10:00:00;Executed;"D1";"Einzahlung";Cash;Deposit;;;;200,00;0,00;;EUR',
+        '2027-03-05;10:00:00;Executed;"D2";"Einzahlung";Cash;Deposit;;;;200,00;0,00;;EUR',
+        '2027-05-10;10:00:00;Executed;"X1";"Zulage";Cash;Bonus;;;;12,00;0,00;;EUR',
+      );
+      const unknown = [{ type: "Bonus", count: 1, amount: 1200 }];
+      expect(await json<PortfolioImportResult>(send("POST", `/api/budget/portfolios/${depot.id}/import`, { data }))).toMatchObject({ added: 2, skipped: 0, unknown, dryRun: true });
+      expect(await json<PortfolioImportResult>(send("POST", `/api/budget/portfolios/${depot.id}/import`, { data, dryRun: false }))).toMatchObject({ added: 2, unknown });
+      const list = async () => (await json<PortfolioDto[]>(send("GET", "/api/budget/portfolios")))[0]!;
+      expect((await list()).retirement).toEqual([{ year: 2027, contribution: 40_000, allowance: 19_000, open: 140_000, openAllowance: 35_000 }]);
+      // A regular depot has none
+      await send("PUT", `/api/budget/portfolios/${depot.id}`, { ...input, kind: "standard" });
+      expect((await list()).retirement).toEqual([]);
+    } finally {
+      clock.today = null;
+    }
   });
 });

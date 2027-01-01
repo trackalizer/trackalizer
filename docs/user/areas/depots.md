@@ -26,7 +26,9 @@ Capital, DKB, Sonstiger Broker), Depotnummer und **Verrechnungskonto**.
 ## Export importieren
 
 **Export importieren** zeigt erst eine Vorschau (neue Transaktionen, schon importierte,
-übersprungene Zeilen) und importiert dann. Ein Import lässt sich wieder entfernen.
+übersprungene Zeilen) und importiert dann. Ein Import lässt sich wieder entfernen. Kennt Trackalizer
+eine Buchungsart von Scalable nicht, nennt es sie mit Anzahl und Summe; diese Zeilen fehlen dann im
+Depot und auf dem Verrechnungskonto.
 
 - **Scalable Capital:** im Broker die Transaktionen als CSV exportieren. Die Datei enthält die
   ganze Geschichte seit Eröffnung: Käufe und Sparpläne, Verkäufe, Ausschüttungen, Gebühren,
@@ -109,7 +111,7 @@ Je **Steuerjahr**:
   Den Basiszins trägt Trackalizer ein, wo er veröffentlicht ist; sonst trägst du ihn ein.
 - **Altersvorsorgedepot:** Wähle beim Depot diese **Depotart**. In der Ansparphase fällt keine
   Steuer an, deshalb zählt es hier nicht mit, und von erwarteten Dividenden geht keine deutsche
-  Steuer ab. Zulagen erkennt Trackalizer noch nicht; sie zählen wie eigene Einzahlungen.
+  Steuer ab. Die Karte des Depots zeigt die [Förderung](#forderung-beim-altersvorsorgedepot).
 - **Vorgemerkte Orders:** Holst du die Buchungen über eine
   [Buchungsquelle](./finances#buchungsquelle), fehlen bei Wertpapierorders Kurs und Stückzahl. Sie stehen dann
   oben in der **Übersicht** und zählen nur im Vermögen mit. Liegt die Kaufabrechnung der DKB in Paperless,
@@ -131,6 +133,20 @@ Steuerbescheinigungen deiner Banken.
 Je Depot eine Karte mit Wert, Einstand, Gewinn, Ausschüttungen, Realisiert, Gebühren und dem Saldo
 des Verrechnungskontos, die Bestände mit Kurs und Datum, verkaufte Positionen und Importe
 eingeklappt. Hier importierst du, bearbeitest das Depot oder löschst es.
+
+### Förderung beim Altersvorsorgedepot
+
+Ein Altersvorsorgedepot zeigt ab 2027 für das laufende Jahr:
+
+- **Eigenbeitrag:** die Einzahlungen ins Depot, abzüglich Auszahlungen.
+- **Erwartete Grundzulage:** 50 % auf die ersten 360 €, 25 % auf den Rest bis 1.800 €, höchstens also
+  540 €. Unter 120 € im Jahr gibt es keine Zulage.
+- **Noch offen bis 1.800 €** und die Zulage, die dieser Betrag noch bringen würde.
+
+Frühere Jahre stehen eingeklappt darunter. Kinderzulage, der Bonus für unter 25-Jährige und die Regeln
+für Ehepartner sind nicht eingerechnet. Die erwartete Zulage ist eine Schätzung und zählt nicht zum
+Vermögen. Eine ausgezahlte Zulage erkennt Trackalizer noch nicht: Bucht der Broker sie als Einzahlung,
+zählt sie als Eigenbeitrag. Kennt das Depot Käufe, aber keine Einzahlungen, fehlt die Anzeige.
 
 Der Wert der Depots zählt im [Vermögen](./finances#vermogen) mit. Die App zeigt die Depots nur dort,
 als Teil des Nettovermögens.

@@ -263,6 +263,7 @@ export const portfolioRoutes = new Hono<AppEnv>()
       added: fresh.length,
       duplicates: parsed.transactions.length - fresh.length,
       skipped: parsed.skipped,
+      unknown: scalable?.unknown ?? [],
       first: dates[0] ?? null,
       last: dates.at(-1) ?? null,
       bookings: toBook.length + catchUp.length,

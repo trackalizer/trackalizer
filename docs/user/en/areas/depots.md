@@ -26,7 +26,9 @@ broker), **Depot number** and **settlement account**.
 ## Importing an export
 
 **Import export** first shows a preview (new transactions, those already imported, skipped rows)
-and then imports. An import can be removed again.
+and then imports. An import can be removed again. If Trackalizer does not know one of Scalable's
+transaction types, it names it with number of rows and sum; those rows are then missing in the
+portfolio and on the settlement account.
 
 - **Scalable Capital:** export the transactions as CSV in the broker. The file holds the whole
   history since opening: buys and savings plans, sales, distributions, fees, corporate actions such
@@ -105,7 +107,7 @@ The German taxes on investment income, per **tax year**:
   enter it.
 - **Retirement portfolio** (Altersvorsorgedepot): choose this **portfolio type** in the portfolio.
   There is no tax while you save, so it does not count here, and no German tax comes off its expected
-  dividends. Trackalizer does not recognise the state allowances yet; they count like your own deposits.
+  dividends. The portfolio's card shows the [subsidy](#subsidy-of-a-retirement-portfolio).
 - **Orders waiting for their statement:** if you fetch bookings through a
   [booking source](./finances#booking-source), securities orders lack price and shares. They are listed at the top
   of the **Overview** and count in your net worth only. Once DKB's purchase statement is in Paperless, Trackalizer
@@ -126,6 +128,20 @@ The tax figures are estimated from your transactions. Your banks' tax certificat
 A card per portfolio with value, cost, gain, distributions, realised, fees and the settlement
 account's balance, the holdings with price and date, sold positions and imports folded. Here you
 import, edit the portfolio or delete it.
+
+### Subsidy of a retirement portfolio
+
+From 2027, a retirement portfolio shows for the running year:
+
+- **Own contribution:** the deposits into the portfolio, less withdrawals.
+- **Expected basic allowance** (Grundzulage): 50 % on the first €360, 25 % on the rest up to €1,800, so at
+  most €540. Below €120 a year there is no allowance.
+- **Left up to €1,800** and the allowance that amount would still bring.
+
+Earlier years are folded below. The child allowance, the bonus for savers under 25 and the rules for
+spouses are not included. The expected allowance is an estimate and not part of your net worth.
+Trackalizer does not recognise an allowance paid out yet: if the broker books it as a deposit, it counts
+as your own contribution. If the portfolio has purchases but no deposits, nothing is shown.
 
 The portfolios' value counts in the [net worth](./finances#net-worth). The app shows the portfolios
 only there, as part of the net worth.

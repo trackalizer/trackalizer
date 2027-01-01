@@ -76,10 +76,15 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   and bond funds (other partial exemptions), loss pots (stock losses only against stock gains),
   church tax.
 - ✓ Retirement depot (Altersvorsorgedepot, from 2027; `portfolio.kind` = `retirement`): untaxed while
-  saving, so left out of the taxes. ○ State allowances (Zulagen) as their own transaction type, so
-  they do not count as money paid in, with a yearly overview (own contribution, allowance, what is
-  left up to the subsidised maximum) – once real exports show how they are booked; check the
-  amounts against the law then. ○ Net worth after the tax on the payouts.
+  saving, so left out of the taxes. ✓ Contribution years on its card (`retirementYears`, in
+  `PortfolioDto.retirement`): own contribution = deposits less withdrawals (not purchases, which also
+  reinvest distributions; nothing is shown when purchases but no deposits are known), the basic
+  allowance to expect (`basicAllowance`, § 84 sentence 1 and § 86 EStG, checked 2027-01-01: 50 % up
+  to 360 €, 25 % up to 1,800 €, from 120 €) and what is left; an estimate, in no other figure, without child
+  allowance, the bonus under 25 and the rules for spouses. ○ State allowances (Zulagen) paid out as
+  their own transaction type, so they do not count as money paid in – once a real export shows how
+  they are booked (2028 at the earliest); booked as a deposit they count as own contribution until
+  then. ○ Net worth after the tax on the payouts.
 - ○ Tax report per year (capital gains, withheld taxes, foreign withholding tax).
 - ✓ DKB income statements ("Ertragsabrechnung": distributions and advance lump sums) read from
   Paperless-ngx: gross, taxable, allowance used, capital gains tax + soli + church tax, credit,
@@ -186,7 +191,8 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
 
 - **Scalable Capital CSV** (broker → transactions → export): columns
   `date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency`,
-  German numbers; only `Executed` rows. Types: Deposit, Withdrawal, Buy (also Savings plan), Sell
+  German numbers; only `Executed` rows. Executed rows of an unknown type are not imported but named
+  in the result (`unknown`: type, rows, sum), so a new kind of credit is not missed. Types: Deposit, Withdrawal, Buy (also Savings plan), Sell
   (shares positive or negative), Distribution (amount = credited, tax for information), Fee,
   Corporate action (pairs out/in with the stated value: splits, mergers, rights), Security
   transfer (the move from Baader to Scalable bank in Dec 2025: every position out and in again).

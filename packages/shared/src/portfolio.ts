@@ -274,6 +274,21 @@ export interface PortfolioDto {
   imports: PortfolioImportDto[];
   /** Orders fetched from the bank whose shares are not known yet; in none of the figures above. */
   pending: PendingOrderDto[];
+  /** Retirement depot: contribution and expected allowance per year, newest first; else empty. */
+  retirement: RetirementYearDto[];
+}
+
+/** One contribution year of a retirement depot, in cents. */
+export interface RetirementYearDto {
+  year: number;
+  /** Money paid in by the user (deposits less withdrawals). */
+  contribution: number;
+  /** Basic allowance to expect for it; paid after the year, so part of no other figure. */
+  allowance: number;
+  /** What can still be paid in with an allowance. */
+  open: number;
+  /** The further allowance that would bring. */
+  openAllowance: number;
 }
 
 /** A securities order on the giro account that waits for its statement (the fetched text is cut off). */
@@ -311,6 +326,14 @@ export interface PortfolioTxDto {
   bookingId: string | null;
 }
 
+/** Rows of a broker export with a type Trackalizer does not know, as the file names it. */
+export interface UnknownTxType {
+  type: string;
+  count: number;
+  /** Sum in cents (rows with an unreadable amount count as 0). */
+  amount: number;
+}
+
 export interface PortfolioImportResult {
   format: string;
   /** New transactions (in a dry run: would be added). */
@@ -319,6 +342,8 @@ export interface PortfolioImportResult {
   duplicates: number;
   /** Rows not taken: pending, cancelled or unreadable. */
   skipped: number;
+  /** Executed rows not taken because their type is not known (e.g. a new kind of credit). */
+  unknown: UnknownTxType[];
   first: string | null;
   last: string | null;
   /** Bookings put (or to be put) on the settlement account. */
@@ -356,20 +381,27 @@ const SCALABLE_TYPES: Record<string, PortfolioTxType> = {
 };
 
 /** The Scalable Capital broker export ("…ScalableCapital-Broker-Transactions.csv"), or null when the file is not one. */
-export function parseScalableCsv(text: string): { transactions: ParsedPortfolioTx[]; skipped: number } | null {
+export function parseScalableCsv(text: string): { transactions: ParsedPortfolioTx[]; skipped: number; unknown: UnknownTxType[] } | null {
   const rows = parseCsv(text);
   const header = rows[0]?.map((h) => h.trim());
   if (!header || !SCALABLE_HEADERS.every((h) => header.includes(h))) return null;
   const col = (r: string[], name: string) => (r[header.indexOf(name)] ?? "").trim();
   const transactions: ParsedPortfolioTx[] = [];
   const seen = new Map<string, number>();
+  const unknown = new Map<string, UnknownTxType>();
   let skipped = 0;
   for (const r of rows.slice(1)) {
     if (r.every((c) => !c.trim())) continue;
-    const type = SCALABLE_TYPES[col(r, "type")];
+    const typeName = col(r, "type").slice(0, 60);
+    const type = SCALABLE_TYPES[typeName];
     const date = col(r, "date");
     const amount = cents(col(r, "amount"));
     const shares = micro(col(r, "shares"));
+    if (col(r, "status") === "Executed" && typeName && !type) {
+      const u = unknown.get(typeName) ?? { type: typeName, count: 0, amount: 0 };
+      unknown.set(typeName, { ...u, count: u.count + 1, amount: u.amount + (amount || 0) });
+      continue;
+    }
     if (col(r, "status") !== "Executed" || !type || !isValidDay(date) || !Number.isFinite(amount) || !Number.isFinite(shares)) {
       skipped++;
       continue;
@@ -397,7 +429,7 @@ export function parseScalableCsv(text: string): { transactions: ParsedPortfolioT
       importKey: `scalable:${base}${n > 1 ? `#${n}` : ""}`,
     });
   }
-  return { transactions, skipped };
+  return { transactions, skipped, unknown: [...unknown.values()] };
 }
 
 /** Depot numbers compared without leading zeros ("0512345678" = "512345678"). */
@@ -1197,6 +1229,40 @@ export function investedFlow(t: FlowTx): number {
 export function periodReturn(start: number, end: number, invested: number, dividends: number): number {
   const base = start + invested / 2;
   return base > 0 ? (end + dividends - start - invested) / base : 0;
+}
+
+/**
+ * Basic allowance (Grundzulage) of a retirement depot from contribution year 2027, cents: § 84
+ * sentence 1 EStG (rates and brackets) and § 86 EStG (minimum contribution). Without the child
+ * allowance, the bonus for savers under 25 and the rules for spouses.
+ */
+export const BASIC_ALLOWANCE = { from: 2027, minimum: 12_000, first: 36_000, firstRate: 0.5, maximum: 180_000, restRate: 0.25 } as const;
+
+/** The basic allowance for what was paid in during a year, in cents. */
+export function basicAllowance(contribution: number): number {
+  const a = BASIC_ALLOWANCE;
+  if (contribution < a.minimum) return 0;
+  const counted = Math.min(contribution, a.maximum);
+  return Math.round(Math.min(counted, a.first) * a.firstRate + Math.max(0, counted - a.first) * a.restRate);
+}
+
+/**
+ * A retirement depot's contribution years up to today, newest first. The contribution is what was
+ * paid in, not what was bought (purchases also reinvest distributions); withdrawals come off, so a
+ * returned debit does not count. Empty when purchases are known but no deposits: then the money's
+ * way in is not in the transactions, and 0 would be wrong.
+ */
+export function retirementYears(txs: Pick<ParsedPortfolioTx, "date" | "type" | "amount">[], today: string): RetirementYearDto[] {
+  const moved = txs.filter((t) => t.type === "deposit" || t.type === "withdrawal");
+  if (!moved.length && txs.some((t) => t.type === "buy" || t.type === "snapshot")) return [];
+  const out: RetirementYearDto[] = [];
+  const first = Math.max(BASIC_ALLOWANCE.from, Number((moved.map((t) => t.date).sort()[0] ?? today).slice(0, 4)));
+  for (let year = Number(today.slice(0, 4)); year >= first; year--) {
+    const contribution = Math.max(0, moved.filter((t) => t.date.startsWith(`${year}-`)).reduce((s, t) => s + t.amount, 0));
+    const allowance = basicAllowance(contribution);
+    out.push({ year, contribution, allowance, open: Math.max(0, BASIC_ALLOWANCE.maximum - contribution), openAllowance: basicAllowance(BASIC_ALLOWANCE.maximum) - allowance });
+  }
+  return out;
 }
 
 /** Internal rate of return per year of dated cash flows (− = paid in, + = received); null without a sign change. */
