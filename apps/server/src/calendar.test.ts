@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, runMigrations } from "@trackalizer/db";
 import type { CalendarDto, CalendarFeedDto, ContactDto, EventDto, OccurrenceDto, ReminderDto, WasteNextDto, WasteProviderDto } from "@trackalizer/shared";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./env.ts";
 import { MAX_ICS_EXDATES, parseIcs, writeIcs } from "./ics.ts";
@@ -154,6 +154,8 @@ describe("ICS", () => {
 });
 
 describe("Contacts and calendar", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("keeps contacts and shows their birthdays", async () => {
     const { get, send } = await setup();
     expect((await send("POST", "/api/contacts", { firstName: "" })).status).toBe(400);
@@ -397,6 +399,8 @@ describe("Contacts and calendar", () => {
   });
 
   it("subscribes to ICS addresses and waste dates (read-only) and offers a feed", async () => {
+    // Waste dates are taken from the current year on: the test data is from 2026
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-01T12:00:00Z") });
     const { app, get, send } = await setup();
     const sub = (await (
       await send("POST", "/api/calendar/calendars", { kind: "subscription", name: "Verein", color: "blue", url: "https://cal.example.org/v.ics", timeZone: TZ })
