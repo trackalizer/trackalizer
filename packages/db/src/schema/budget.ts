@@ -326,6 +326,8 @@ export const portfolio = sqliteTable(
     /** The broker's depot number: finds the depot's bookings on a giro account (DKB: "Depot 0506…"). */
     accountNumber: text(),
     cashAccountId: text().references(() => budgetAccount.id, { onDelete: "set null" }),
+    /** Retirement depot: what the user pays in per month, cents (for the forecast of the year). */
+    monthlyContribution: integer(),
     position: integer().notNull().default(0),
     archived: integer({ mode: "boolean" }).notNull().default(false),
     createdAt: timestamp(),

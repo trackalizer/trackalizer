@@ -40,6 +40,8 @@ export const portfolioInputSchema = z.object({
     .nullable()
     .default(null),
   cashAccountId: z.string().nullable().default(null),
+  /** Retirement depot: the savings rate per month in cents; null = not given. */
+  monthlyContribution: z.number().int().positive().max(100_000_000).nullable().default(null),
   archived: z.boolean().default(false),
 });
 export type PortfolioInput = z.input<typeof portfolioInputSchema>;
@@ -276,6 +278,22 @@ export interface PortfolioDto {
   pending: PendingOrderDto[];
   /** Retirement depot: contribution and expected allowance per year, newest first; else empty. */
   retirement: RetirementYearDto[];
+  /** Retirement depot: savings rate per month in cents, as entered. */
+  monthlyContribution: number | null;
+  /** Where the running year ends up with the savings rate; null without one (or without `retirement`). */
+  retirementForecast: RetirementForecastDto | null;
+}
+
+/** The running contribution year of a retirement depot with the savings rate going on, in cents. */
+export interface RetirementForecastDto {
+  year: number;
+  /** Paid in by the end of the year. */
+  contribution: number;
+  allowance: number;
+  /** What is then still missing up to the subsidised maximum. */
+  missing: number;
+  /** Rate per open month (this one included until its rate is in) that reaches the maximum; null when nothing is missing or no month is left. */
+  neededMonthly: number | null;
 }
 
 /** One contribution year of a retirement depot, in cents. */
@@ -1263,6 +1281,22 @@ export function retirementYears(txs: Pick<ParsedPortfolioTx, "date" | "type" | "
     out.push({ year, contribution, allowance, open: Math.max(0, BASIC_ALLOWANCE.maximum - contribution), openAllowance: basicAllowance(BASIC_ALLOWANCE.maximum) - allowance });
   }
   return out;
+}
+
+/**
+ * The running year with `monthly` paid in every month to its end. This month counts with what is
+ * not in yet, so a rate that failed shows at the latest in the month after.
+ */
+export function retirementForecast(txs: Pick<ParsedPortfolioTx, "date" | "type" | "amount">[], monthly: number, today: string): RetirementForecastDto | null {
+  const now = retirementYears(txs, today)[0];
+  if (!now) return null;
+  const paid = txs.filter((t) => (t.type === "deposit" || t.type === "withdrawal") && t.date.startsWith(today.slice(0, 7))).reduce((s, t) => s + t.amount, 0);
+  const due = Math.max(0, monthly - Math.max(0, paid));
+  const later = 12 - Number(today.slice(5, 7));
+  const contribution = now.contribution + due + later * monthly;
+  const missing = Math.max(0, BASIC_ALLOWANCE.maximum - contribution);
+  const months = later + (due > 0 ? 1 : 0);
+  return { year: now.year, contribution, allowance: basicAllowance(contribution), missing, neededMonthly: missing && months ? Math.ceil(now.open / months) : null };
 }
 
 /** Internal rate of return per year of dated cash flows (− = paid in, + = received); null without a sign change. */

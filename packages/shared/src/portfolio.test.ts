@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { securitiesFee } from "./budget.ts";
-import { accountInterest, completeOrderPurpose, orderNumber, orderPending, parseDkbPurchase, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, basicAllowance, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, retirementYears, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
+import { accountInterest, completeOrderPurpose, orderNumber, orderPending, parseDkbPurchase, CAPITAL_GAINS_TAX, dividendForecast, advanceLumpSum, bankCode, basicAllowance, cashEffect, defaultAllowance, giroDepotTransactions, holdings, investedFlow, irr, isIsin, MICRO, parseDkbDepotCsv, parseDkbStatement, parseScalableCsv, periodReturn, retirementForecast, retirementYears, securityKind, subscriptionPaid, subscriptionPayments, taxablePart, volatility } from "./portfolio.ts";
 
 const HEADER = "date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency";
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -615,6 +615,22 @@ describe("retirement depot", () => {
       { year: 2028, contribution: 10_000, allowance: 0, open: 170_000, openAllowance: 54_000 },
       { year: 2027, contribution: 100_000, allowance: 34_000, open: 80_000, openAllowance: 20_000 },
     ]);
+  });
+
+  it("forecasts the running year with the savings rate", () => {
+    const tx = (date: string, amount: number, type: "deposit" | "withdrawal" = "deposit") => ({ date, type, amount });
+    const full = { year: 2027, contribution: 180_000, allowance: 54_000, missing: 0, neededMonthly: null };
+    // Nothing paid in yet, then January's rate: the same forecast
+    expect(retirementForecast([], 15_000, "2027-01-01")).toEqual(full);
+    expect(retirementForecast([tx("2027-01-05", 15_000)], 15_000, "2027-01-20")).toEqual(full);
+    // February not in yet counts until the month is over; then it is missing (10 months are left)
+    expect(retirementForecast([tx("2027-01-05", 15_000)], 15_000, "2027-02-28")).toEqual(full);
+    expect(retirementForecast([tx("2027-01-05", 15_000)], 15_000, "2027-03-01")).toEqual({ year: 2027, contribution: 165_000, allowance: 50_250, missing: 15_000, neededMonthly: 16_500 });
+    // A returned debit is still due this month
+    expect(retirementForecast([tx("2027-01-05", 15_000), tx("2027-01-08", -15_000, "withdrawal")], 15_000, "2027-01-20")).toEqual(full);
+    // December is in: no month left to make up for it
+    expect(retirementForecast([tx("2027-12-06", 15_000)], 15_000, "2027-12-20")).toMatchObject({ contribution: 15_000, allowance: 7_500, missing: 165_000, neededMonthly: null });
+    expect(retirementForecast([], 15_000, "2026-12-31")).toBeNull();
   });
 
   it("starts with the first subsidised year and stays empty when deposits are not known", () => {

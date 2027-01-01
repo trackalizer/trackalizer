@@ -24,6 +24,7 @@ import {
   irr,
   monthEnd,
   periodReturn,
+  retirementForecast,
   retirementYears,
   securityKind,
   securityPriceAt,
@@ -280,6 +281,8 @@ export function portfolioDtos(db: Db, rows: PortfolioRow[]): PortfolioDto[] {
         .map((i) => ({ id: i.id, fileName: i.fileName, format: i.format, added: i.added, skipped: i.skipped, createdAt: i.createdAt.toISOString() })),
       pending: pending.filter((p) => p.portfolioId === r.id).map(({ portfolioId: _, ...p }) => p),
       retirement: isRetirement(r) ? retirementYears(own, serverToday()) : [],
+      monthlyContribution: r.monthlyContribution,
+      retirementForecast: isRetirement(r) && r.monthlyContribution ? retirementForecast(own, r.monthlyContribution, serverToday()) : null,
     };
   });
 }

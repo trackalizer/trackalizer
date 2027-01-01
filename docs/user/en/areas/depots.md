@@ -137,6 +137,10 @@ From 2027, a retirement portfolio shows for the running year:
 - **Expected basic allowance** (Grundzulage): 50 % on the first €360, 25 % on the rest up to €1,800, so at
   most €540. Below €120 a year there is no allowance.
 - **Left up to €1,800** and the allowance that amount would still bring.
+- **Forecast:** enter the **savings rate per month** in the portfolio, and it says here whether you will reach
+  the full allowance this year: what was paid in so far plus the rate for every month left. If it is not
+  enough, you see what is missing and which rate would be needed from now on. The forecast is the lighter
+  part of the bar.
 
 Earlier years are folded below. The child allowance, the bonus for savers under 25 and the rules for
 spouses are not included. The expected allowance is an estimate and not part of your net worth.

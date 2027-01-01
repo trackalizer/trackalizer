@@ -1,0 +1,1 @@
+ALTER TABLE `portfolio` ADD `monthly_contribution` integer;

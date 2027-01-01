@@ -339,6 +339,11 @@ describe("portfolios", () => {
       expect(await json<PortfolioImportResult>(send("POST", `/api/budget/portfolios/${depot.id}/import`, { data, dryRun: false }))).toMatchObject({ added: 2, unknown });
       const list = async () => (await json<PortfolioDto[]>(send("GET", "/api/budget/portfolios")))[0]!;
       expect((await list()).retirement).toEqual([{ year: 2027, contribution: 40_000, allowance: 19_000, open: 140_000, openAllowance: 35_000 }]);
+      // With a savings rate: 400 € so far, May to December still to come
+      expect((await list()).retirementForecast).toBeNull();
+      const saved = await json<PortfolioDto>(send("PUT", `/api/budget/portfolios/${depot.id}`, { ...input, monthlyContribution: 10_000 }));
+      expect(saved).toMatchObject({ monthlyContribution: 10_000, retirementForecast: { year: 2027, contribution: 120_000, allowance: 39_000, missing: 60_000, neededMonthly: 17_500 } });
+      expect((await send("PUT", `/api/budget/portfolios/${depot.id}`, { ...input, monthlyContribution: 0 })).status).toBe(400);
       // A regular depot has none
       await send("PUT", `/api/budget/portfolios/${depot.id}`, { ...input, kind: "standard" });
       expect((await list()).retirement).toEqual([]);

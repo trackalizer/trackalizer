@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BASIC_ALLOWANCE, formatMoney, MICRO, PORTFOLIO_BROKERS, PORTFOLIO_KINDS, type PortfolioBroker, type PortfolioKind, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult, type RetirementYearDto } from "@trackalizer/shared";
+import { BASIC_ALLOWANCE, basicAllowance, formatMoney, MICRO, moneyInputValue, parseMoney, PORTFOLIO_BROKERS, PORTFOLIO_KINDS, type PortfolioBroker, type PortfolioKind, type PortfolioDto, type PortfolioHoldingDto, type PortfolioImportResult, type RetirementYearDto } from "@trackalizer/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useDialogs } from "../components/Confirm.tsx";
@@ -137,7 +137,7 @@ function DepotCards() {
             </div>
           ))}
         </dl>
-        {x.retirement.length > 0 && <RetirementYears years={x.retirement} />}
+        {x.retirement.length > 0 && <RetirementYears depot={x} />}
         {x.holdings.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full table-fixed text-sm">
@@ -253,26 +253,38 @@ function DepotCards() {
   );
 }
 
-/** A retirement depot's running year: paid in, allowance to expect, what is left; earlier years folded. */
-function RetirementYears({ years }: { years: RetirementYearDto[] }) {
+/** A retirement depot's running year: paid in, allowance to expect, what is left, forecast with the savings rate; earlier years folded. */
+function RetirementYears({ depot }: { depot: PortfolioDto }) {
   const { t, locale } = useI18n();
   const p = t.budget.portfolios;
   const r = p.retirement;
-  const [now, ...earlier] = years as [RetirementYearDto, ...RetirementYearDto[]];
+  const forecast = depot.retirementForecast;
+  const [now, ...earlier] = depot.retirement as [RetirementYearDto, ...RetirementYearDto[]];
   const max = money(locale, BASIC_ALLOWANCE.maximum);
   const figures = [
     { label: r.contribution, value: now.contribution },
     { label: r.allowance, value: now.allowance },
     { label: r.open(max), value: now.open },
   ];
+  const share = (cents: number) => `${Math.min(100, (cents / BASIC_ALLOWANCE.maximum) * 100)}%`;
+  const below = now.contribution < BASIC_ALLOWANCE.minimum && `${r.below(money(locale, BASIC_ALLOWANCE.minimum))} `;
+  const outlook = () => {
+    if (!now.open) return r.full;
+    if (!forecast) return <>{below}{r.more(money(locale, now.open), money(locale, now.openAllowance))}</>;
+    const rate = money(locale, depot.monthlyContribution!);
+    if (!forecast.missing) return r.forecastFull(rate, now.year, max, money(locale, basicAllowance(BASIC_ALLOWANCE.maximum)));
+    return `${r.forecastShort(rate, now.year, money(locale, forecast.contribution), money(locale, forecast.allowance), money(locale, forecast.missing))}${forecast.neededMonthly ? ` ${r.needed(money(locale, forecast.neededMonthly))}` : ""}`;
+  };
   return (
     <div className="space-y-2 rounded-lg bg-stone-50 p-3 text-sm dark:bg-stone-800/50">
       <h4 className="flex items-center gap-1 font-medium">
         {r.title(now.year)}
         <Help>{r.help}</Help>
       </h4>
-      <div className="h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700" role="img" aria-label={`${r.contribution} ${money(locale, now.contribution)} / ${max}`}>
-        <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (now.contribution / BASIC_ALLOWANCE.maximum) * 100)}%` }} />
+      {/* Paid in (solid) over what the savings rate brings by the end of the year (light) */}
+      <div className="relative h-2 overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700" role="img" aria-label={`${r.contribution} ${money(locale, now.contribution)} / ${max}${forecast ? `, ${r.forecastBar(money(locale, forecast.contribution))}` : ""}`}>
+        {forecast && <div className="absolute inset-y-0 left-0 rounded-full bg-brand-600/30" style={{ width: share(forecast.contribution) }} />}
+        <div className="absolute inset-y-0 left-0 rounded-full bg-brand-600" style={{ width: share(now.contribution) }} />
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
         {figures.map((f) => (
@@ -282,10 +294,7 @@ function RetirementYears({ years }: { years: RetirementYearDto[] }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-stone-500">
-        {now.contribution < BASIC_ALLOWANCE.minimum && `${r.below(money(locale, BASIC_ALLOWANCE.minimum))} `}
-        {now.open > 0 ? r.more(money(locale, now.open), money(locale, now.openAllowance)) : r.full}
-      </p>
+      <p className="text-xs text-stone-500">{outlook()}</p>
       {earlier.length > 0 && (
         <details>
           <summary className="cursor-pointer text-stone-500">{r.earlier}</summary>
@@ -331,7 +340,7 @@ function UnknownTypes({ result }: { result: PortfolioImportResult }) {
 }
 
 function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; onDone: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const b = t.budget;
   const p = t.budget.portfolios;
   const queryClient = useQueryClient();
@@ -342,10 +351,17 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
     kind: portfolio?.kind ?? ("standard" as PortfolioKind),
     accountNumber: portfolio?.accountNumber ?? "",
     cashAccountId: portfolio?.cashAccountId ?? "",
+    monthly: portfolio?.monthlyContribution ? moneyInputValue(portfolio.monthlyContribution, locale) : "",
     archived: portfolio?.archived ?? false,
   });
+  const retirement = form.kind === "retirement";
+  const monthly = retirement && form.monthly.trim() ? parseMoney(form.monthly) : null;
+  const invalidMonthly = retirement && !!form.monthly.trim() && (monthly === null || monthly <= 0);
   const save = useMutation({
-    mutationFn: () => api.savePortfolio(portfolio?.id ?? null, { ...form, accountNumber: form.accountNumber || null, cashAccountId: form.cashAccountId || null }),
+    mutationFn: () => {
+      const { monthly: _, ...input } = form;
+      return api.savePortfolio(portfolio?.id ?? null, { ...input, accountNumber: form.accountNumber || null, cashAccountId: form.cashAccountId || null, monthlyContribution: monthly });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: BUDGET });
       onDone();
@@ -356,7 +372,7 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (form.name.trim()) save.mutate();
+        if (form.name.trim() && !invalidMonthly) save.mutate();
       }}
     >
       <div className="grid grid-cols-2 gap-3">
@@ -380,8 +396,16 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
             <option key={k} value={k}>{p.kinds[k]}</option>
           ))}
         </select>
-        {form.kind === "retirement" && <p className="mt-1 text-xs text-stone-500">{p.retirementHint}</p>}
+        {retirement && <p className="mt-1 text-xs text-stone-500">{p.retirementHint}</p>}
       </div>
+      {retirement && (
+        <div>
+          <label className="label" htmlFor="pf-monthly">{p.retirement.monthly}</label>
+          <input id="pf-monthly" className="input" inputMode="decimal" aria-invalid={invalidMonthly} value={form.monthly} onChange={(e) => setForm({ ...form, monthly: e.target.value })} />
+          {invalidMonthly && <p className="mt-1 text-xs text-red-600">{t.ledgers.invalidAmount}</p>}
+          <p className="mt-1 text-xs text-stone-500">{p.retirement.monthlyHint}</p>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor="pf-number">{p.accountNumber}</label>
         <input id="pf-number" className="input" inputMode="numeric" maxLength={40} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
@@ -404,7 +428,7 @@ function PortfolioForm({ portfolio, onDone }: { portfolio: PortfolioDto | null; 
         </label>
       )}
       {save.error && <p className="text-sm text-red-600">{errorText(t, save.error)}</p>}
-      <button className="btn-primary" disabled={save.isPending}>{t.common.save}</button>
+      <button className="btn-primary" disabled={save.isPending || invalidMonthly}>{t.common.save}</button>
     </form>
   );
 }

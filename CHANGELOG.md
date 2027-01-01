@@ -13,7 +13,8 @@ version only changes with native changes, see [RELEASING.md](RELEASING.md).
 ### Added
 
 - **Depots:** a retirement depot (Altersvorsorgedepot) shows its contribution year: what you paid in, the basic
-  allowance to expect for it and what is left up to the subsidised €1,800; earlier years are folded below.
+  allowance to expect for it and what is left up to the subsidised €1,800; earlier years are folded below. With
+  the savings rate per month entered, it also says whether you will reach the full allowance this year.
 
 ### Changed
 

@@ -142,6 +142,10 @@ Ein Altersvorsorgedepot zeigt ab 2027 für das laufende Jahr:
 - **Erwartete Grundzulage:** 50 % auf die ersten 360 €, 25 % auf den Rest bis 1.800 €, höchstens also
   540 €. Unter 120 € im Jahr gibt es keine Zulage.
 - **Noch offen bis 1.800 €** und die Zulage, die dieser Betrag noch bringen würde.
+- **Vorschau:** Trägst du beim Depot die **Sparrate im Monat** ein, steht hier, ob du damit dieses Jahr
+  die volle Zulage erreichst. Gerechnet wird mit dem bisher Eingezahlten und der Rate für jeden restlichen
+  Monat. Reicht es nicht, siehst du, was fehlt und welche Rate ab jetzt nötig wäre. Im Balken ist die
+  Vorschau heller.
 
 Frühere Jahre stehen eingeklappt darunter. Kinderzulage, der Bonus für unter 25-Jährige und die Regeln
 für Ehepartner sind nicht eingerechnet. Die erwartete Zulage ist eine Schätzung und zählt nicht zum

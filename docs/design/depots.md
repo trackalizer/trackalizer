@@ -81,7 +81,10 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
   reinvest distributions; nothing is shown when purchases but no deposits are known), the basic
   allowance to expect (`basicAllowance`, § 84 sentence 1 and § 86 EStG, checked 2027-01-01: 50 % up
   to 360 €, 25 % up to 1,800 €, from 120 €) and what is left; an estimate, in no other figure, without child
-  allowance, the bonus under 25 and the rules for spouses. ○ State allowances (Zulagen) paid out as
+  allowance, the bonus under 25 and the rules for spouses. With a savings rate (`monthlyContribution`,
+  entered by hand: deriving it from deposits fails before the first import and with one-off payments)
+  also where the year ends up (`retirementForecast`: paid in + what this month still lacks of the rate +
+  the rate per later month) and, if short, the rate needed from now on. ○ State allowances (Zulagen) paid out as
   their own transaction type, so they do not count as money paid in – once a real export shows how
   they are booked (2028 at the earliest); booked as a deposit they count as own contribution until
   then. ○ Net worth after the tax on the payouts.
@@ -114,7 +117,7 @@ State: ✓ built · ◐ planned / next · ○ later / idea · ✗ left out (reas
 ## Data model
 
 - **Depots** (`apps/server/src/portfolios.ts`, routes under `/api/budget/portfolios`; shared
-  `portfolio.ts`): `portfolio` (per user: name, broker scalable/dkb/other, `kind` standard/retirement, optional depot number
+  `portfolio.ts`): `portfolio` (per user: name, broker scalable/dkb/other, `kind` standard/retirement, `monthlyContribution` (retirement: savings rate), optional depot number
   `accountNumber`, optional `cashAccountId` = the settlement account, account kind `broker`),
   `portfolio_tx` (date, type buy/sell/dividend/fee/deposit/withdrawal/corporate/transfer/snapshot, ISIN, name, shares and price in
   millionths, amount as the broker states it, fee, tax, `importKey` unique per depot, `bookingId`),
